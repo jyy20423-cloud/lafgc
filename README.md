@@ -45,7 +45,7 @@ Apps Script `doGet`에서는 iframe 안에 뜰 수 있게
 
 | 폴더 | 행사 | 주소 |
 |---|---|---|
-| (아직 없음) | | |
+| `meal2027` | 2027 사랑의 교제식사 헌금 — 주일 신청 | [신청](https://jyy20423-cloud.github.io/lafgc/meal2027/) · [현황 이미지](https://jyy20423-cloud.github.io/lafgc/meal2027/?page=board) · [관리](https://jyy20423-cloud.github.io/lafgc/meal2027/?page=admin) |
 
 ## 파일
 
