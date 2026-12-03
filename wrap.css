@@ -1,0 +1,17 @@
+/* 나성순복음교회 행사 페이지 — 로딩 화면 + Apps Script 화면 틀 */
+html,body{margin:0;height:100%;background:#F5F8FB;overflow:hidden}
+#app{position:fixed;inset:0;width:100%;height:100%;border:0;display:block;background:transparent;opacity:0;transition:opacity .3s ease}
+#app.on{opacity:1}
+#splash{position:fixed;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;padding:24px;text-align:center;
+  background:radial-gradient(800px 480px at 85% -10%,rgba(149,201,61,.14),transparent 60%),radial-gradient(700px 420px at 0% 110%,rgba(0,185,242,.12),transparent 60%),#F5F8FB;
+  transition:opacity .4s ease;
+  font-family:'Pretendard Variable',Pretendard,-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Noto Sans KR',sans-serif;
+  color:#5F6B7A;-webkit-font-smoothing:antialiased;word-break:keep-all;overflow-wrap:break-word}
+#splash.off{opacity:0;pointer-events:none}
+#splash img{width:min(300px,70vw);height:auto}
+#ttl{margin-top:-8px;font-size:21px;font-weight:700;letter-spacing:-.015em;color:#1F2A37;max-width:420px;line-height:1.4}
+.bar{width:120px;height:3px;border-radius:3px;background:rgba(58,137,201,.14);overflow:hidden;position:relative}
+.bar:after{content:'';position:absolute;inset:0;width:40%;background:linear-gradient(90deg,transparent,#3A89C9,transparent);animation:mv 1.2s ease-in-out infinite}
+@keyframes mv{0%{transform:translateX(-100%)}100%{transform:translateX(250%)}}
+.msg{font-size:15px;line-height:1.65;max-width:360px;min-height:22px}
+.msg b{color:#1F2A37;font-weight:700}

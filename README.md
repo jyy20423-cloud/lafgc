@@ -1,0 +1,58 @@
+# lafgc
+
+나성순복음교회(LA Full Gospel Church) 일회성 행사 · 모임용 Google Apps Script 웹앱을 모아 두는 곳입니다.
+Apps Script 화면을 이 페이지 안에 띄워서, 주소창에는 `jyy20423-cloud.github.io/lafgc/…` 주소만 보이고
+위쪽 「Google Apps Script 사용자가 만든 앱」 경고 띠도 보이지 않습니다. 홈 화면에 추가하면 교회 로고 아이콘이 붙습니다.
+
+이 저장소에는 화면을 이어 주는 파일과 아이콘만 있고, 명단 · 신청 내용 같은 행사 정보는 들어 있지 않습니다.
+
+## 여는 방법
+
+### 1) 폴더 없이 바로 — 아무 웹앱이나
+
+```
+https://jyy20423-cloud.github.io/lafgc/#x=배포ID&t=행사이름
+```
+
+| 값 | 뜻 |
+|---|---|
+| `x` | Apps Script 배포 ID (`/macros/s/` 와 `/exec` 사이 글자). 전체 주소를 넣어도 됩니다. |
+| `t` | 로딩 화면 · 홈 화면 아이콘 아래에 보일 이름 (없어도 됨) |
+| 그 밖의 값 | `&page=admin` 처럼 붙이면 웹앱에 그대로 넘깁니다. |
+
+`#` 뒤의 값은 GitHub로 전달되지 않습니다.
+
+### 2) 행사 폴더 — 짧고 고정된 주소
+
+1. `_template` 폴더를 복사해서 행사 이름으로 바꿉니다. (예: `liftoff`)
+2. 그 폴더의 `index.html` 안 `LAFGC` 설정에 `exec`(배포 주소) · `title`(이름)을 넣습니다.
+3. `https://jyy20423-cloud.github.io/lafgc/liftoff/` 로 엽니다. `?page=admin` 같은 값은 웹앱에 그대로 넘깁니다.
+
+웹앱을 새로 배포해서 주소가 바뀌면 그 폴더의 `exec` 한 줄만 바꾸면 됩니다.
+
+## 웹앱 쪽 (선택)
+
+화면이 다 그려졌을 때 아래 한 줄을 보내면 로딩 화면이 바로 사라집니다. 안 보내도 1초쯤 뒤에 넘어갑니다.
+
+```js
+window.top.postMessage({ lafgc: 'ready' }, '*');
+```
+
+Apps Script `doGet`에서는 iframe 안에 뜰 수 있게
+`HtmlService…setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL)` 을 꼭 넣어 주세요.
+
+## 행사 목록
+
+| 폴더 | 행사 | 주소 |
+|---|---|---|
+| (아직 없음) | | |
+
+## 파일
+
+| 파일 | 하는 일 |
+|---|---|
+| `index.html` | `#x=…` 로 아무 웹앱이나 여는 시작 화면 |
+| `_template/` | 행사 폴더 견본 |
+| `wrap.js` · `wrap.css` | 모든 페이지가 같이 쓰는 화면 틀 |
+| `logo.svg` · `mark.svg` | 교회 로고 (전체 · 심볼만) |
+| `icons/` | 교회 로고 아이콘 (32 · 64 · 180 · 192 · 512) |
