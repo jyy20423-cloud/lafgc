@@ -71,9 +71,14 @@
 
     var q = [];
     if (C.page) q.push('page=' + encodeURIComponent(C.page));
+    // 구글 웹앱은 「c」 같은 일부 이름의 값을 받으면 400 오류(「Sorry, unable to open the file」)를 냄
+    // → 행사 폴더 설정 rename 으로 이름을 바꿔서 넘김 (예: { c: 'card' })
+    var REN = C.rename || {};
     p.__order.forEach(function (k) {
       if (RESERVED[k] || k === '__order' || (C.page && k === 'page')) return;
-      q.push(encodeURIComponent(k) + (p[k] === '' ? '' : '=' + encodeURIComponent(p[k])));
+      var name = REN[k] || k;
+      if (name !== k && name in p) return;                       // 새 이름이 이미 있으면 그것을 씀
+      q.push(encodeURIComponent(name) + (p[k] === '' ? '' : '=' + encodeURIComponent(p[k])));
     });
     var src = base + (q.length ? '?' + q.join('&') : '');
     if (frame.getAttribute('src') === src) return;

@@ -30,7 +30,7 @@
 <script>
 /* 2027년을 위한 정기공동의회 — 출석 · 임직 투표 · 제직시무 서약서
    출석            …/lafgc/meeting2027/
-   투표 (QR 카드)   …/lafgc/meeting2027/?c=카드코드
+   투표 (QR 카드)   …/lafgc/meeting2027/?card=카드코드   (?c= 로 만든 QR도 됨)
    서약서          …/lafgc/meeting2027/?page=pledge
    결과 화면        …/lafgc/meeting2027/?page=results
    관리자          …/lafgc/meeting2027/?page=admin
@@ -39,7 +39,8 @@
 var LAFGC = {
   exec: 'https://script.google.com/macros/s/AKfycbwiR5jaoce6Ek3qyUeZB2AmHwpqAqB-jVw98g3YaP1_GFEQNw12-bkSBq_2Vjo2Uwda/exec',
   title: '2027년을 위한 정기공동의회',
-  page: ''
+  page: '',
+  rename: { c: 'card' }   // 구글이 ?c= 를 막아서 card 로 바꿔 넘김
 };
 </script>
 <script src="/lafgc/wrap.js"></script>
