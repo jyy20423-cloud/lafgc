@@ -13,7 +13,8 @@
   var C = window.LAFGC || {};
   var frame = document.getElementById('app'), splash = document.getElementById('splash');
   var msg = document.getElementById('msg'), bar = document.getElementById('bar'), ttl = document.getElementById('ttl');
-  var RESERVED = { x: 1, t: 1 };
+  // x · t 는 「#x=…&t=…」로 아무 웹앱이나 열 때만 쓰는 값 — 행사 폴더(exec 고정)에서는 웹앱에 그대로 넘김 (예: 관리자 로그인 t)
+  var RESERVED = C.exec ? {} : { x: 1, t: 1 };
 
   function params() {
     // 「#x=…&page=…」 · 「?x=…」 둘 다 읽음 (? 와 & 가 섞여 있어도 읽음)

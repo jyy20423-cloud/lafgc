@@ -20,6 +20,8 @@ https://jyy20423-cloud.github.io/lafgc/#x=배포ID&t=행사이름
 | `t` | 로딩 화면 · 홈 화면 아이콘 아래에 보일 이름 (없어도 됨) |
 | 그 밖의 값 | `&page=admin` 처럼 붙이면 웹앱에 그대로 넘깁니다. |
 
+행사 폴더(`exec`를 넣어 둔 폴더)에서는 `t` 도 웹앱에 그대로 넘깁니다. (관리자 로그인 값 등)
+
 `#` 뒤의 값은 GitHub로 전달되지 않습니다.
 
 ### 2) 행사 폴더 — 짧고 고정된 주소
@@ -46,6 +48,7 @@ Apps Script `doGet`에서는 iframe 안에 뜰 수 있게
 | 폴더 | 행사 | 주소 |
 |---|---|---|
 | `meal2027` | 2027 사랑의 교제식사 헌금 — 주일 신청 | [신청](https://jyy20423-cloud.github.io/lafgc/meal2027/) · [현황 이미지](https://jyy20423-cloud.github.io/lafgc/meal2027/?page=board) · [관리](https://jyy20423-cloud.github.io/lafgc/meal2027/?page=admin) |
+| `meeting2027` | 2027년을 위한 정기공동의회 — 출석 · 임직 투표 · 제직시무 서약서 | [출석](https://jyy20423-cloud.github.io/lafgc/meeting2027/) · [서약서](https://jyy20423-cloud.github.io/lafgc/meeting2027/?page=pledge) · [결과 화면](https://jyy20423-cloud.github.io/lafgc/meeting2027/?page=results) · [관리](https://jyy20423-cloud.github.io/lafgc/meeting2027/?page=admin) |
 
 ## 파일
 
