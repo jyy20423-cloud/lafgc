@@ -3,7 +3,7 @@
 (() => {
 'use strict';
 
-const VERSION = '2026.12.10d';
+const VERSION = '2026.12.10e';
 const FB = 'https://www.gstatic.com/firebasejs/10.14.1/';
 const LS = { auth: 'os.auth', lang: 'os.lang', read: 'os.read', cache: 'os.cache', ptok: 'os.ptok' };
 const WD = { ko: ['주일', '월', '화', '수', '목', '금', '토'], en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] };
@@ -60,6 +60,12 @@ const IC = {
   expand: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
   shrink: '<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>',
   book: '<path d="M12 6.5C10 5 7 4.6 3.5 5v13.2c3.5-.4 6.5 0 8.5 1.5 2-1.5 5-1.9 8.5-1.5V5C17 4.6 14 5 12 6.5Z"/><path d="M12 6.5v13.2"/>',
+  folder: '<path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2Z"/>',
+  note: '<path d="M7 3.5h7l4.5 4.5v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-13.5a2 2 0 0 1 2-2Z"/><path d="M14 3.5V8h4.5M8.5 12.5h7M8.5 16h5"/>',
+  pdf: '<path d="M7 3.5h7l4.5 4.5v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-13.5a2 2 0 0 1 2-2Z"/><path d="M14 3.5V8h4.5"/><path d="M8 16.5h8"/>',
+  clip: '<path d="m20 11.5-7.8 7.8a5 5 0 0 1-7.1-7.1l8-8a3.4 3.4 0 0 1 4.8 4.8l-8 8a1.7 1.7 0 0 1-2.4-2.4l7.3-7.3"/>',
+  edit: '<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16Z"/><path d="m13.5 6.5 4 4"/>',
+  lock: '<rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>',
   ext: '<path d="M14 4h6v6M20 4l-9 9M18 14v4.5A1.5 1.5 0 0 1 16.5 20h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10"/>',
   up: '<path d="M12 20V5M5.5 11.5 12 5l6.5 6.5"/>'
 };
@@ -71,7 +77,7 @@ const S = {
   auth: store.get(LS.auth, null),
   lang: store.get(LS.lang, /^ko/i.test(navigator.language || 'ko') ? 'ko' : 'en'),
   app: null, names: [],
-  meta: null, tasks: [], msgs: {}, vers: {},
+  meta: null, tasks: [], msgs: {}, vers: {}, notes: [], note: null, docSeg: store.get('os.docseg', 'notes'),
   read: store.get(LS.read, {}),
   tab: '', ch: null, roomPushed: false,
   taskF: 'mine', taskCat: '', showDone: false, day: null, q: '',
@@ -81,6 +87,7 @@ const L = (ko, en) => (S.lang === 'en' && en != null ? en : ko);
 const me = () => (S.auth && S.auth.name) || '';
 const isAdmin = () => !!(S.meta && S.meta.me && S.meta.me.a);
 const canPlan = () => !!(S.meta && S.meta.me && (S.meta.me.pl || S.meta.me.a));
+const canNote = () => !!(S.meta && S.meta.me && (S.meta.me.nw || S.meta.me.a));
 const UA = navigator.userAgent;
 const IOS = /iPhone|iPad|iPod/.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1);
 const ANDROID = /Android/i.test(UA);
@@ -237,13 +244,13 @@ function saveCache() {
   saveT = setTimeout(() => {
     const msgs = {};
     Object.keys(S.msgs).forEach(c => { msgs[c] = S.msgs[c].slice(-120); });
-    store.set(cacheKey(), { meta: S.meta, tasks: S.tasks, msgs, vers: S.vers, at: Date.now() });
+    store.set(cacheKey(), { meta: S.meta, tasks: S.tasks, msgs, notes: S.notes, vers: S.vers, at: Date.now() });
   }, 600);
 }
 function loadCache() {
   const c = store.get(cacheKey(), null);
   if (!c) return false;
-  S.meta = c.meta; S.app = c.meta && c.meta.app; S.tasks = c.tasks || []; S.msgs = c.msgs || {}; S.vers = c.vers || {};
+  S.meta = c.meta; S.app = c.meta && c.meta.app; S.tasks = c.tasks || []; S.msgs = c.msgs || {}; S.notes = c.notes || []; S.vers = c.vers || {};
   return true;
 }
 
@@ -280,14 +287,15 @@ function setOnline(on) {
   b.textContent = L('연결이 끊겼어요 · 다시 연결하는 중', 'Offline · reconnecting');
 }
 function apply(r) {
-  let metaCh = false, taskCh = false, msgCh = false;
+  let metaCh = false, taskCh = false, msgCh = false, noteCh = false;
   if (r.meta) { S.meta = r.meta; S.app = r.meta.app; metaCh = true; }
   if (r.tasks) { S.tasks = r.tasks; taskCh = true; }
+  if (r.notes) { S.notes = r.notes; noteCh = true; seenNotesInit(); }
   if (r.msgs && r.msgs.length) msgCh = mergeMsgs(r.msgs);
   if (r.v) S.vers = r.v;
-  if (metaCh || taskCh || msgCh) {
+  if (metaCh || taskCh || msgCh || noteCh) {
     saveCache();
-    refresh({ meta: metaCh, tasks: taskCh, msgs: msgCh });
+    refresh({ meta: metaCh, tasks: taskCh, msgs: msgCh, notes: noteCh });
   }
 }
 function mergeMsgs(list) {
@@ -334,7 +342,7 @@ function updateBadges() {
   const end = new Date(); end.setHours(23, 59, 59, 999);
   const due = myOpenTasks().filter(t => t.due && t.due <= end.getTime()).length;
   const set = (tab, n) => { const b = $(`#tabs [data-tab="${tab}"] .bd`); if (b) { b.textContent = n > 99 ? '99+' : n; b.hidden = !n; } };
-  set('chat', total); set('tasks', due);
+  set('chat', total); set('tasks', due); set('docs', newNotes().length);
   try {
     if (navigator.setAppBadge) { total ? navigator.setAppBadge(total) : navigator.clearAppBadge(); }
   } catch (e) {}
@@ -416,7 +424,7 @@ async function logout(expired) {
   const pt = store.get(LS.ptok, '');
   if (pt && !expired) { try { await api('push_unregister', { tok: pt }, { timeout: 8000 }); } catch (e) {} }
   store.del(cacheKey()); store.del(LS.auth); store.del(LS.ptok); store.del(LS.read);
-  S.auth = null; S.meta = null; S.tasks = []; S.msgs = {}; S.vers = {}; S.read = {}; S.ch = null;
+  S.auth = null; S.meta = null; S.tasks = []; S.msgs = {}; S.notes = []; S.note = null; S.vers = {}; S.read = {}; S.ch = null;
   clearTimeout(syncT);
   try { navigator.clearAppBadge && navigator.clearAppBadge(); } catch (e) {}
   if (expired) toast(L('다시 로그인해 주세요.', 'Please sign in again.'), true);
@@ -431,7 +439,7 @@ const TABS = [
   ['chat', 'chat', () => L('채팅', 'Chat')],
   ['tasks', 'tasks', () => L('할 일', 'Tasks')],
   ['schedule', 'cal', () => L('일정', 'Schedule')],
-  ['book', 'book', () => L('안내책자', 'Guide')],
+  ['docs', 'folder', () => L('자료', 'Docs')],
   ['staff', 'users', () => L('스텝', 'Staff')],
   ['more', 'more', () => L('더보기', 'More')]
 ];
@@ -444,7 +452,7 @@ function showShell() {
     if (b.dataset.tab === S.tab && !S.ch) { $('#view').scrollTo({ top: 0, behavior: 'smooth' }); return; }
     nav('#tab/' + b.dataset.tab, true);
   });
-  const fab = $('#fab'); fab.innerHTML = ic('plus'); fab.onclick = () => { if (S.tab === 'schedule') openEvent(null); else openTask(null); };
+  const fab = $('#fab'); fab.innerHTML = ic('plus'); fab.onclick = () => { if (S.tab === 'schedule') openEvent(null); else if (S.tab === 'docs') openNoteEdit(null); else openTask(null); };
   $('#roomEmpty').innerHTML = `<div><img src="icons/icon-180.png" alt=""><div>${L('왼쪽에서 채팅방을 고르세요', 'Pick a chat on the left')}</div></div>`;
 }
 function nav(hash, replace) {
@@ -453,13 +461,13 @@ function nav(hash, replace) {
   else location.hash = hash;
 }
 function setTab(t) {
+  if (t === 'book' || t === 'notes') { S.docSeg = t; S.note = null; t = 'docs'; }
   if (!TABS.some(x => x[0] === t)) t = 'chat';
   const changed = S.tab !== t;
   S.tab = t;
   $$('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
   document.body.classList.toggle('split', t === 'chat' && WIDE());
   $('#roomEmpty').hidden = !(t === 'chat' && WIDE() && !S.ch);
-  $('#fab').hidden = !((t === 'tasks' || t === 'schedule') && canPlan());
   renderView(changed);
   if (changed) $('#view').scrollTop = 0;
 }
@@ -470,15 +478,17 @@ function route() {
   if ((m = h.match(/^c\/(.+)$/))) { setTab('chat'); openRoom(m[1]); }
   else if ((m = h.match(/^t\/(.+)$/))) { closeRoom(true); history.replaceState(null, '', '#tab/tasks'); setTab('tasks'); openTask(m[1]); }
   else if ((m = h.match(/^s\/(.+)$/))) { closeRoom(true); S.day = m[1]; history.replaceState(null, '', '#tab/schedule'); setTab('schedule'); }
-  else if ((m = h.match(/^tab\/(\w+)$/))) { closeRoom(true); setTab(m[1]); }
+  else if ((m = h.match(/^n\/(.+)$/))) { closeRoom(true); S.docSeg = 'notes'; S.note = m[1]; setTab('docs'); renderView(true); }
+  else if ((m = h.match(/^tab\/(\w+)$/))) { closeRoom(true); if (m[1] === 'docs' || m[1] === 'notes') S.note = null; setTab(m[1]); }
   else { closeRoom(true); setTab(S.tab || 'chat'); }
   if (new URLSearchParams(location.search).get('page') === 'install' && !route.did) { route.did = true; setTimeout(openInstall, 300); }
 }
 
-function header(title, extra) {
+function header(title, extra, back) {
   const dd = dday();
   $('#hd').innerHTML = `<div class="hd-kick">ONE SPIRIT 2027${dd ? `<span class="dd">${esc(dd)}</span>` : ''}</div>
-    <div class="hd-row"><h1>${esc(title)}</h1>${extra || ''}</div>`;
+    <div class="hd-row">${back ? `<button class="hd-back" data-back aria-label="${L('뒤로', 'Back')}">${ic('back')}</button>` : ''}<h1>${esc(title)}</h1>${extra || ''}</div>`;
+  const b = $('#hd [data-back]'); if (b) b.onclick = back;
 }
 function retreatDays() {
   const s = (S.app && S.app.dates) || '';
@@ -502,7 +512,7 @@ function dday() {
 function refresh(what) {
   updateBadges();
   if (S.ch && S.meta && $('#room').hidden) { const c = S.ch; S.ch = null; openRoom(c); }
-  if (what.meta || what.tasks || (what.msgs && S.tab === 'chat')) renderView(false);
+  if (what.meta || what.tasks || (what.msgs && S.tab === 'chat') || (what.notes && S.tab === 'docs' && S.docSeg === 'notes')) renderView(false);
   if (S.ch && (what.msgs || what.meta)) renderMsgs();
 }
 function renderView(fresh) {
@@ -511,9 +521,9 @@ function renderView(fresh) {
   else if (t === 'tasks') vTasks();
   else if (t === 'schedule') vSched();
   else if (t === 'staff') vStaff(fresh);
-  else if (t === 'book') vBook(fresh);
+  else if (t === 'docs') vDocs(fresh);
   else if (t === 'more') vMore();
-  $('#fab').hidden = !((t === 'tasks' || t === 'schedule') && canPlan());
+  $('#fab').hidden = !(((t === 'tasks' || t === 'schedule') && canPlan()) || (t === 'docs' && S.docSeg === 'notes' && !S.note && canNote()));
   updateBadges();
 }
 
@@ -906,11 +916,11 @@ async function sendMsg(x, img, reply) {
     toast(e.message, true);
   }
 }
-async function resize(file) {
+async function resize(file, maxSide) {
   const url = URL.createObjectURL(file);
   try {
     const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
-    const max = 1600, w = img.naturalWidth, h = img.naturalHeight, s = Math.min(1, max / Math.max(w, h));
+    const max = maxSide || 1600, w = img.naturalWidth, h = img.naturalHeight, s = Math.min(1, max / Math.max(w, h));
     const cv = document.createElement('canvas');
     cv.width = Math.round(w * s); cv.height = Math.round(h * s);
     const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(img, 0, 0, cv.width, cv.height);
@@ -1218,42 +1228,44 @@ const BOOK_CACHE = 'os-book';
 async function bookCached(key) {
   try { const c = await caches.open(BOOK_CACHE); const r = await c.match(new Request('./__book/' + key)); return r ? await r.arrayBuffer() : null; } catch (e) { return null; }
 }
-async function bookStore(key, id, bytes) {
+async function bookStore(key, id, bytes, mime) {
   try {
     const c = await caches.open(BOOK_CACHE);
     for (const k of await c.keys()) if (k.url.includes('/__book/' + id + '-')) await c.delete(k);
-    await c.put(new Request('./__book/' + key), new Response(bytes, { headers: { 'content-type': 'application/pdf' } }));
+    await c.put(new Request('./__book/' + key), new Response(bytes, { headers: { 'content-type': mime || 'application/pdf' } }));
   } catch (e) {}
 }
-async function getBook(i, prog) {
+// 서버가 드라이브 파일을 조각으로 보내 주는 것을 받아 폰에 저장 (안내책자 · 회의록 첨부 공통)
+async function fetchDoc(act, params, tag, prog) {
   let meta;
-  try { meta = await api('book', { i, meta: true }, { timeout: 60000 }); }
+  const last = store.get('os.doc.' + tag, null);
+  try { meta = await api(act, Object.assign({ meta: true }, params), { timeout: 60000 }); }
   catch (e) {
-    const last = store.get('os.book.' + i, '');
-    const buf = last && await bookCached(last);
-    if (buf) return { buf, key: last };
+    const buf = last && await bookCached(last.key);
+    if (buf) return { buf, key: last.key, mime: last.mime, name: last.name };
     throw e;
   }
-  if (meta.ext) return { ext: true };
-  const key = meta.id + '-' + meta.mod;
+  if (meta.ext) return { ext: true, u: meta.u };
+  const key = meta.id + '-' + meta.mod, info = { key, mime: meta.mime || 'application/pdf', name: meta.name || '' };
   const hit = await bookCached(key);
-  if (hit) { store.set('os.book.' + i, key); return { buf: hit, key }; }
+  if (hit) { store.set('os.doc.' + tag, info); return Object.assign({ buf: hit }, info); }
   const out = new Uint8Array(meta.size);
   let off = 0;
   for (let p = 0; p < meta.parts; p++) {
-    const r = await api('book', { i, part: p }, { timeout: 120000 });
-    const bin = atob(r.data);
+    const r = await api(act, Object.assign({ part: p }, params), { timeout: 120000 });
+    const bin = atob(r.data || '');
     for (let j = 0; j < bin.length; j++) out[off + j] = bin.charCodeAt(j);
     off += bin.length;
-    prog((p + 1) / meta.parts);
+    if (prog) prog((p + 1) / meta.parts);
   }
-  await bookStore(key, meta.id, out);
-  store.set('os.book.' + i, key);
-  return { buf: out.buffer, key };
+  await bookStore(key, meta.id, out, info.mime);
+  store.set('os.doc.' + tag, info);
+  return Object.assign({ buf: out.buffer }, info);
 }
-let bookIdx = 0, bookKey = '', bookZoom = 1, bookObs = null;
+function getBook(i, prog) { return fetchDoc('book', { i }, 'b' + i, prog); }
+let bookIdx = 0, bookKey = '';
 function vBook(fresh) {
-  header(L('안내책자', 'Guide'));
+  docsHeader();
   const v = $('#view');
   const books = (S.app && S.app.books) || [];
   if (!books.length) {
@@ -1265,7 +1277,7 @@ function vBook(fresh) {
   if (bookIdx >= books.length) bookIdx = 0;
   const b = books[bookIdx], want = bookIdx + '|' + b.u;
   if (!fresh && bookKey === want && $('.bk-box', v)) return;
-  bookKey = want; bookZoom = 1;
+  bookKey = want;
   v.innerHTML = `<div class="bk">
     ${books.length > 1 ? `<div class="fchips" id="bk">${books.map((x, i) => `<button data-i="${i}" class="${i === bookIdx ? 'on' : ''}">${esc(x.n)}</button>`).join('')}</div>` : ''}
     <div class="bk-box"><div class="bk-scroll"><div class="bk-pages"></div></div>
@@ -1296,47 +1308,58 @@ async function openBook(box, i, want) {
       $('.bk-scroll', box).innerHTML = `<iframe class="bk-frame" src="${esc(embedUrl(b.u))}" title="${esc(b.n)}" allow="fullscreen"></iframe>`;
       return;
     }
-    msg.textContent = L('페이지 준비 중…', 'Preparing pages…');
-    const lib = await loadPdfJs();
-    const doc = await lib.getDocument({ data: new Uint8Array(r.buf) }).promise;
-    if (bookKey !== want || !box.isConnected) return;
-    const first = await doc.getPage(1), vp = first.getViewport({ scale: 1 });
-    const ratio = vp.height / vp.width;
-    const pages = $('.bk-pages', box);
-    pages.innerHTML = Array.from({ length: doc.numPages }, (_, k) => `<div class="pg" data-p="${k + 1}" style="aspect-ratio:${vp.width}/${vp.height}"><span>${k + 1}</span></div>`).join('');
-    load.remove();
-    const ui = $('.bk-ui', box); ui.hidden = false;
-    const pn = $('.bk-pn', ui), scroller = $('.bk-scroll', box);
-    pn.textContent = `1 / ${doc.numPages}`;
-    if (bookObs) bookObs.disconnect();
-    const done = new Set();
-    bookObs = new IntersectionObserver(ents => ents.forEach(en => {
-      if (!en.isIntersecting) return;
-      const el = en.target, p = Number(el.dataset.p);
-      if (done.has(p)) return;
-      done.add(p);
-      renderPage(doc, p, el, ratio).catch(() => done.delete(p));
-    }), { root: scroller, rootMargin: '1200px 0px' });
-    $$('.pg', pages).forEach(el => bookObs.observe(el));
-    scroller.onscroll = () => {
-      const h = pages.firstElementChild ? pages.firstElementChild.getBoundingClientRect().height + 8 : 1;
-      pn.textContent = `${Math.min(doc.numPages, Math.floor((scroller.scrollTop + scroller.clientHeight / 3) / h) + 1)} / ${doc.numPages}`;
-    };
-    $$('[data-z]', ui).forEach(btn => btn.onclick = () => setZoom(box, bookZoom + Number(btn.dataset.z) * 0.5));
-    $('[data-fs]', ui).onclick = () => {
-      const on = !box.classList.contains('fs');
-      box.classList.toggle('fs', on);
-      $('[data-fs]', ui).innerHTML = ic(on ? 'shrink' : 'expand');
-      if (!on) fitBook();
-    };
-    pinchZoom(box);
+    await showPdf(box, r.buf, () => bookKey === want && box.isConnected);
   } catch (e) {
     if (!box.isConnected) return;
     load.innerHTML = `<div class="bk-msg">${esc(e.message || String(e))}</div><button class="btn sec sm" style="margin-top:12px">${L('다시 시도', 'Retry')}</button>`;
     $('button', load).onclick = () => vBook(true);
   }
 }
-async function renderPage(doc, p, el, ratio) {
+// PDF를 페이지 그림으로 (보이는 곳만 그림) · 확대 · 전체 화면
+async function showPdf(box, buf, alive, opt) {
+  opt = opt || {};
+  const load = $('.bk-load', box), msg = $('.bk-msg', box);
+  if (msg) msg.textContent = L('페이지 준비 중…', 'Preparing pages…');
+  const lib = await loadPdfJs();
+  const doc = await lib.getDocument({ data: new Uint8Array(buf.slice ? buf.slice(0) : buf) }).promise;
+  if (!alive()) return;
+  const first = await doc.getPage(1), vp = first.getViewport({ scale: 1 });
+  const pages = $('.bk-pages', box);
+  pages.innerHTML = Array.from({ length: doc.numPages }, (_, k) => `<div class="pg" data-p="${k + 1}" style="aspect-ratio:${vp.width}/${vp.height}"><span>${k + 1}</span></div>`).join('');
+  if (load) load.remove();
+  const ui = viewerUi(box, opt);
+  const pn = $('.bk-pn', ui), scroller = $('.bk-scroll', box);
+  pn.textContent = `1 / ${doc.numPages}`;
+  if (box._obs) box._obs.disconnect();
+  const done = new Set();
+  box._obs = new IntersectionObserver(ents => ents.forEach(en => {
+    if (!en.isIntersecting) return;
+    const el = en.target, p = Number(el.dataset.p);
+    if (done.has(p)) return;
+    done.add(p);
+    renderPage(doc, p, el).catch(() => done.delete(p));
+  }), { root: scroller, rootMargin: '1200px 0px' });
+  $$('.pg', pages).forEach(el => box._obs.observe(el));
+  scroller.onscroll = () => {
+    const h = pages.firstElementChild ? pages.firstElementChild.getBoundingClientRect().height + 8 : 1;
+    pn.textContent = `${Math.min(doc.numPages, Math.floor((scroller.scrollTop + scroller.clientHeight / 3) / h) + 1)} / ${doc.numPages}`;
+  };
+}
+function viewerUi(box, opt) {
+  const ui = $('.bk-ui', box); ui.hidden = false;
+  box._z = 1;
+  $$('[data-z]', ui).forEach(btn => btn.onclick = () => setZoom(box, box._z + Number(btn.dataset.z) * 0.5));
+  const fs = $('[data-fs]', ui);
+  if (fs) fs.onclick = () => {
+    const on = !box.classList.contains('fs');
+    box.classList.toggle('fs', on);
+    fs.innerHTML = ic(on ? 'shrink' : 'expand');
+    if (!on) fitBook();
+  };
+  pinchZoom(box);
+  return ui;
+}
+async function renderPage(doc, p, el) {
   const page = await doc.getPage(p);
   const w = Math.min(2200, Math.round(el.clientWidth * Math.min(window.devicePixelRatio || 1, 2) * 1.6)) || 1200;
   const vp0 = page.getViewport({ scale: 1 }), vp = page.getViewport({ scale: w / vp0.width });
@@ -1354,29 +1377,30 @@ async function renderPage(doc, p, el, ratio) {
 }
 function setZoom(box, z, cx, cy) {
   const sc = $('.bk-scroll', box), pages = $('.bk-pages', box);
-  z = Math.max(1, Math.min(3, z));
-  const old = bookZoom;
+  z = Math.max(1, Math.min(4, z));
+  const old = box._z || 1;
   if (z === old) return;
   cx = cx == null ? sc.clientWidth / 2 : cx; cy = cy == null ? sc.clientHeight / 2 : cy;
   const px = (sc.scrollLeft + cx) / old, py = (sc.scrollTop + cy) / old;
-  bookZoom = z;
+  box._z = z;
   pages.style.width = (z * 100) + '%';
   sc.scrollLeft = px * z - cx; sc.scrollTop = py * z - cy;
 }
 function pinchZoom(box) {
   const sc = $('.bk-scroll', box);
+  if (sc._pz) return; sc._pz = 1;
   let d0 = 0, z0 = 1, cx = 0, cy = 0, lastTap = 0;
   const dist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
   sc.addEventListener('touchstart', e => {
     if (e.touches.length === 2) {
-      d0 = dist(e.touches); z0 = bookZoom;
+      d0 = dist(e.touches); z0 = box._z || 1;
       const r = sc.getBoundingClientRect();
       cx = (e.touches[0].clientX + e.touches[1].clientX) / 2 - r.left; cy = (e.touches[0].clientY + e.touches[1].clientY) / 2 - r.top;
     } else if (e.touches.length === 1) {
       const now = Date.now();
       if (now - lastTap < 280) {
         const r = sc.getBoundingClientRect();
-        setZoom(box, bookZoom > 1 ? 1 : 2, e.touches[0].clientX - r.left, e.touches[0].clientY - r.top);
+        setZoom(box, (box._z || 1) > 1 ? 1 : 2, e.touches[0].clientX - r.left, e.touches[0].clientY - r.top);
         e.preventDefault(); lastTap = 0; return;
       }
       lastTap = now;
@@ -1386,12 +1410,267 @@ function pinchZoom(box) {
     if (e.touches.length === 2 && d0) { e.preventDefault(); setZoom(box, z0 * dist(e.touches) / d0, cx, cy); }
   }, { passive: false });
   sc.addEventListener('touchend', e => { if (e.touches.length < 2) d0 = 0; });
-  sc.addEventListener('wheel', e => { if (e.ctrlKey) { e.preventDefault(); const r = sc.getBoundingClientRect(); setZoom(box, bookZoom * (e.deltaY < 0 ? 1.1 : 0.9), e.clientX - r.left, e.clientY - r.top); } }, { passive: false });
+  sc.addEventListener('wheel', e => { if (e.ctrlKey) { e.preventDefault(); const r = sc.getBoundingClientRect(); setZoom(box, (box._z || 1) * (e.deltaY < 0 ? 1.1 : 0.9), e.clientX - r.left, e.clientY - r.top); } }, { passive: false });
 }
 function embedUrl(u) {
   const m = u.match(/canva\.com\/design\/([\w-]+)\/([\w-]+)/);
   if (m) return `https://www.canva.com/design/${m[1]}/${m[2]}/view?embed`;
   return u;
+}
+
+/* ───────── 자료: 회의록 · 안내책자 ───────── */
+function docsHeader() {
+  const seg = `<div class="seg" id="dseg"><button data-s="notes" class="${S.docSeg === 'notes' ? 'on' : ''}">${L('회의록', 'Minutes')}</button><button data-s="book" class="${S.docSeg === 'book' ? 'on' : ''}">${L('안내책자', 'Guide')}</button></div>`;
+  header(L('자료', 'Docs'), seg);
+  $$('#dseg button').forEach(b => b.onclick = () => {
+    if (S.docSeg === b.dataset.s && !S.note) return;
+    S.docSeg = b.dataset.s; S.note = null; store.set('os.docseg', S.docSeg);
+    if (location.hash.startsWith('#n/')) history.replaceState(null, '', '#tab/docs');
+    renderView(true);
+  });
+}
+function vDocs(fresh) {
+  if (S.docSeg === 'book') { vBook(fresh); return; }
+  bookKey = '';
+  if (S.note) vNote(S.note); else vNotes();
+}
+// 새 회의록 표시: 마지막으로 목록을 본 뒤에 다른 사람이 올린 것
+function seenNotesInit() { if (S.read.__n == null) { S.read.__n = Math.max(0, ...S.notes.map(n => n.c || 0)); store.set(LS.read, S.read); } }
+function newNotes() { const t = S.read.__n || 0; return (S.notes || []).filter(n => n.c > t && n.by !== me()); }
+function markNotesSeen() {
+  const mx = Math.max(S.read.__n || 0, ...(S.notes || []).map(n => n.c || 0));
+  if (mx !== S.read.__n) { S.read.__n = mx; store.set(LS.read, S.read); updateBadges(); }
+}
+function noteDay(k) { if (!k) return { d: '', w: '', m: '' }; const d = parseKey(k); return { d: d.getDate(), w: WD[S.lang][d.getDay()], m: L(`${d.getFullYear()}년 ${d.getMonth() + 1}월`, d.toLocaleDateString('en-US', { year: 'numeric', month: 'long' })) }; }
+function noteSnippet(x) { return String(x || '').replace(/^\s*(#+|[-•*]|\d+[.)])\s+/gm, '').replace(/\*\*/g, '').replace(/\s+/g, ' ').trim().slice(0, 140); }
+function teamLabel(tms) { return !tms || !tms.length || tms.some(t => ALL.test(t)) ? '' : tms.join(' · '); }
+function vNotes() {
+  docsHeader();
+  const v = $('#view');
+  if (!S.meta) { v.innerHTML = `<div class="empty"><span class="spin"></span></div>`; return; }
+  const all = S.notes || [];
+  if (!all.length) {
+    v.innerHTML = `<div class="wrap"><div class="empty">${ic('note')}<div>${L('아직 회의록이 없어요.', 'No meeting minutes yet.')}</div>${canNote() ? `<div style="margin-top:14px"><button class="btn sec sm" data-new>${ic('plus')} ${L('회의록 쓰기', 'Write minutes')}</button></div>` : `<div style="margin-top:6px;font-size:13.5px">${L('진행팀이 올리면 여기 보여요.', 'They will show up here.')}</div>`}</div></div>`;
+    const nb = $('[data-new]', v); if (nb) nb.onclick = () => openNoteEdit(null);
+    return;
+  }
+  const fresh = new Set(newNotes().map(n => n.id));
+  const q = (S.nq || '').toLowerCase();
+  const list = all.filter(n => !q || [n.ti, n.x, n.at, n.by].join(' ').toLowerCase().includes(q));
+  let lastM = '';
+  const rows = list.map(n => {
+    const dd = noteDay(n.d), tl = teamLabel(n.tms), nf = (n.f || []).length;
+    const head = dd.m !== lastM ? `<div class="sec-t">${esc(dd.m)}</div>` : '';
+    lastM = dd.m;
+    return `${head}<button class="nt" data-id="${esc(n.id)}"><div class="nd${fresh.has(n.id) ? ' new' : ''}"><b class="num">${dd.d}</b><span>${esc(dd.w)}</span></div>
+      <div class="mid"><div class="tt"><span>${esc(n.ti)}</span>${fresh.has(n.id) ? '<i class="nw" aria-label="new"></i>' : ''}</div>
+      ${n.x ? `<div class="ds">${esc(noteSnippet(n.x))}</div>` : ''}
+      <div class="mt"><span>${esc(n.by)}</span>${nf ? `<span>${ic('clip')}${nf}</span>` : ''}${tl ? `<span class="chip o">${ic('lock')}${esc(tl)}</span>` : ''}</div></div></button>`;
+  }).join('');
+  v.innerHTML = `<div class="wrap">${all.length > 5 ? `<div class="srch">${ic('search')}<input id="nQ" type="search" placeholder="${L('제목 · 내용 찾기', 'Search')}" value="${esc(S.nq || '')}"></div>` : ''}
+    <div class="nts">${rows || `<div class="empty">${L('찾는 회의록이 없어요', 'No match')}</div>`}</div><div style="height:72px"></div></div>`;
+  const qi = $('#nQ', v);
+  if (qi) qi.oninput = e => { S.nq = e.target.value.trim(); const pos = e.target.selectionStart; vNotes(); const ni = $('#nQ'); ni.focus(); try { ni.setSelectionRange(pos, pos); } catch (er) {} };
+  $$('.nt', v).forEach(b => b.onclick = () => nav('#n/' + b.dataset.id));
+  markNotesSeen();
+}
+// 간단한 서식: # 제목 · - 목록 · 1. 번호 · **굵게** · 링크
+function mdLite(x) {
+  const inl = t => fmtText(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+  const out = []; let list = null;
+  const close = () => { if (list) { out.push(`</${list}>`); list = null; } };
+  String(x || '').split(/\r?\n/).forEach(line => {
+    let m;
+    if ((m = line.match(/^\s*#{1,3}\s+(.*)$/))) { close(); out.push(`<h3>${inl(m[1])}</h3>`); }
+    else if ((m = line.match(/^\s*[-•*·]\s+(.*)$/))) { if (list !== 'ul') { close(); out.push('<ul>'); list = 'ul'; } out.push(`<li>${inl(m[1])}</li>`); }
+    else if ((m = line.match(/^\s*\d+[.)]\s+(.*)$/))) { if (list !== 'ol') { close(); out.push('<ol>'); list = 'ol'; } out.push(`<li>${inl(m[1])}</li>`); }
+    else if (!line.trim()) { close(); out.push('<div class="gap"></div>'); }
+    else { close(); out.push(`<p>${inl(line)}</p>`); }
+  });
+  close();
+  return out.join('');
+}
+function vNote(id) {
+  const n = (S.notes || []).find(x => x.id === id);
+  const back = () => { S.note = null; if (location.hash.startsWith('#n/')) history.replaceState(null, '', '#tab/docs'); renderView(true); };
+  const canEd = n && canNote();
+  const canDel = n && (n.by === me() || isAdmin());
+  header(L('회의록', 'Minutes'), canEd ? `<button class="btn sec sm" data-ed>${ic('edit')} ${L('고치기', 'Edit')}</button>` : '', back);
+  const v = $('#view');
+  if (!n) {
+    v.innerHTML = `<div class="wrap"><div class="empty">${S.notes && S.notes.length ? L('회의록을 찾을 수 없어요.<br>지워졌거나 볼 수 없는 회의록이에요.', 'Not found.') : '<span class="spin"></span>'}</div></div>`;
+    return;
+  }
+  const dd = n.d ? parseKey(n.d) : null, tl = teamLabel(n.tms);
+  const when = dd ? L(`${dd.getFullYear()}년 ${dd.getMonth() + 1}월 ${dd.getDate()}일 (${WD.ko[dd.getDay()]})`, dd.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })) : '';
+  const imgs = [], files = [];
+  (n.f || []).forEach((a, i) => (a.k === 'img' ? imgs : files).push(Object.assign({ i }, a)));
+  v.innerHTML = `<div class="wrap"><article class="nv card">
+    <div class="nv-k">${esc(when)}${tl ? `<span class="chip o">${ic('lock')}${esc(tl)}</span>` : `<span class="chip">${L('전체 스텝', 'All staff')}</span>`}</div>
+    <h2>${esc(n.ti)}</h2>
+    <div class="nv-m">${L('작성', 'By')} ${esc(n.by)}${n.ub && (n.ub !== n.by || n.up - n.c > 60000) ? ` · ${L('수정', 'Edited')} ${esc(n.ub)} ${esc(fmtWhen(n.up))}` : ''}</div>
+    ${n.at ? `<div class="nv-at"><b>${L('참석', 'Present')}</b><span>${esc(n.at)}</span></div>` : ''}
+    ${n.x ? `<div class="md">${mdLite(n.x)}</div>` : ''}
+    ${imgs.length ? `<div class="nv-imgs">${imgs.map(a => `<button class="nv-img" data-i="${a.i}" aria-label="${esc(a.n)}"><span class="spin"></span></button>`).join('')}</div>` : ''}
+    ${files.length ? `<div class="nv-files">${files.map(a => `<button class="nv-file" data-i="${a.i}"><span class="fi ${a.k}">${ic(a.k === 'pdf' ? 'pdf' : a.k === 'link' ? 'link' : 'clip')}</span><span class="fn">${esc(a.n)}</span><span class="fa">${a.k === 'pdf' ? L('보기', 'View') : a.k === 'link' ? L('열기', 'Open') : L('받기', 'Get')}</span></button>`).join('')}</div>` : ''}
+  </article>
+  ${canDel ? `<button class="btn danger wide" data-del style="margin-top:14px">${ic('trash')} ${L('회의록 지우기', 'Delete')}</button>` : ''}
+  <div style="height:24px"></div></div>`;
+  const eb = $('#hd [data-ed]'); if (eb) eb.onclick = () => openNoteEdit(n.id);
+  $$('.nv-file', v).forEach(b => b.onclick = () => openAttachment(n, Number(b.dataset.i)));
+  $$('.nv-img', v).forEach(b => { b.onclick = () => openAttachment(n, Number(b.dataset.i)); loadThumb(n, Number(b.dataset.i), b); });
+  const db = $('[data-del]', v);
+  if (db) db.onclick = async () => {
+    if (!(await ask(L('회의록을 지울까요?', 'Delete these minutes?'), n.ti, L('지우기', 'Delete'), true))) return;
+    try { const r = await api('note_del', { id: n.id }); S.notes = r.notes; saveCache(); back(); toast(L('지웠어요', 'Deleted')); }
+    catch (e) { toast(e.message, true); }
+  };
+  v.scrollTop = 0;
+}
+const thumbUrls = {};
+async function loadThumb(n, i, el) {
+  const tag = 'n' + n.id + '-' + i;
+  try {
+    if (!thumbUrls[tag]) {
+      const r = await fetchDoc('note_file', { id: n.id, i }, tag);
+      if (r.ext) { el.innerHTML = ic('img'); return; }
+      thumbUrls[tag] = URL.createObjectURL(new Blob([r.buf], { type: r.mime || 'image/jpeg' }));
+    }
+    if (!el.isConnected) return;
+    el.innerHTML = `<img src="${thumbUrls[tag]}" alt="">`;
+  } catch (e) { if (el.isConnected) el.innerHTML = `<small>${esc(e.message)}</small>`; }
+}
+// 첨부 열기: PDF · 사진은 앱 안에서 크게, 다른 파일은 받기, 링크는 새 창
+async function openAttachment(n, i) {
+  const a = (n.f || [])[i]; if (!a) return;
+  if (a.k === 'link') { window.open(a.u, '_blank', 'noopener'); return; }
+  const box = docViewer(a.n);
+  const load = $('.bk-load', box), msg = $('.bk-msg', box), bar = $('.bk-bar i', box);
+  const alive = () => box.isConnected;
+  try {
+    const r = await fetchDoc('note_file', { id: n.id, i }, 'n' + n.id + '-' + i, p => { msg.textContent = L(`받는 중… ${Math.round(p * 100)}%`, `Downloading… ${Math.round(p * 100)}%`); bar.style.width = Math.round(p * 100) + '%'; });
+    if (!alive()) return;
+    if (r.ext) { box.remove(); window.open(r.u || a.u, '_blank', 'noopener'); return; }
+    const mime = r.mime || '';
+    if (mime === 'application/pdf') { await showPdf(box, r.buf, alive, {}); return; }
+    if (/^image\//.test(mime)) {
+      const url = URL.createObjectURL(new Blob([r.buf], { type: mime }));
+      $('.bk-pages', box).innerHTML = `<div class="pg im"><img src="${url}" alt="${esc(a.n)}" draggable="false"></div>`;
+      load.remove(); viewerUi(box, {}); $('.bk-pn', box).textContent = '';
+      return;
+    }
+    box.remove();
+    const url = URL.createObjectURL(new Blob([r.buf], { type: mime || 'application/octet-stream' }));
+    const link = document.createElement('a'); link.href = url; link.download = r.name || a.n; document.body.appendChild(link); link.click(); link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  } catch (e) {
+    if (!alive()) return;
+    load.innerHTML = `<div class="bk-msg">${esc(e.message || String(e))}</div>`;
+  }
+}
+function docViewer(title) {
+  const box = document.createElement('div');
+  box.className = 'bk-box fs dv';
+  box.innerHTML = `<div class="dv-h"><button data-close aria-label="${L('닫기', 'Close')}">${ic('x')}</button><b>${esc(title)}</b></div>
+    <div class="bk-scroll"><div class="bk-pages"></div></div>
+    <div class="bk-load"><span class="spin"></span><div class="bk-msg">${L('여는 중…', 'Opening…')}</div><div class="bk-bar"><i></i></div></div>
+    <div class="bk-ui" hidden><span class="bk-pn"></span><button data-z="-1" aria-label="${L('작게', 'Zoom out')}">${ic('minus')}</button><button data-z="1" aria-label="${L('크게', 'Zoom in')}">${ic('plus')}</button></div>`;
+  document.body.appendChild(box);
+  const close = () => { box.remove(); window.removeEventListener('popstate', close); };
+  $('[data-close]', box).onclick = () => { if (history.state && history.state.dv) history.back(); else close(); };
+  history.pushState({ dv: 1 }, '', location.hash || '#');
+  window.addEventListener('popstate', close);
+  return box;
+}
+
+/* 회의록 쓰기 · 고치기 (관리자 · 진행팀) */
+function readB64(file) {
+  return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).replace(/^data:[^,]*,/, '')); r.onerror = () => rej(r.error); r.readAsDataURL(file); });
+}
+function openNoteEdit(id) {
+  if (!canNote()) return;
+  const n = id ? (S.notes || []).find(x => x.id === id) : null;
+  if (id && !n) return;
+  const tms = teams();
+  const defT = ['총괄', '진행'].filter(t => tms.includes(t));
+  const ed = { f: n ? (n.f || []).map(a => Object.assign({}, a)) : [], tms: new Set(n ? (n.tms && n.tms.length ? n.tms : ['전체']) : (defT.length ? defT : ['전체'])), busy: 0 };
+  const body = `
+    <label class="lbl">${L('회의 날짜', 'Date')}</label>
+    <input class="inp" type="date" id="nD" value="${esc(n ? n.d : dkey(new Date()))}">
+    <label class="lbl">${L('제목', 'Title')}</label>
+    <input class="inp" id="nT" maxlength="200" placeholder="${L('예: 진행팀 3차 회의', 'e.g. Team meeting #3')}" value="${esc(n ? n.ti : '')}">
+    <label class="lbl">${L('참석 (선택)', 'Present (optional)')}</label>
+    <input class="inp" id="nA" maxlength="300" placeholder="${L('예: 양주열, 남궁예찬, 박새롬', 'Names')}" value="${esc(n ? n.at : '')}">
+    <label class="lbl">${L('내용', 'Notes')}</label>
+    <textarea class="inp" id="nX" rows="9" placeholder="${L('- 로 시작하면 목록이 돼요\n예)\n- 방 배정 기준 확정\n- 둘째 날 레크 순서 조정', 'Start a line with - for a list')}">${esc(n ? n.x : '')}</textarea>
+    <label class="lbl">${L('첨부 (사진 · PDF · 파일)', 'Attachments')}</label>
+    <div id="nF" class="nf-list"></div>
+    <div class="nf-add"><label class="btn sec sm">${ic('img')} ${L('사진 · 파일 올리기', 'Upload')}<input type="file" id="nUp" multiple accept="image/*,application/pdf,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.hwp,.hwpx,.txt" hidden></label>
+      <button class="btn ghost sm" data-ln>${ic('link')} ${L('링크 붙이기', 'Add link')}</button></div>
+    <div class="nf-ln" hidden><input class="inp" id="nL" type="url" inputmode="url" placeholder="${L('구글 드라이브 · 문서 링크', 'Google Drive / Docs link')}"><button class="btn pri sm" data-lnok>${L('추가', 'Add')}</button></div>
+    <label class="lbl">${L('볼 수 있는 사람', 'Who can see')}</label>
+    <div class="pick" id="nV"><button class="t" data-v="전체">${L('전체 스텝', 'All staff')}</button>${tms.map(t => `<button class="t" data-v="${esc(t)}">${esc(t)}</button>`).join('')}</div>
+    <div class="nf-tip" id="nVt"></div>`;
+  const pn = openSheet({ title: n ? L('회의록 고치기', 'Edit minutes') : L('새 회의록', 'New minutes'), body, foot: `<button class="btn pri" data-save>${n ? L('저장', 'Save') : L('올리기', 'Post')}</button>` });
+  const drawF = () => {
+    $('#nF', pn).innerHTML = ed.f.map((a, i) => `<div class="nf${a.up ? ' up' : ''}"><span class="fi ${a.k || ''}">${a.up ? '<span class="spin"></span>' : ic(a.k === 'img' ? 'img' : a.k === 'pdf' ? 'pdf' : a.k === 'link' ? 'link' : 'clip')}</span><span class="fn">${esc(a.n)}</span>${a.up ? '' : `<button data-rm="${i}" aria-label="${L('빼기', 'Remove')}">${ic('x')}</button>`}</div>`).join('');
+    $$('[data-rm]', pn).forEach(b => b.onclick = () => { ed.f.splice(Number(b.dataset.rm), 1); drawF(); });
+  };
+  const drawV = () => {
+    $$('#nV button', pn).forEach(b => b.classList.toggle('on', ed.tms.has(b.dataset.v)));
+    $('#nVt', pn).textContent = ed.tms.has('전체') ? L('모든 스텝 (교사 포함)이 볼 수 있어요.', 'Everyone on staff can see this.') : L(`${Array.from(ed.tms).join(', ')} 팀만 볼 수 있어요 (관리자 · 쓴 사람 포함).`, `Only ${Array.from(ed.tms).join(', ')} can see this.`);
+  };
+  drawF(); drawV();
+  $$('#nV button', pn).forEach(b => b.onclick = () => {
+    const v = b.dataset.v;
+    if (v === '전체') ed.tms = new Set(['전체']);
+    else { ed.tms.delete('전체'); if (ed.tms.has(v)) ed.tms.delete(v); else ed.tms.add(v); if (!ed.tms.size) ed.tms.add('전체'); }
+    drawV();
+  });
+  $('#nUp', pn).onchange = async e => {
+    const list = Array.from(e.target.files || []); e.target.value = '';
+    for (const file of list) {
+      if (file.size > 15 * 1024 * 1024 && !/^image\//.test(file.type)) { toast(L(`${file.name}: 15MB 이하 파일만 올릴 수 있어요`, 'Max 15MB'), true); continue; }
+      const item = { n: file.name, k: /^image\//.test(file.type) ? 'img' : /pdf/.test(file.type) ? 'pdf' : 'file', up: 1 };
+      ed.f.push(item); ed.busy++; drawF();
+      try {
+        let data, mime = file.type || 'application/octet-stream', name = file.name;
+        if (item.k === 'img') { data = (await resize(file, 2000)).replace(/^data:[^,]*,/, ''); mime = 'image/jpeg'; name = name.replace(/\.\w+$/, '') + '.jpg'; }
+        else data = await readB64(file);
+        const r = await api('note_up', { n: name, mime, data }, { timeout: 120000 });
+        Object.assign(item, { n: r.n, u: r.u, k: r.k, up: 0 });
+      } catch (err) { ed.f.splice(ed.f.indexOf(item), 1); toast(`${file.name}: ${err.message}`, true); }
+      ed.busy--; if (pn.isConnected) drawF();
+    }
+  };
+  $('[data-ln]', pn).onclick = () => { const b = $('.nf-ln', pn); b.hidden = !b.hidden; if (!b.hidden) $('#nL', pn).focus(); };
+  $('[data-lnok]', pn).onclick = () => {
+    const u = $('#nL', pn).value.trim();
+    if (!/^https:\/\/\S+$/.test(u)) { toast(L('https:// 로 시작하는 링크를 넣어 주세요', 'Enter an https:// link'), true); return; }
+    const gd = /docs\.google\.com|drive\.google\.com/.test(u);
+    ed.f.push({ n: gd ? '' : u.replace(/^https:\/\/(www\.)?/, '').slice(0, 60), u, k: /docs\.google\.com\/(document|presentation|spreadsheets)/.test(u) ? 'pdf' : gd ? '' : 'link', lbl: 1 });
+    ed.f[ed.f.length - 1].n = ed.f[ed.f.length - 1].n || L('구글 드라이브 링크', 'Drive link');
+    $('#nL', pn).value = ''; $('.nf-ln', pn).hidden = true; drawF();
+  };
+  if (!n) setTimeout(() => $('#nT', pn) && $('#nT', pn).focus(), 320);
+  $('[data-save]', pn).onclick = async ev => {
+    const btn = ev.currentTarget;
+    const ti = $('#nT', pn).value.trim();
+    if (!ti) { toast(L('제목을 적어 주세요', 'Enter a title'), true); $('#nT', pn).focus(); return; }
+    if (ed.busy) { toast(L('파일을 올리는 중이에요. 잠시만요', 'Still uploading…'), true); return; }
+    const data = {
+      id: n ? n.id : '', d: $('#nD', pn).value, ti, at: $('#nA', pn).value.trim(), x: $('#nX', pn).value,
+      f: ed.f.map(a => ({ n: a.lbl ? (/^(구글 드라이브 링크|Drive link)$/.test(a.n) ? '' : a.n) : a.n, u: a.u, k: a.k || '' })), tms: Array.from(ed.tms)
+    };
+    btn.disabled = true; btn.innerHTML = '<span class="spin"></span>';
+    try {
+      const r = await api('note_save', { note: data }, { timeout: 60000 });
+      S.notes = r.notes; markNotesSeen(); saveCache();
+      closeSheet();
+      if (n) renderView(true); else nav('#n/' + r.id);
+      toast(n ? L('저장했어요', 'Saved') : L('회의록을 올렸어요', 'Posted'));
+    } catch (err) { toast(err.message, true); btn.disabled = false; btn.textContent = n ? L('저장', 'Save') : L('올리기', 'Post'); }
+  };
 }
 
 /* ───────── 스텝 ───────── */
@@ -1642,7 +1921,7 @@ function start() {
   addEventListener('hashchange', route);
   document.addEventListener('visibilitychange', onVis);
   addEventListener('online', () => sync());
-  addEventListener('resize', () => { if (S.tab === 'book') fitBook(); });
+  addEventListener('resize', () => { if (S.tab === 'docs' && S.docSeg === 'book') fitBook(); });
   addEventListener('beforeinstallprompt', e => { e.preventDefault(); S.installEvt = e; if (gateMode === 'android' && !$('#login').hidden) showGate('android'); });
   addEventListener('appinstalled', () => { S.installEvt = null; if (gateMode && !$('#login').hidden) showGate('android-done'); });
   addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('#viewer').hidden) { $('#viewer').hidden = true; return; } closeSheet(); } });

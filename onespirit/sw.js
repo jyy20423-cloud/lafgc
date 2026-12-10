@@ -1,13 +1,13 @@
 /* ONE SPIRIT 2027 스텝 앱 — 서비스 워커 (오프라인 화면 · 푸시 알림) */
-const VER = 'os-2026-12-10d';
-const SHELL = ['./', './index.html', './app.css?v=4', './app.js?v=4', './config.js?v=1', './manifest.webmanifest',
+const VER = 'os-2026-12-10e';
+const SHELL = ['./', './index.html', './app.css?v=5', './app.js?v=5', './config.js?v=1', './manifest.webmanifest',
   './icons/icon-180.png', './icons/icon-192.png', './icons/badge-96.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VER).then(c => c.addAll(SHELL)).catch(() => {}).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VER).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VER && k !== 'os-book').map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 // 앱 파일은 「인터넷 먼저, 안 되면 저장본」 — 고친 내용이 바로 보이고 끊겨도 열림
 self.addEventListener('fetch', e => {
