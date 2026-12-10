@@ -3,7 +3,7 @@
 (() => {
 'use strict';
 
-const VERSION = '2026.12.10e';
+const VERSION = '2026.12.10f';
 const FB = 'https://www.gstatic.com/firebasejs/10.14.1/';
 const LS = { auth: 'os.auth', lang: 'os.lang', read: 'os.read', cache: 'os.cache', ptok: 'os.ptok' };
 const WD = { ko: ['주일', '월', '화', '수', '목', '금', '토'], en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] };
@@ -263,6 +263,7 @@ async function sync(full) {
   try {
     const r = await api('sync', { since: full ? {} : S.vers, visible: document.visibilityState === 'visible', full: !!full });
     apply(r);
+    S.soundReady = true;
     fails = 0; setOnline(true);
   } catch (e) {
     if (e.code === 'AUTH') { logout(true); return; }
@@ -299,11 +300,11 @@ function apply(r) {
   }
 }
 function mergeMsgs(list) {
-  const touched = new Set();
+  const touched = new Set(), fresh = [];
   list.forEach(m => {
     const a = S.msgs[m.c] || (S.msgs[m.c] = []);
     const i = a.findIndex(x => x.id === m.id);
-    if (i >= 0) { if (a[i].v === m.v) return; a[i] = m; } else a.push(m);
+    if (i >= 0) { if (a[i].v === m.v) return; a[i] = m; } else { a.push(m); if (m.u !== me() && !m.d && S.read[m.c] != null && m.id > (S.read[m.c] || 0)) fresh.push(m); }
     touched.add(m.c);
     if (m.u === me()) {
       const pi = S.pend.findIndex(p => p.c === m.c && p.x === m.x && !!p.i === !!m.i && p.state === 'send' && m.t >= p.t - 15000);
@@ -316,7 +317,44 @@ function mergeMsgs(list) {
     if (a.length > 600) a.splice(0, a.length - 600);
     if (S.read[c] == null) { S.read[c] = a.length ? a[a.length - 1].id : 0; store.set(LS.read, S.read); }
   });
+  dingFor(fresh);
   return touched.size > 0;
+}
+
+/* ───────── 앱을 보고 있을 때 알림 소리 ─────────
+   앱을 닫아 두었을 때는 폰 알림(푸시)이 소리를 냅니다. 앱을 보고 있을 때는 푸시 대신 이 소리.
+   message = 다른 방 새 메시지 · alert = @나 · 공지 */
+const SND = { msg: ['sounds/message.wav', 0.5], alert: ['sounds/alert.wav', 0.6] };
+const sfx = {};
+let sndUnlocked = false, lastSnd = 0;
+const sndOn = () => store.get('os.snd', true);
+function loadSnd() { Object.keys(SND).forEach(k => { if (!sfx[k]) { const a = new Audio(SND[k][0]); a.preload = 'auto'; a.volume = SND[k][1]; sfx[k] = a; } }); }
+// 아이폰은 화면을 한 번 만진 뒤에야 소리를 낼 수 있어서, 첫 터치 때 소리를 「풀어 둠」
+function unlockSnd() {
+  if (sndUnlocked) return;
+  sndUnlocked = true; loadSnd();
+  Object.values(sfx).forEach(a => { a.muted = true; const p = a.play(); if (p) p.then(() => { a.pause(); a.currentTime = 0; a.muted = false; }).catch(() => { a.muted = false; sndUnlocked = false; }); });
+}
+function ding(kind, force) {
+  if (!force && (!sndOn() || document.visibilityState !== 'visible')) return;
+  const now = Date.now();
+  if (!force && now - lastSnd < 1500) return;
+  lastSnd = now; loadSnd();
+  const a = sfx[kind] || sfx.msg;
+  try { a.muted = false; a.currentTime = 0; const p = a.play(); if (p) p.catch(() => {}); } catch (e) {}
+  if (kind === 'alert' && navigator.vibrate) { try { navigator.vibrate([120, 60, 120]); } catch (e) {} }
+}
+function dingFor(list) {
+  if (!S.soundReady || !list.length) return;
+  const mine = '@' + me();
+  let kind = '';
+  list.forEach(m => {
+    const c = chObj(m.c);
+    if (S.ch === m.c && !$('#room').hidden) return;
+    if ((c && c.ann) || (m.x && m.x.includes(mine))) kind = 'alert';
+    else if (!kind && !muted(m.c)) kind = 'msg';
+  });
+  if (kind) ding(kind);
 }
 
 /* ───────── 안 읽은 수 · 배지 ───────── */
@@ -1767,6 +1805,11 @@ function vMore() {
       <div class="li">${ic('bell')}<div class="tx">${L('푸시 알림', 'Push notifications')}<small>${stTxt}</small></div>
         ${ps === 'off' ? `<button class="btn pri sm" data-push>${L('켜기', 'Turn on')}</button>` : ps === 'install' ? `<button class="btn sec sm" data-install>${L('방법', 'How')}</button>` : ps === 'on' ? `<button class="btn sec sm" data-test>${L('시험', 'Test')}</button>` : ''}</div>
     </div>
+    <div class="card" style="margin-top:8px">
+      <label class="li">${ic('bell')}<div class="tx">${L('앱을 볼 때 알림 소리', 'Sound while using the app')}<small>${L('다른 방 새 메시지 · @나 · 공지', 'New messages, @mentions, announcements')}</small></div><span class="sw"><input type="checkbox" id="sndOn" ${sndOn() ? 'checked' : ''}><i></i></span></label>
+      <button class="li" data-sndt>${ic('test')}<div class="tx">${L('소리 들어보기', 'Play sounds')}<small>${L('새 메시지 → @나 · 공지 순서로 들려요', 'Message, then mention')}</small></div></button>
+      <button class="li" data-sndh>${ic('info')}<div class="tx">${L('앱을 닫았을 때 알림 소리가 안 나면', 'No sound when the app is closed?')}<small>${L('폰 설정에서 켜는 방법', 'How to turn it on in phone settings')}</small></div></button>
+    </div>
     <div class="sec-t">${L('채팅방별 알림', 'Per-chat notifications')}</div>
     <div class="card">${chs.map(c => `<label class="li"><div class="tx">${esc(c.n)}<small>${c.ann ? L('공지는 항상 알림이 와요', 'Always on') : ''}</small></div><span class="sw"><input type="checkbox" data-mu="${esc(c.id)}" ${c.ann || !muted(c.id) ? 'checked' : ''} ${c.ann ? 'disabled' : ''}><i></i></span></label>`).join('')}</div>
     <div style="margin:8px 4px 0;font-size:13px;color:var(--mut)">${L('알림을 끈 방이라도 @이름으로 나를 부르면 알림이 와요. 앱을 보고 있을 때는 알림이 오지 않아요.', 'Mentions (@name) always notify you. No push while you are using the app.')}</div>
@@ -1789,6 +1832,9 @@ function vMore() {
     catch (e) { toast(e.message, true); } finally { tb.disabled = false; }
   };
   $$('[data-mu]', v).forEach(i => i.onchange = () => toggleMute(i.dataset.mu, !i.checked));
+  $('#sndOn', v).onchange = e => { store.set('os.snd', e.target.checked); if (e.target.checked) ding('msg', true); };
+  $('[data-sndt]', v).onclick = () => { unlockSnd(); ding('msg', true); setTimeout(() => ding('alert', true), 900); };
+  $('[data-sndh]', v).onclick = soundHelp;
   $$('#lng button', v).forEach(b => b.onclick = () => { setLang(b.dataset.l); showShell(); setTab('more'); if (S.ch) renderRoom(); });
   $('[data-share]', v).onclick = async () => {
     const url = location.origin + location.pathname;
@@ -1804,6 +1850,15 @@ function vMore() {
   $('[data-out]', v).onclick = () => logout(false);
 }
 
+
+function soundHelp() {
+  const ios = IOS || !ANDROID;
+  const iosSteps = `<ol class="steps"><li>${L('아이폰 <b>설정</b> 앱 → <b>알림</b>', 'Settings → Notifications')}</li><li>${L('목록에서 <b>ONE SPIRIT</b> 누르기', 'Tap ONE SPIRIT')}</li><li>${L('<b>알림 허용</b> · <b>사운드</b> 켜기', 'Turn on Allow Notifications and Sounds')}</li><li>${L('무음 모드(옆 버튼 · 집중 모드)면 소리 대신 진동만 와요', 'Silent mode or Focus will mute it')}</li></ol>`;
+  const andSteps = `<ol class="steps"><li>${L('알림이 왔을 때 알림을 <b>길게 누르기</b> → ⚙ 설정', 'Long-press a notification → settings')}</li><li>${L('<b>소리 및 진동</b> (또는 「알림 표시 방식: 소리」) 켜기', 'Turn on Sound and vibration')}</li><li>${L('또는 <b>설정 → 애플리케이션 → Chrome → 알림</b> → <b>jyy20423-cloud.github.io</b> → 소리', 'Or Settings → Apps → Chrome → Notifications → the site → Sound')}</li><li>${L('방해 금지 · 무음 모드면 소리가 안 나요', 'Do Not Disturb mutes it')}</li></ol>`;
+  openSheet({ title: L('알림 소리 켜기', 'Notification sound'), body: `<p style="margin:0 0 12px;color:var(--ink2);font-size:14.5px;line-height:1.6">${L('앱을 닫아 두었을 때 오는 알림 소리는 앱이 아니라 <b>폰 설정</b>이 정해요.', 'When the app is closed, the phone decides the sound.')}</p>
+    <div class="sec-t" style="margin-top:4px">${ios ? L('아이폰', 'iPhone') : L('안드로이드', 'Android')}</div>${ios ? iosSteps : andSteps}
+    <div class="sec-t">${ios ? L('안드로이드', 'Android') : L('아이폰', 'iPhone')}</div>${ios ? andSteps : iosSteps}` });
+}
 
 /* ───────── 링크 하나로 설치 (카톡 → Safari/Chrome, 설치 안내) ───────── */
 const INAPP = /KAKAOTALK|Instagram|FBAN|FBAV|FB_IAB|Line\/|NAVER\(inapp|BAND\/|DaumApps|KAKAOSTORY|everytimeApp|; wv\)/i;
@@ -1911,11 +1966,13 @@ function onVis() {
     sync();
     if (S.ch) { markRead(S.ch); closeNotis('c-' + S.ch); }
   } else {
-    clearTimeout(syncT);
+    clearTimeout(syncT); S.soundReady = false;
     if (S.auth) api('sync', { since: S.vers, visible: false }).catch(() => {});
   }
 }
 function start() {
+  document.addEventListener('pointerdown', unlockSnd, true);
+  document.addEventListener('keydown', unlockSnd, true);
   document.documentElement.lang = S.lang;
   setupSW();
   addEventListener('hashchange', route);
