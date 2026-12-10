@@ -3,7 +3,7 @@
 (() => {
 'use strict';
 
-const VERSION = '2026.12.10b';
+const VERSION = '2026.12.10c';
 const FB = 'https://www.gstatic.com/firebasejs/10.14.1/';
 const LS = { auth: 'os.auth', lang: 'os.lang', read: 'os.read', cache: 'os.cache', ptok: 'os.ptok' };
 const WD = { ko: ['주일', '월', '화', '수', '목', '금', '토'], en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] };
@@ -56,6 +56,8 @@ const IC = {
   link: '<path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/>',
   info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.6v.1"/>',
   down: '<path d="M12 4v15M5.5 12.5 12 19l6.5-6.5"/>',
+  book: '<path d="M12 6.5C10 5 7 4.6 3.5 5v13.2c3.5-.4 6.5 0 8.5 1.5 2-1.5 5-1.9 8.5-1.5V5C17 4.6 14 5 12 6.5Z"/><path d="M12 6.5v13.2"/>',
+  ext: '<path d="M14 4h6v6M20 4l-9 9M18 14v4.5A1.5 1.5 0 0 1 16.5 20h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10"/>',
   up: '<path d="M12 20V5M5.5 11.5 12 5l6.5 6.5"/>'
 };
 const ic = (n, cls) => `<svg class="i${cls ? ' ' + cls : ''}" viewBox="0 0 24 24" aria-hidden="true">${IC[n] || ''}</svg>`;
@@ -75,6 +77,7 @@ const S = {
 const L = (ko, en) => (S.lang === 'en' && en != null ? en : ko);
 const me = () => (S.auth && S.auth.name) || '';
 const isAdmin = () => !!(S.meta && S.meta.me && S.meta.me.a);
+const canPlan = () => !!(S.meta && S.meta.me && (S.meta.me.pl || S.meta.me.a));
 const UA = navigator.userAgent;
 const IOS = /iPhone|iPad|iPod/.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1);
 const ANDROID = /Android/i.test(UA);
@@ -425,6 +428,7 @@ const TABS = [
   ['chat', 'chat', () => L('채팅', 'Chat')],
   ['tasks', 'tasks', () => L('할 일', 'Tasks')],
   ['schedule', 'cal', () => L('일정', 'Schedule')],
+  ['book', 'book', () => L('안내책자', 'Guide')],
   ['staff', 'users', () => L('스텝', 'Staff')],
   ['more', 'more', () => L('더보기', 'More')]
 ];
@@ -437,7 +441,7 @@ function showShell() {
     if (b.dataset.tab === S.tab && !S.ch) { $('#view').scrollTo({ top: 0, behavior: 'smooth' }); return; }
     nav('#tab/' + b.dataset.tab, true);
   });
-  const fab = $('#fab'); fab.innerHTML = ic('plus'); fab.onclick = () => openTask(null);
+  const fab = $('#fab'); fab.innerHTML = ic('plus'); fab.onclick = () => { if (S.tab === 'schedule') openEvent(null); else openTask(null); };
   $('#roomEmpty').innerHTML = `<div><img src="icons/icon-180.png" alt=""><div>${L('왼쪽에서 채팅방을 고르세요', 'Pick a chat on the left')}</div></div>`;
 }
 function nav(hash, replace) {
@@ -452,7 +456,7 @@ function setTab(t) {
   $$('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
   document.body.classList.toggle('split', t === 'chat' && WIDE());
   $('#roomEmpty').hidden = !(t === 'chat' && WIDE() && !S.ch);
-  $('#fab').hidden = t !== 'tasks';
+  $('#fab').hidden = !((t === 'tasks' || t === 'schedule') && canPlan());
   renderView(changed);
   if (changed) $('#view').scrollTop = 0;
 }
@@ -504,7 +508,9 @@ function renderView(fresh) {
   else if (t === 'tasks') vTasks();
   else if (t === 'schedule') vSched();
   else if (t === 'staff') vStaff(fresh);
+  else if (t === 'book') vBook();
   else if (t === 'more') vMore();
+  $('#fab').hidden = !((t === 'tasks' || t === 'schedule') && canPlan());
   updateBadges();
 }
 
@@ -980,7 +986,7 @@ function vTasks() {
     <div class="card prog" style="margin-top:14px"><div class="top"><span class="big num">${done.length}</span><span class="of num">/ ${scope.length} ${L('완료', 'done')}</span><span class="pct num">${pct}%</span></div>
       <div class="tr"><i style="width:${pct}%"></i></div>
       <div class="lg2"><span>${L('남은 일', 'Open')} <b class="num">${open.length}</b></span><span>${L('진행 중', 'In progress')} <b class="num">${prog}</b></span>${g.late.length ? `<span style="color:var(--danger)">${L('마감 지남', 'Overdue')} <b class="num">${g.late.length}</b></span>` : ''}</div></div>
-    ${!scope.length ? `<div class="empty">${ic('tasks')}<div>${S.taskF === 'mine' ? L('맡은 할 일이 없어요', 'Nothing assigned to you') : L('할 일이 없어요', 'No tasks')}</div><div style="margin-top:14px"><button class="btn sec sm" data-new>${ic('plus')} ${L('할 일 추가', 'Add task')}</button></div></div>` : ''}
+    ${!scope.length ? `<div class="empty">${ic('tasks')}<div>${S.taskF === 'mine' ? L('맡은 할 일이 없어요', 'Nothing assigned to you') : L('할 일이 없어요', 'No tasks')}</div>${canPlan() ? `<div style="margin-top:14px"><button class="btn sec sm" data-new>${ic('plus')} ${L('할 일 추가', 'Add task')}</button></div>` : ''}</div>` : ''}
     ${sec(L('마감 지남', 'Overdue'), g.late, 'danger')}${sec(L('오늘', 'Today'), g.today)}${sec(L('내일', 'Tomorrow'), g.tom)}${sec(L('다가오는 일', 'Upcoming'), g.later)}${sec(L('마감 없음', 'No due date'), g.none)}
     ${done.length ? `<div class="sec-t"><span>${L('완료', 'Done')}</span><span class="c">${done.length}</span><span class="grow"></span><button style="color:var(--brand);font-weight:700;font-size:13.5px" data-sd>${S.showDone ? L('접기', 'Hide') : L('보기', 'Show')}</button></div>${S.showDone ? `<div class="card">${done.map(taskRow).join('')}</div>` : ''}` : ''}
     <div style="height:70px"></div></div>`;
@@ -1025,6 +1031,7 @@ async function quickToggle(id) {
 }
 function openTask(id) {
   if (!S.meta) return;
+  if (!id && !canPlan()) { toast(L('할 일은 관리자와 진행팀만 올릴 수 있어요', 'Only coordinators and the program team can add tasks'), true); return; }
   const t = id ? S.tasks.find(x => x.id === id) : null;
   if (id && !t) { toast(L('할 일을 찾을 수 없어요', 'Task not found'), true); return; }
   const ok = canEdit(t), dis = ok ? '' : ' disabled';
@@ -1105,7 +1112,11 @@ function vSched() {
   const v = $('#view');
   const ev = (S.meta && S.meta.sched) || [];
   if (!S.meta) { v.innerHTML = `<div class="empty"><span class="spin"></span></div>`; return; }
-  if (!ev.length) { v.innerHTML = `<div class="wrap"><div class="empty">${ic('cal')}<div>${L('아직 일정이 없어요.<br>시트의 「일정」 탭에 넣으면 여기 보여요.', 'No schedule yet.')}</div></div></div>`; return; }
+  if (!ev.length) {
+    v.innerHTML = `<div class="wrap"><div class="empty">${ic('cal')}<div>${canPlan() ? L('아직 일정이 없어요.', 'No schedule yet.') : L('아직 일정이 없어요.<br>진행팀이 올리면 여기 보여요.', 'No schedule yet.')}</div>${canPlan() ? `<div style="margin-top:14px"><button class="btn sec sm" data-new>${ic('plus')} ${L('일정 추가', 'Add item')}</button></div>` : ''}</div></div>`;
+    const nb = $('[data-new]', v); if (nb) nb.onclick = () => openEvent(null);
+    return;
+  }
   const days = Array.from(new Set(ev.map(e => e.d))).sort();
   const today = dkey(new Date());
   if (!S.day || !days.includes(S.day)) S.day = days.includes(today) ? today : (days.find(d => d > today) || days[0]);
@@ -1121,7 +1132,7 @@ function vSched() {
     else if (s && now >= s && now < en) st = 'now';
     else if (s && now < s && !nextFound) { st = 'next'; nextFound = true; }
     const tag = st === 'now' ? `<span class="tag">${L('지금', 'NOW')}</span>` : st === 'next' ? `<span class="tag">${L('다음', 'NEXT')}</span>` : '';
-    return `<div class="ev ${st}"><div class="tc"><b class="num">${esc(e.s || '')}</b><span class="num">${esc(e.e || '')}</span></div>
+    return `<div class="ev ${st}${canPlan() ? ' ed' : ''}" data-k="${e.k}"><div class="tc"><b class="num">${esc(e.s || '')}</b><span class="num">${esc(e.e || '')}</span></div>
       <div class="bx">${tag}<h3>${esc(e.ti)}</h3>
       <div class="mt">${e.pl ? `<span>${ic('pin')}${esc(e.pl)}</span>` : ''}${e.tm ? `<span>${ic('team')}${esc(e.tm)}</span>` : ''}${e.al ? `<span>${ic('bell')}${L(`${e.al}분 전 알림`, `${e.al} min reminder`)}</span>` : ''}</div>
       ${e.me ? `<div class="me">${esc(e.me)}</div>` : ''}</div></div>`;
@@ -1130,10 +1141,99 @@ function vSched() {
     const i = rd.indexOf(d);
     const sub = i >= 0 ? L(`${i + 1}일차`, `Day ${i + 1}`) : d === today ? L('오늘', 'Today') : rd.length && d > rd[rd.length - 1] ? L('정리', 'Wrap-up') : L('준비', 'Prep');
     return `<button data-d="${d}" class="${d === S.day ? 'on' : ''}"><b>${fmtMD(d)}</b><span>${sub}</span></button>`;
-  }).join('')}</div><div class="tl">${items}</div><div style="height:30px"></div></div>`;
+  }).join('')}</div><div class="tl">${items}</div>${canPlan() ? `<div class="ed-hint">${L('일정을 누르면 고칠 수 있어요 · 오른쪽 아래 +로 추가', 'Tap an item to edit · + to add')}</div>` : ''}<div style="height:80px"></div></div>`;
   $$('#days button', v).forEach(b => b.onclick = () => { S.day = b.dataset.d; vSched(); });
+  if (canPlan()) $$('.ev[data-k]', v).forEach(el => el.onclick = () => openEvent(Number(el.dataset.k)));
   const on = $('#days .on', v); if (on) on.scrollIntoView({ inline: 'center', block: 'nearest' });
   const cur = $('.ev.now, .ev.next', v); if (cur && S.day === today) setTimeout(() => cur.scrollIntoView({ block: 'center' }), 50);
+}
+
+/* ───────── 일정 넣기 · 고치기 (관리자 · 진행팀) ───────── */
+function openEvent(k) {
+  if (!canPlan()) return;
+  const list = (S.meta && S.meta.sched) || [];
+  const e = k ? list.find(x => x.k === k) : null;
+  if (k && !e) { toast(L('일정을 찾을 수 없어요', 'Item not found'), true); return; }
+  const ed = { d: e ? e.d : (S.day || retreatDays()[0] || dkey(new Date())), s: e ? e.s : '', en: e ? e.e : '', tm: new Set(e ? tok(e.tm) : []), al: e ? e.al : 0 };
+  const days = Array.from(new Set(retreatDays().concat(list.map(x => x.d)))).sort();
+  const tms = teams();
+  const ALS = [0, 10, 15, 30, 60];
+  const body = `
+    <label class="lbl">${L('날짜', 'Date')}</label>
+    <div class="pick" id="vD" style="margin-bottom:8px">${days.map(d => `<button data-d="${d}" class="${ed.d === d ? 'on' : ''}">${fmtMD(d)}</button>`).join('')}</div>
+    <input class="inp" type="date" id="vDt" value="${ed.d}">
+    <label class="lbl">${L('시간 (시작 · 끝)', 'Time (start · end)')}</label>
+    <div class="two"><input class="inp" type="time" id="vS" value="${ed.s}" step="300" aria-label="${L('시작', 'Start')}"><input class="inp" type="time" id="vE" value="${ed.en}" step="300" aria-label="${L('끝', 'End')}"></div>
+    <label class="lbl">${L('프로그램', 'Program')}</label>
+    <input class="inp" id="vTi" maxlength="200" placeholder="${L('예: 개회 예배', 'e.g. Opening service')}" value="${esc(e ? e.ti : '')}">
+    <label class="lbl">${L('장소', 'Place')}</label>
+    <input class="inp" id="vPl" maxlength="100" placeholder="${L('예: 본당', 'e.g. Main sanctuary')}" value="${esc(e ? e.pl : '')}">
+    <label class="lbl">${L('담당 (알림 받을 팀)', 'Team (gets the reminder)')}</label>
+    <div class="pick" id="vTm"><button class="t${ed.tm.has('전체') ? ' on' : ''}" data-v="전체">${L('전체', 'Everyone')}</button>${tms.map(x => `<button class="t${ed.tm.has(x) ? ' on' : ''}" data-v="${esc(x)}">${esc(x)}</button>`).join('')}</div>
+    <label class="lbl">${L('메모', 'Notes')}</label>
+    <textarea class="inp" id="vMe" rows="2" placeholder="${L('준비물 · 순서 등 (선택)', 'Optional')}">${esc(e ? e.me : '')}</textarea>
+    <label class="lbl">${L('미리 알림', 'Reminder')}</label>
+    <div class="pick" id="vAl">${ALS.map(a => `<button data-a="${a}" class="${ed.al === a ? 'on' : ''}">${a ? L(`${a}분 전`, `${a} min`) : L('없음', 'None')}</button>`).join('')}</div>`;
+  const foot = `${e ? `<button class="btn danger" data-del style="flex:0 0 auto;width:52px;padding:0" aria-label="${L('삭제', 'Delete')}">${ic('trash')}</button>` : ''}<button class="btn pri" data-save>${e ? L('저장', 'Save') : L('추가', 'Add')}</button>`;
+  const pn = openSheet({ title: e ? L('일정 고치기', 'Edit item') : L('새 일정', 'New item'), body, foot });
+  $$('#vD button', pn).forEach(b => b.onclick = () => { ed.d = b.dataset.d; $('#vDt', pn).value = ed.d; $$('#vD button', pn).forEach(x => x.classList.toggle('on', x === b)); });
+  $('#vDt', pn).onchange = ev => { ed.d = ev.target.value; $$('#vD button', pn).forEach(x => x.classList.toggle('on', x.dataset.d === ed.d)); };
+  $$('#vTm button', pn).forEach(b => b.onclick = () => { const v = b.dataset.v; if (ed.tm.has(v)) ed.tm.delete(v); else ed.tm.add(v); b.classList.toggle('on', ed.tm.has(v)); });
+  $$('#vAl button', pn).forEach(b => b.onclick = () => { ed.al = Number(b.dataset.a); $$('#vAl button', pn).forEach(x => x.classList.toggle('on', x === b)); });
+  if (!e) setTimeout(() => $('#vTi', pn) && $('#vTi', pn).focus(), 320);
+  $('[data-save]', pn).onclick = async ev => {
+    const btn = ev.currentTarget;
+    const ti = $('#vTi', pn).value.trim();
+    if (!ed.d) { toast(L('날짜를 골라 주세요', 'Pick a date'), true); return; }
+    if (!ti) { toast(L('프로그램 이름을 적어 주세요', 'Enter a program name'), true); $('#vTi', pn).focus(); return; }
+    const data = { k: e ? e.k : 0, was: e ? e.ti : '', d: ed.d, s: $('#vS', pn).value, e: $('#vE', pn).value, ti, pl: $('#vPl', pn).value.trim(), tm: Array.from(ed.tm).join(', '), me: $('#vMe', pn).value.trim(), al: ed.al };
+    btn.disabled = true; btn.innerHTML = '<span class="spin"></span>';
+    try {
+      const r = await api('sched_save', { ev: data });
+      S.meta.sched = r.sched; S.day = ed.d; saveCache();
+      closeSheet(); renderView(false); sync();
+      toast(e ? L('저장했어요', 'Saved') : L('일정을 추가했어요', 'Added'));
+    } catch (err) { toast(err.message, true); btn.disabled = false; btn.textContent = e ? L('저장', 'Save') : L('추가', 'Add'); }
+  };
+  const del = $('[data-del]', pn);
+  if (del) del.onclick = async () => {
+    closeSheet();
+    await new Promise(r => setTimeout(r, 280));
+    if (!(await ask(L('일정을 삭제할까요?', 'Delete this item?'), e.ti, L('삭제', 'Delete'), true))) return;
+    try { const r = await api('sched_del', { k: e.k, was: e.ti }); S.meta.sched = r.sched; saveCache(); renderView(false); sync(); toast(L('삭제했어요', 'Deleted')); }
+    catch (err) { toast(err.message, true); }
+  };
+}
+
+/* ───────── 안내책자 ───────── */
+function embedUrl(u) {
+  let m = u.match(/drive\.google\.com\/file\/d\/([\w-]+)/);
+  if (m) return `https://drive.google.com/file/d/${m[1]}/preview`;
+  m = u.match(/drive\.google\.com\/(?:open|uc)\?(?:.*&)?id=([\w-]+)/);
+  if (m) return `https://drive.google.com/file/d/${m[1]}/preview`;
+  m = u.match(/docs\.google\.com\/(document|presentation|spreadsheets)\/d\/([\w-]+)/);
+  if (m) return `https://docs.google.com/${m[1]}/d/${m[2]}/preview`;
+  m = u.match(/canva\.com\/design\/([\w-]+)\/([\w-]+)/);
+  if (m) return `https://www.canva.com/design/${m[1]}/${m[2]}/view?embed`;
+  return u;
+}
+let bookIdx = 0;
+function vBook() {
+  header(L('안내책자', 'Guide'));
+  const v = $('#view');
+  const books = (S.app && S.app.books) || [];
+  if (!books.length) {
+    v.innerHTML = `<div class="wrap"><div class="empty">${ic('book')}<div>${L('아직 안내책자가 올라오지 않았어요.', 'The guidebook isn’t posted yet.')}</div>
+      ${isAdmin() ? `<div style="margin-top:10px;font-size:13.5px;line-height:1.6">${L('관리 시트 「설정」 탭의 <b>안내책자</b> 칸에 링크(구글 드라이브 PDF 등)를 넣으면 여기 바로 보여요.', 'Paste a link in the 안내책자 row of the settings sheet.')}</div>` : ''}</div></div>`;
+    return;
+  }
+  if (bookIdx >= books.length) bookIdx = 0;
+  const b = books[bookIdx];
+  v.innerHTML = `<div class="wrap book">
+    ${books.length > 1 ? `<div class="fchips" id="bk">${books.map((x, i) => `<button data-i="${i}" class="${i === bookIdx ? 'on' : ''}">${esc(x.n)}</button>`).join('')}</div>` : ''}
+    <div class="book-bar"><b>${esc(b.n)}</b><a class="btn sec sm" href="${esc(b.u)}" target="_blank" rel="noopener">${ic('ext')} ${L('크게 보기', 'Open')}</a></div>
+    <iframe class="book-frame" src="${esc(embedUrl(b.u))}" title="${esc(b.n)}" allow="fullscreen" loading="lazy"></iframe></div>`;
+  $$('#bk button', v).forEach(x => x.onclick = () => { bookIdx = Number(x.dataset.i); vBook(); });
 }
 
 /* ───────── 스텝 ───────── */
