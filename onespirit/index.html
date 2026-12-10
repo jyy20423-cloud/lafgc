@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#F4F5FA" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0D0F21" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="ONE SPIRIT">
+<meta name="format-detection" content="telephone=no">
+<title>ONE SPIRIT 2027 스텝</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png">
+<link rel="icon" type="image/png" sizes="64x64" href="icons/icon-64.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="preconnect" href="https://script.google.com">
+<link rel="preconnect" href="https://script.googleusercontent.com">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="app.css?v=1">
+</head>
+<body>
+<div id="boot"><img src="icons/icon-180.png" alt=""></div>
+<div id="login" hidden></div>
+<div id="shell" hidden>
+  <section id="pane"><header id="hd"></header><div id="view"></div></section>
+  <nav id="tabs"></nav>
+  <div class="room-empty" id="roomEmpty" hidden></div>
+  <section id="room" hidden></section>
+  <button id="fab" hidden aria-label="할 일 추가"></button>
+</div>
+<div id="sheet" hidden><div class="bk"></div><div class="pn"></div></div>
+<div id="viewer" hidden></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="config.js?v=1"></script>
+<script src="app.js?v=1"></script>
+</body>
+</html>

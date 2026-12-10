@@ -49,6 +49,9 @@ Apps Script `doGet`에서는 iframe 안에 뜰 수 있게
 |---|---|---|
 | `meal2027` | 2027 사랑의 교제식사 헌금 — 주일 신청 | [신청](https://jyy20423-cloud.github.io/lafgc/meal2027/) · [현황 이미지](https://jyy20423-cloud.github.io/lafgc/meal2027/?page=board) · [관리](https://jyy20423-cloud.github.io/lafgc/meal2027/?page=admin) |
 | `meeting2027` | 2027년을 위한 정기공동의회 — 출석 · 임직 투표 · 제직시무 서약서 | [출석](https://jyy20423-cloud.github.io/lafgc/meeting2027/) · [서약서](https://jyy20423-cloud.github.io/lafgc/meeting2027/?page=pledge) · [결과 화면](https://jyy20423-cloud.github.io/lafgc/meeting2027/?page=results) · [관리](https://jyy20423-cloud.github.io/lafgc/meeting2027/?page=admin) |
+| `onespirit` | 2026 청소년 연합수련회 ONE SPIRIT 2027 — 스텝 채팅 · 할 일 · 일정 (홈 화면 앱 · 푸시 알림) | [스텝 앱](https://jyy20423-cloud.github.io/lafgc/onespirit/) · [설치 안내](https://jyy20423-cloud.github.io/lafgc/onespirit/?page=install) |
+
+`onespirit` 은 Apps Script 화면을 띄우는 폴더가 아니라, 화면이 저장소 안에 있고 Apps Script와 데이터만 주고받는 앱입니다. (푸시 알림을 받으려면 화면이 이 주소에 있어야 합니다) 서버 주소는 `onespirit/config.js` 한 줄입니다.
 
 ## 파일
 
