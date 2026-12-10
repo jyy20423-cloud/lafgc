@@ -3,7 +3,7 @@
 (() => {
 'use strict';
 
-const VERSION = '2026.12.10';
+const VERSION = '2026.12.10b';
 const FB = 'https://www.gstatic.com/firebasejs/10.14.1/';
 const LS = { auth: 'os.auth', lang: 'os.lang', read: 'os.read', cache: 'os.cache', ptok: 'os.ptok' };
 const WD = { ko: ['주일', '월', '화', '수', '목', '금', '토'], en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] };
@@ -54,7 +54,9 @@ const IC = {
   dots: '<circle cx="12" cy="5.5" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="18.5" r="1.3" fill="currentColor"/>',
   test: '<path d="M4 12h3.5l2-5 4 10 2-5H20"/>',
   link: '<path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/>',
-  info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.6v.1"/>'
+  info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.6v.1"/>',
+  down: '<path d="M12 4v15M5.5 12.5 12 19l6.5-6.5"/>',
+  up: '<path d="M12 20V5M5.5 11.5 12 5l6.5 6.5"/>'
 };
 const ic = (n, cls) => `<svg class="i${cls ? ' ' + cls : ''}" viewBox="0 0 24 24" aria-hidden="true">${IC[n] || ''}</svg>`;
 
@@ -376,7 +378,7 @@ async function loadBoot() {
     if (!S.auth) {
       const sel = $('#lgName');
       if (sel) { const v = sel.value; sel.innerHTML = `<option value="">${L('이름을 고르세요', 'Choose your name')}</option>${nameOptions()}`; sel.value = v || store.get('os.lastName', ''); }
-      const sub = $('.lg-sub'); if (sub) sub.innerHTML = `${esc(L(S.app.event, S.app.eventEn))}<br>${L('스텝 채팅 · 할 일 · 일정', 'Staff chat · tasks · schedule')}`;
+      const sub = $('.lg-sub:not(.gate-sub)'); if (sub) sub.innerHTML = `${esc(L(S.app.event, S.app.eventEn))}<br>${L('스텝 채팅 · 할 일 · 일정', 'Staff chat · tasks · schedule')}`;
     }
   } catch (e) {
     const er = $('#lgErr'); if (er) er.textContent = e.message;
@@ -397,6 +399,7 @@ async function doLogin() {
     route();
     await sync();
     afterLogin();
+    if (STANDALONE()) setTimeout(askPushOnce, 600);
   } catch (e) {
     er.textContent = e.message;
     go.disabled = false; go.textContent = L('들어가기', 'Sign in');
@@ -1206,7 +1209,8 @@ function vMore() {
   $$('#lng button', v).forEach(b => b.onclick = () => { setLang(b.dataset.l); showShell(); setTab('more'); if (S.ch) renderRoom(); });
   $('[data-share]', v).onclick = async () => {
     const url = location.origin + location.pathname;
-    try { if (navigator.share) await navigator.share({ title: 'ONE SPIRIT 2027 스텝', url }); else { await navigator.clipboard.writeText(url); toast(L('주소를 복사했어요', 'Link copied')); } } catch (e) {}
+    const text = L('ONE SPIRIT 2027 스텝 앱이에요. 링크를 눌러 설치해 주세요. (입장 코드는 따로 알려 드려요)', 'ONE SPIRIT 2027 staff app — tap the link to install.');
+    try { if (navigator.share) await navigator.share({ title: 'ONE SPIRIT 2027 스텝', text, url }); else { await navigator.clipboard.writeText(text + '\n' + url); toast(L('주소를 복사했어요', 'Link copied')); } } catch (e) {}
   };
   $('[data-reload]', v).onclick = async e => {
     const b = e.currentTarget; b.disabled = true;
@@ -1215,6 +1219,97 @@ function vMore() {
     toast(L('새로 고쳤어요', 'Refreshed'));
   };
   $('[data-out]', v).onclick = () => logout(false);
+}
+
+
+/* ───────── 링크 하나로 설치 (카톡 → Safari/Chrome, 설치 안내) ───────── */
+const INAPP = /KAKAOTALK|Instagram|FBAN|FBAV|FB_IAB|Line\/|NAVER\(inapp|BAND\/|DaumApps|KAKAOSTORY|everytimeApp|; wv\)/i;
+const SAFARI_VER = +((UA.match(/Version\/(\d+)/) || [])[1] || 0);
+const IPAD = /iPad/.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1);
+function escapeInApp() {
+  if (!INAPP.test(UA)) return false;
+  let tried = false;
+  try { tried = sessionStorage.getItem('os.esc') === '1'; sessionStorage.setItem('os.esc', '1'); } catch (e) {}
+  if (tried) return false;
+  const url = location.href;
+  if (/KAKAOTALK/i.test(UA)) { location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(url); return true; }
+  if (ANDROID) { location.href = 'intent://' + location.host + location.pathname + location.search + location.hash + '#Intent;scheme=https;package=com.android.chrome;end'; return true; }
+  return false;
+}
+function skipGate() { try { return sessionStorage.getItem('os.browser') === '1'; } catch (e) { return false; } }
+function needGate() { return MOBILE && !STANDALONE() && !skipGate(); }
+function appUrl() { return location.origin + location.pathname; }
+async function copyLink(btn) {
+  const url = appUrl();
+  try { await navigator.clipboard.writeText(url); toast(L('주소를 복사했어요', 'Link copied')); }
+  catch (e) { prompt(L('이 주소를 복사하세요', 'Copy this link'), url); }
+  if (btn) btn.blur();
+}
+let gateMode = '';
+function showGate(mode) {
+  gateMode = mode || (INAPP.test(UA) ? 'inapp' : IOS ? 'ios' : 'android');
+  $('#boot').classList.add('off');
+  $('#shell').hidden = true;
+  const el = $('#login'); el.hidden = false;
+  const icon = n => `<span class="k">${ic(n)}</span>`;
+  const head = (t, sub) => `<div class="lg-hero gate-hero"><img src="icons/icon-180.png" alt=""><div class="lg-kick">ONE SPIRIT 2027 · STAFF</div>
+    <h1 class="lg-title gate-title">${t}</h1><div class="lg-sub gate-sub">${sub}</div></div>`;
+  let body = '', ptr = '';
+  if (gateMode === 'inapp') {
+    body = head(L('Safari · Chrome에서<br>열어 주세요', 'Open in Safari<br>or Chrome'), L('메시지 앱 안에서는 설치할 수 없어요.', 'Apps can’t be installed from inside a messenger.')) +
+      `<ol class="steps">
+        <li>${IOS ? L('오른쪽 아래(또는 위) <b>⋯</b> 나 ' + icon('share') + ' 버튼을 누릅니다.', 'Tap <b>⋯</b> or ' + icon('share') + '.') : L('오른쪽 위 <b>⋮</b> 버튼을 누릅니다.', 'Tap <b>⋮</b>.')}</li>
+        <li>${IOS ? L('<b>Safari로 열기</b> (또는 기본 브라우저로 열기)를 누릅니다.', 'Choose <b>Open in Safari</b>.') : L('<b>다른 브라우저로 열기</b> → <b>Chrome</b>을 고릅니다.', 'Choose <b>Open in browser</b> → <b>Chrome</b>.')}</li>
+      </ol>
+      <p class="gate-or">${L('잘 안 되면 주소를 복사해서 ' + (IOS ? 'Safari' : 'Chrome') + ' 주소창에 붙여 넣으세요.', 'Or copy the link and paste it into ' + (IOS ? 'Safari' : 'Chrome') + '.')}</p>
+      <button class="btn pri wide" data-copy>${ic('link')} ${L('앱 주소 복사', 'Copy link')}</button>`;
+  } else if (gateMode === 'ios') {
+    const chrome = /CriOS/.test(UA), other = /FxiOS|EdgiOS|OPiOS/.test(UA);
+    const s26 = !chrome && SAFARI_VER >= 26 && !IPAD;
+    ptr = IPAD || chrome ? 'tr' : s26 ? 'br' : 'bc';
+    body = head(L('홈 화면에 추가하면<br>앱처럼 써요', 'Add it to your<br>Home Screen'), L('설치는 30초면 끝나요. 알림도 이렇게 설치해야 받을 수 있어요.', 'Takes 30 seconds — and it’s needed for notifications.')) +
+      (other ? `<p class="gate-or">${L('이 브라우저에서 안 되면 <b>Safari</b>로 열어 주세요.', 'If this doesn’t work, open in <b>Safari</b>.')}</p>` : '') +
+      `<ol class="steps">
+        ${s26 ? `<li>${L('화면 아래 오른쪽 <span class="k"><b>⋯</b></span> 버튼 → ' + icon('share') + ' <b>공유</b>를 누릅니다.', 'Tap <span class="k"><b>⋯</b></span> (bottom right) → ' + icon('share') + ' <b>Share</b>.')}</li>`
+              : `<li>${L((IPAD || chrome ? '위쪽 ' : '화면 아래 가운데 ') + icon('share') + ' <b>공유</b> 버튼을 누릅니다.', 'Tap the ' + icon('share') + ' <b>Share</b> button.')}</li>`}
+        <li>${L('목록을 위로 올려 ' + icon('addbox') + ' <b>홈 화면에 추가</b>를 누릅니다. (안 보이면 <b>더 보기</b> 안에 있어요)', 'Scroll and tap ' + icon('addbox') + ' <b>Add to Home Screen</b> (under <b>More</b> if hidden).')}</li>
+        <li>${L('<b>웹 앱으로 열기</b>가 켜져 있으면 그대로 두고 오른쪽 위 <b>추가</b>.', 'Keep <b>Open as Web App</b> on and tap <b>Add</b>.')}</li>
+        <li>${L('홈 화면에 생긴 <img class="mini" src="icons/icon-180.png" alt=""> <b>ONE SPIRIT</b> 아이콘으로 엽니다.', 'Open the <img class="mini" src="icons/icon-180.png" alt=""> <b>ONE SPIRIT</b> icon.')}</li>
+      </ol>`;
+  } else if (gateMode === 'android-done') {
+    body = head(L('설치됐어요 🎉', 'Installed 🎉'), L('홈 화면(또는 앱 목록)의 ONE SPIRIT 아이콘으로 열어 주세요. 이 창은 닫아도 돼요.', 'Open ONE SPIRIT from your home screen. You can close this tab.'));
+  } else {
+    body = head(L('ONE SPIRIT 스텝 앱<br>설치하기', 'Install the<br>ONE SPIRIT app'), L('한 번 누르면 홈 화면에 앱이 생겨요. 알림도 받을 수 있어요.', 'One tap adds it to your home screen.')) +
+      (S.installEvt ? `<button class="btn pri wide gate-big" data-inst>${ic('addbox')} ${L('앱 설치', 'Install app')}</button>`
+        : `<ol class="steps">
+            <li>${L('오른쪽 위 <b>⋮</b> 메뉴를 누릅니다.', 'Tap the <b>⋮</b> menu.')}</li>
+            <li>${L('<b>앱 설치</b> 또는 <b>홈 화면에 추가</b> → <b>설치</b>.', 'Tap <b>Install app</b> or <b>Add to Home screen</b>.')}</li>
+            <li>${L('홈 화면의 <img class="mini" src="icons/icon-180.png" alt=""> <b>ONE SPIRIT</b> 아이콘으로 엽니다.', 'Open the <b>ONE SPIRIT</b> icon.')}</li></ol>`);
+  }
+  el.innerHTML = `<div class="lg gate">
+    <div class="lg-top"><div class="seg" id="lgLang"><button data-l="ko" class="${S.lang === 'ko' ? 'on' : ''}">한국어</button><button data-l="en" class="${S.lang === 'en' ? 'on' : ''}">English</button></div></div>
+    ${body}
+    <div class="lg-foot"><button class="gate-skip" data-skip>${L('설치하지 않고 브라우저에서 쓰기', 'Continue in the browser')}</button></div>
+  </div>${ptr ? `<div class="ptr ${ptr}" aria-hidden="true">${ic(ptr === 'bc' || ptr === 'br' ? 'down' : 'up')}</div>` : ''}`;
+  $$('#lgLang button', el).forEach(b => b.onclick = () => { setLang(b.dataset.l); showGate(gateMode); });
+  const c = $('[data-copy]', el); if (c) c.onclick = () => copyLink(c);
+  const i = $('[data-inst]', el);
+  if (i) i.onclick = async () => {
+    const ev = S.installEvt; if (!ev) return;
+    ev.prompt();
+    try { const r = await ev.userChoice; if (r && r.outcome === 'accepted') { S.installEvt = null; showGate('android-done'); } } catch (e) {}
+  };
+  $('[data-skip]', el).onclick = () => { try { sessionStorage.setItem('os.browser', '1'); } catch (e) {} showLogin(); loadBoot(); };
+}
+function askPushOnce() {
+  if (store.get('os.pushAsked', false) || pushState() !== 'off') return;
+  store.set('os.pushAsked', true);
+  const pn = openSheet({
+    title: L('알림을 켜 주세요', 'Turn on notifications'),
+    body: `<p style="margin:0 0 6px;color:var(--ink2);line-height:1.6">${L('새 메시지, 나에게 맡겨진 할 일, 일정 시작 알림을 폰으로 받아요. 다음 화면에서 <b>허용</b>을 눌러 주세요.', 'Get messages, task assignments and schedule reminders. Tap <b>Allow</b> on the next screen.')}</p>`,
+    foot: `<button class="btn ghost" data-x>${L('나중에', 'Later')}</button><button class="btn pri" data-on>${ic('bell')} ${L('알림 켜기', 'Turn on')}</button>`
+  });
+  $('[data-on]', pn).onclick = e => { const b = e.currentTarget; closeSheet(); enablePush(b); };
 }
 
 /* ───────── 시작 ───────── */
@@ -1243,7 +1338,8 @@ function start() {
   addEventListener('hashchange', route);
   document.addEventListener('visibilitychange', onVis);
   addEventListener('online', () => sync());
-  addEventListener('beforeinstallprompt', e => { e.preventDefault(); S.installEvt = e; });
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); S.installEvt = e; if (gateMode === 'android' && !$('#login').hidden) showGate('android'); });
+  addEventListener('appinstalled', () => { S.installEvt = null; if (gateMode && !$('#login').hidden) showGate('android-done'); });
   addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('#viewer').hidden) { $('#viewer').hidden = true; return; } closeSheet(); } });
   $('#sheet .bk').onclick = closeSheet;
   if (window.visualViewport) { visualViewport.addEventListener('resize', fitRoom); visualViewport.addEventListener('scroll', fitRoom); }
@@ -1251,12 +1347,15 @@ function start() {
   // 1분마다 「지금 · 다음」 일정과 마감 색을 새로
   setInterval(() => { if (S.auth && (S.tab === 'schedule' || S.tab === 'tasks') && document.visibilityState === 'visible' && $('#sheet').hidden) renderView(false); }, 60000);
 
+  if (escapeInApp()) { setTimeout(() => showGate('inapp'), 1500); return; }
+  if (!S.auth && needGate()) { showGate(); loadBoot(); return; }
   if (!S.auth) { showLogin(); loadBoot(); if (new URLSearchParams(location.search).get('page') === 'install') setTimeout(openInstall, 300); return; }
   loadCache();
   showShell();
   route();
   sync();
   afterLogin();
+  if (STANDALONE()) setTimeout(askPushOnce, 1800);
 }
 start();
 })();

@@ -360,3 +360,22 @@ textarea.inp{height:auto;min-height:96px;padding:13px 16px;resize:none;line-heig
   #sheet .sf{padding-bottom:14px;border-radius:0 0 22px 22px}
 }
 @media (max-width:859px){.room-empty{display:none}}
+
+/* ───── 설치 안내 화면 ───── */
+.gate{padding-bottom:calc(var(--sb) + 84px)}
+.gate .gate-hero{margin:4vh 0 22px}
+.gate .gate-title{font-size:30px;line-height:1.2}
+.gate .steps{margin-top:6px}
+.gate .steps li{font-size:16px;padding-bottom:16px}
+.gate .steps .k{width:28px;height:28px;vertical-align:-8px;font-size:15px}
+.gate .steps .mini{width:24px;height:24px;border-radius:6px;vertical-align:-6px;margin:0 2px}
+.gate-big{height:58px;font-size:18px;margin-top:6px}
+.gate-or{font-size:14.5px;color:var(--ink2);margin:6px 2px 14px;line-height:1.6}
+.gate-skip{font-size:14px;color:var(--mut);text-decoration:underline;text-underline-offset:3px;padding:8px}
+.ptr{position:fixed;z-index:3;width:56px;height:56px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;box-shadow:0 8px 24px rgba(255,106,61,.45);pointer-events:none}
+.ptr .i{width:30px;height:30px;stroke-width:2.4}
+.ptr.bc{left:50%;bottom:calc(10px + var(--sb));margin-left:-28px;animation:pd 1.1s ease-in-out infinite}
+.ptr.br{right:14px;bottom:calc(10px + var(--sb));animation:pd 1.1s ease-in-out infinite}
+.ptr.tr{right:14px;top:calc(10px + var(--st));animation:pu 1.1s ease-in-out infinite}
+@keyframes pd{0%,100%{transform:translateY(0)}50%{transform:translateY(10px)}}
+@keyframes pu{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
