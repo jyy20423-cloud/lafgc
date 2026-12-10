@@ -574,3 +574,6 @@ textarea.inp{height:auto;min-height:96px;padding:13px 16px;resize:none;line-heig
 .dv .bk-load{color:#C4C7DA}
 .pg.im{background:transparent;box-shadow:none}
 .pg.im img{height:auto}
+
+.snd-pick{align-items:flex-start}
+.snd-pick .pick{margin-top:10px}

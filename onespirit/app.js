@@ -3,7 +3,7 @@
 (() => {
 'use strict';
 
-const VERSION = '2026.12.10f';
+const VERSION = '2026.12.10g';
 const FB = 'https://www.gstatic.com/firebasejs/10.14.1/';
 const LS = { auth: 'os.auth', lang: 'os.lang', read: 'os.read', cache: 'os.cache', ptok: 'os.ptok' };
 const WD = { ko: ['주일', '월', '화', '수', '목', '금', '토'], en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] };
@@ -324,11 +324,23 @@ function mergeMsgs(list) {
 /* ───────── 앱을 보고 있을 때 알림 소리 ─────────
    앱을 닫아 두었을 때는 폰 알림(푸시)이 소리를 냅니다. 앱을 보고 있을 때는 푸시 대신 이 소리.
    message = 다른 방 새 메시지 · alert = @나 · 공지 */
-const SND = { msg: ['sounds/message.wav', 0.5], alert: ['sounds/alert.wav', 0.6] };
+const SNDS = {
+  bell: { n: () => L('맑은 종', 'Glass bell'), msg: ['sounds/bell-msg.mp3', 0.9], alert: ['sounds/bell-alert.mp3', 0.9] },
+  harp: { n: () => L('하프', 'Harp'), msg: ['sounds/harp-msg.mp3', 0.9], alert: ['sounds/harp-alert.mp3', 0.9] },
+  marimba: { n: () => L('마림바', 'Marimba'), msg: ['sounds/marimba-msg.mp3', 0.9], alert: ['sounds/marimba-alert.mp3', 0.9] },
+  pop: { n: () => L('톡 (짧게)', 'Pop (short)'), msg: ['sounds/message.wav', 0.5], alert: ['sounds/alert.wav', 0.6] }
+};
 const sfx = {};
 let sndUnlocked = false, lastSnd = 0;
 const sndOn = () => store.get('os.snd', true);
-function loadSnd() { Object.keys(SND).forEach(k => { if (!sfx[k]) { const a = new Audio(SND[k][0]); a.preload = 'auto'; a.volume = SND[k][1]; sfx[k] = a; } }); }
+const sndSet = () => { const k = store.get('os.sndset', 'bell'); return SNDS[k] ? k : 'bell'; };
+function loadSnd() {
+  const set = SNDS[sndSet()];
+  ['msg', 'alert'].forEach(k => {
+    if (sfx[k] && sfx[k]._src === set[k][0]) return;
+    const a = new Audio(set[k][0]); a.preload = 'auto'; a.volume = set[k][1]; a._src = set[k][0]; sfx[k] = a;
+  });
+}
 // 아이폰은 화면을 한 번 만진 뒤에야 소리를 낼 수 있어서, 첫 터치 때 소리를 「풀어 둠」
 function unlockSnd() {
   if (sndUnlocked) return;
@@ -1807,7 +1819,8 @@ function vMore() {
     </div>
     <div class="card" style="margin-top:8px">
       <label class="li">${ic('bell')}<div class="tx">${L('앱을 볼 때 알림 소리', 'Sound while using the app')}<small>${L('다른 방 새 메시지 · @나 · 공지', 'New messages, @mentions, announcements')}</small></div><span class="sw"><input type="checkbox" id="sndOn" ${sndOn() ? 'checked' : ''}><i></i></span></label>
-      <button class="li" data-sndt>${ic('test')}<div class="tx">${L('소리 들어보기', 'Play sounds')}<small>${L('새 메시지 → @나 · 공지 순서로 들려요', 'Message, then mention')}</small></div></button>
+      <div class="li snd-pick"><div class="tx">${L('소리 고르기', 'Sound')}<small>${L('누르면 새 메시지 → @나 · 공지 순서로 들려요', 'Tap to hear message, then mention')}</small>
+        <div class="pick" id="sndSet">${Object.keys(SNDS).map(k => `<button data-k="${k}" class="${sndSet() === k ? 'on' : ''}">${esc(SNDS[k].n())}</button>`).join('')}</div></div></div>
       <button class="li" data-sndh>${ic('info')}<div class="tx">${L('앱을 닫았을 때 알림 소리가 안 나면', 'No sound when the app is closed?')}<small>${L('폰 설정에서 켜는 방법', 'How to turn it on in phone settings')}</small></div></button>
     </div>
     <div class="sec-t">${L('채팅방별 알림', 'Per-chat notifications')}</div>
@@ -1833,7 +1846,13 @@ function vMore() {
   };
   $$('[data-mu]', v).forEach(i => i.onchange = () => toggleMute(i.dataset.mu, !i.checked));
   $('#sndOn', v).onchange = e => { store.set('os.snd', e.target.checked); if (e.target.checked) ding('msg', true); };
-  $('[data-sndt]', v).onclick = () => { unlockSnd(); ding('msg', true); setTimeout(() => ding('alert', true), 900); };
+  $$('#sndSet button', v).forEach(b => b.onclick = () => {
+    store.set('os.sndset', b.dataset.k);
+    $$('#sndSet button', v).forEach(x => x.classList.toggle('on', x === b));
+    loadSnd(); clearTimeout(ding._t);
+    const al = sfx.alert; al.muted = true; const pr = al.play(); if (pr) pr.then(() => { al.pause(); al.currentTime = 0; al.muted = false; }).catch(() => { al.muted = false; });
+    ding('msg', true); ding._t = setTimeout(() => ding('alert', true), 1300);
+  });
   $('[data-sndh]', v).onclick = soundHelp;
   $$('#lng button', v).forEach(b => b.onclick = () => { setLang(b.dataset.l); showShell(); setTab('more'); if (S.ch) renderRoom(); });
   $('[data-share]', v).onclick = async () => {
