@@ -3,7 +3,7 @@
 (() => {
 'use strict';
 
-const VERSION = '2026.12.10c';
+const VERSION = '2026.12.10d';
 const FB = 'https://www.gstatic.com/firebasejs/10.14.1/';
 const LS = { auth: 'os.auth', lang: 'os.lang', read: 'os.read', cache: 'os.cache', ptok: 'os.ptok' };
 const WD = { ko: ['주일', '월', '화', '수', '목', '금', '토'], en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] };
@@ -56,6 +56,9 @@ const IC = {
   link: '<path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/>',
   info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.6v.1"/>',
   down: '<path d="M12 4v15M5.5 12.5 12 19l6.5-6.5"/>',
+  minus: '<path d="M5 12h14"/>',
+  expand: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
+  shrink: '<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>',
   book: '<path d="M12 6.5C10 5 7 4.6 3.5 5v13.2c3.5-.4 6.5 0 8.5 1.5 2-1.5 5-1.9 8.5-1.5V5C17 4.6 14 5 12 6.5Z"/><path d="M12 6.5v13.2"/>',
   ext: '<path d="M14 4h6v6M20 4l-9 9M18 14v4.5A1.5 1.5 0 0 1 16.5 20h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10"/>',
   up: '<path d="M12 20V5M5.5 11.5 12 5l6.5 6.5"/>'
@@ -265,7 +268,7 @@ async function sync(full) {
 function plan() {
   clearTimeout(syncT);
   if (!S.auth || document.visibilityState !== 'visible') return;
-  const d = fails ? Math.min(30000, 2500 * Math.pow(2, Math.min(fails, 4))) : (S.ch ? 3500 : 5000);
+  const d = fails ? Math.min(30000, 2500 * Math.pow(2, Math.min(fails, 4))) : (S.ch ? 1500 : 4000);
   syncT = setTimeout(() => sync(), d);
 }
 function setOnline(on) {
@@ -508,7 +511,7 @@ function renderView(fresh) {
   else if (t === 'tasks') vTasks();
   else if (t === 'schedule') vSched();
   else if (t === 'staff') vStaff(fresh);
-  else if (t === 'book') vBook();
+  else if (t === 'book') vBook(fresh);
   else if (t === 'more') vMore();
   $('#fab').hidden = !((t === 'tasks' || t === 'schedule') && canPlan());
   updateBadges();
@@ -958,7 +961,7 @@ function vTasks() {
   header(L('할 일', 'Tasks'));
   const v = $('#view');
   if (!S.meta) { v.innerHTML = `<div class="empty"><span class="spin"></span></div>`; return; }
-  const scope = S.tasks.filter(taskScope).filter(t => !S.taskCat || t.ca === S.taskCat);
+  const scope = S.tasks.filter(taskScope);
   const done = scope.filter(t => t.st === '완료'), open = scope.filter(t => t.st !== '완료');
   const now = Date.now(), d0 = new Date(); d0.setHours(0, 0, 0, 0);
   const endToday = d0.getTime() + 864e5 - 1, endTom = endToday + 864e5;
@@ -982,7 +985,6 @@ function vTasks() {
       <button data-f="mine" class="${S.taskF === 'mine' ? 'on' : ''}">${L('내 할 일', 'Mine')}</button>
       <button data-f="team" class="${S.taskF === 'team' ? 'on' : ''}">${L('우리 팀', 'My team')}</button>
       <button data-f="all" class="${S.taskF === 'all' ? 'on' : ''}">${L('전체', 'All')}</button></div></div>
-    <div class="fchips" id="tc">${[['', L('모든 분류', 'All')]].concat(CATS.map(c => [c, catName(c)])).map(([k, n]) => `<button data-c="${k}" class="${S.taskCat === k ? 'on' : ''}">${n}</button>`).join('')}</div>
     <div class="card prog" style="margin-top:14px"><div class="top"><span class="big num">${done.length}</span><span class="of num">/ ${scope.length} ${L('완료', 'done')}</span><span class="pct num">${pct}%</span></div>
       <div class="tr"><i style="width:${pct}%"></i></div>
       <div class="lg2"><span>${L('남은 일', 'Open')} <b class="num">${open.length}</b></span><span>${L('진행 중', 'In progress')} <b class="num">${prog}</b></span>${g.late.length ? `<span style="color:var(--danger)">${L('마감 지남', 'Overdue')} <b class="num">${g.late.length}</b></span>` : ''}</div></div>
@@ -991,7 +993,6 @@ function vTasks() {
     ${done.length ? `<div class="sec-t"><span>${L('완료', 'Done')}</span><span class="c">${done.length}</span><span class="grow"></span><button style="color:var(--brand);font-weight:700;font-size:13.5px" data-sd>${S.showDone ? L('접기', 'Hide') : L('보기', 'Show')}</button></div>${S.showDone ? `<div class="card">${done.map(taskRow).join('')}</div>` : ''}` : ''}
     <div style="height:70px"></div></div>`;
   $$('#tf button', v).forEach(b => b.onclick = () => { S.taskF = b.dataset.f; vTasks(); });
-  $$('#tc button', v).forEach(b => b.onclick = () => { S.taskCat = b.dataset.c; vTasks(); });
   const sd = $('[data-sd]', v); if (sd) sd.onclick = () => { S.showDone = !S.showDone; vTasks(); };
   const nw = $('[data-new]', v); if (nw) nw.onclick = () => openTask(null);
   $$('.tk', v).forEach(el => {
@@ -1015,7 +1016,7 @@ function taskRow(t) {
     <button class="ck ${done ? 'done' : t.st === '진행 중' ? 'ing' : ''}" aria-label="${L('완료 표시', 'Mark done')}">${ic('check')}</button>
     <div class="mid"><div class="tt">${t.im ? ic('star', 'star') : ''}<span>${esc(t.ti)}</span></div>
       ${t.de && !done ? `<div class="ds">${esc(t.de)}</div>` : ''}
-      <div class="mt">${t.st === '진행 중' ? `<span class="chip b">${stName('진행 중')}</span>` : ''}${due}${as}${t.ca ? `<span class="chip a">${esc(catName(t.ca))}</span>` : ''}${done && t.dn ? `<span class="chip g">${ic('check')}${esc(t.dn)}</span>` : ''}</div></div></div>`;
+      <div class="mt">${t.st === '진행 중' ? `<span class="chip b">${stName('진행 중')}</span>` : ''}${due}${as}${done && t.dn ? `<span class="chip g">${ic('check')}${esc(t.dn)}</span>` : ''}</div></div></div>`;
 }
 function canEdit(t) { return !t || isAdmin() || t.by === me() || expand(t.as).includes(me()); }
 async function quickToggle(id) {
@@ -1057,8 +1058,6 @@ function openTask(id) {
     <div class="two"><input class="inp" type="date" id="eDt" value="${ed.date}"${dis}><input class="inp" type="time" id="eTm2" value="${ed.time}" step="300"${dis}></div>
     <label class="lbl">${L('상태', 'Status')}</label>
     <div class="seg" id="eSt">${STATUS.map(s => `<button data-s="${s}" class="${ed.st === s ? 'on' : ''}"${dis}>${stName(s)}</button>`).join('')}</div>
-    <label class="lbl">${L('분류', 'Category')}</label>
-    <div class="pick" id="eCa">${CATS.map(c => `<button data-c="${c}" class="${ed.ca === c ? 'on' : ''}"${dis}>${catName(c)}</button>`).join('')}</div>
     <label class="li" style="padding:14px 2px;margin-top:8px;border:0"><span class="tx" style="font-weight:600">${ic('star')} ${L('중요', 'Important')}</span><span class="sw"><input type="checkbox" id="eIm" ${ed.im ? 'checked' : ''}${dis}><i></i></span></label>
     ${t ? `<div class="meta">${L('만든 사람', 'Created by')} ${esc(t.by)} · ${t.at ? fmtDay(t.at) + ' ' + fmtTime(t.at) : ''}${t.dn ? `<br>${L('완료', 'Done by')} ${esc(t.dn)}` : ''}${!ok ? `<br>${L('만든 사람 · 담당자 · 관리자만 고칠 수 있어요.', 'Only the creator, assignees or coordinators can edit.')}` : ''}</div>` : ''}`;
   const canDel = t && (isAdmin() || t.by === me());
@@ -1079,7 +1078,6 @@ function openTask(id) {
   $('#eDt', pn).onchange = e => { ed.date = e.target.value; $$('#eQd button', pn).forEach(x => x.classList.toggle('on', x.dataset.d === ed.date)); };
   $('#eTm2', pn).onchange = e => { ed.time = e.target.value; };
   $$('#eSt button', pn).forEach(b => b.onclick = () => { ed.st = b.dataset.s; $$('#eSt button', pn).forEach(x => x.classList.toggle('on', x === b)); });
-  $$('#eCa button', pn).forEach(b => b.onclick = () => { ed.ca = ed.ca === b.dataset.c ? '' : b.dataset.c; $$('#eCa button', pn).forEach(x => x.classList.toggle('on', x.dataset.c === ed.ca)); });
   if (!t) setTimeout(() => $('#eTi', pn) && $('#eTi', pn).focus(), 320);
   $('[data-save]', pn).onclick = async (e) => {
     const btn = e.currentTarget;
@@ -1205,40 +1203,201 @@ function openEvent(k) {
   };
 }
 
-/* ───────── 안내책자 ───────── */
-function embedUrl(u) {
-  let m = u.match(/drive\.google\.com\/file\/d\/([\w-]+)/);
-  if (m) return `https://drive.google.com/file/d/${m[1]}/preview`;
-  m = u.match(/drive\.google\.com\/(?:open|uc)\?(?:.*&)?id=([\w-]+)/);
-  if (m) return `https://drive.google.com/file/d/${m[1]}/preview`;
-  m = u.match(/docs\.google\.com\/(document|presentation|spreadsheets)\/d\/([\w-]+)/);
-  if (m) return `https://docs.google.com/${m[1]}/d/${m[2]}/preview`;
-  m = u.match(/canva\.com\/design\/([\w-]+)\/([\w-]+)/);
-  if (m) return `https://www.canva.com/design/${m[1]}/${m[2]}/view?embed`;
-  return u;
+/* ───────── 안내책자 (앱 안에서 바로 보기 · 폰에 저장) ───────── */
+function loadPdfJs() {
+  if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+  return new Promise((res, rej) => {
+    const s = document.createElement('script');
+    s.src = 'vendor/pdf.min.js';
+    s.onload = () => { window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'vendor/pdf.worker.min.js'; res(window.pdfjsLib); };
+    s.onerror = () => rej(new Error(L('보기 도구를 불러오지 못했어요', 'Could not load the viewer')));
+    document.head.appendChild(s);
+  });
 }
-let bookIdx = 0;
-function vBook() {
+const BOOK_CACHE = 'os-book';
+async function bookCached(key) {
+  try { const c = await caches.open(BOOK_CACHE); const r = await c.match(new Request('./__book/' + key)); return r ? await r.arrayBuffer() : null; } catch (e) { return null; }
+}
+async function bookStore(key, id, bytes) {
+  try {
+    const c = await caches.open(BOOK_CACHE);
+    for (const k of await c.keys()) if (k.url.includes('/__book/' + id + '-')) await c.delete(k);
+    await c.put(new Request('./__book/' + key), new Response(bytes, { headers: { 'content-type': 'application/pdf' } }));
+  } catch (e) {}
+}
+async function getBook(i, prog) {
+  let meta;
+  try { meta = await api('book', { i, meta: true }, { timeout: 60000 }); }
+  catch (e) {
+    const last = store.get('os.book.' + i, '');
+    const buf = last && await bookCached(last);
+    if (buf) return { buf, key: last };
+    throw e;
+  }
+  if (meta.ext) return { ext: true };
+  const key = meta.id + '-' + meta.mod;
+  const hit = await bookCached(key);
+  if (hit) { store.set('os.book.' + i, key); return { buf: hit, key }; }
+  const out = new Uint8Array(meta.size);
+  let off = 0;
+  for (let p = 0; p < meta.parts; p++) {
+    const r = await api('book', { i, part: p }, { timeout: 120000 });
+    const bin = atob(r.data);
+    for (let j = 0; j < bin.length; j++) out[off + j] = bin.charCodeAt(j);
+    off += bin.length;
+    prog((p + 1) / meta.parts);
+  }
+  await bookStore(key, meta.id, out);
+  store.set('os.book.' + i, key);
+  return { buf: out.buffer, key };
+}
+let bookIdx = 0, bookKey = '', bookZoom = 1, bookObs = null;
+function vBook(fresh) {
   header(L('안내책자', 'Guide'));
   const v = $('#view');
   const books = (S.app && S.app.books) || [];
   if (!books.length) {
+    bookKey = '';
     v.innerHTML = `<div class="wrap"><div class="empty">${ic('book')}<div>${L('아직 안내책자가 올라오지 않았어요.', 'The guidebook isn’t posted yet.')}</div>
-      ${isAdmin() ? `<div style="margin-top:10px;font-size:13.5px;line-height:1.6">${L('관리 시트 「설정」 탭의 <b>안내책자</b> 칸에 링크(구글 드라이브 PDF 등)를 넣으면 여기 바로 보여요.', 'Paste a link in the 안내책자 row of the settings sheet.')}</div>` : ''}</div></div>`;
+      ${isAdmin() ? `<div style="margin-top:10px;font-size:13.5px;line-height:1.6">${L('관리 시트 「설정」 탭의 <b>안내책자</b> 칸에 구글 드라이브 PDF 링크를 넣으면 여기 바로 보여요.', 'Paste a Google Drive PDF link in the 안내책자 row of the settings sheet.')}</div>` : ''}</div></div>`;
     return;
   }
   if (bookIdx >= books.length) bookIdx = 0;
-  const b = books[bookIdx];
-  v.innerHTML = `<div class="wrap book">
+  const b = books[bookIdx], want = bookIdx + '|' + b.u;
+  if (!fresh && bookKey === want && $('.bk-box', v)) return;
+  bookKey = want; bookZoom = 1;
+  v.innerHTML = `<div class="bk">
     ${books.length > 1 ? `<div class="fchips" id="bk">${books.map((x, i) => `<button data-i="${i}" class="${i === bookIdx ? 'on' : ''}">${esc(x.n)}</button>`).join('')}</div>` : ''}
-    <div class="book-bar"><b>${esc(b.n)}</b><a class="btn sec sm" href="${esc(b.u)}" target="_blank" rel="noopener">${ic('ext')} ${L('크게 보기', 'Open')}</a></div>
-    <iframe class="book-frame" src="${esc(embedUrl(b.u))}" title="${esc(b.n)}" allow="fullscreen" loading="lazy"></iframe></div>`;
-  $$('#bk button', v).forEach(x => x.onclick = () => { bookIdx = Number(x.dataset.i); vBook(); });
+    <div class="bk-box"><div class="bk-scroll"><div class="bk-pages"></div></div>
+      <div class="bk-load"><span class="spin"></span><div class="bk-msg">${L('안내책자 여는 중…', 'Opening…')}</div><div class="bk-bar"><i></i></div></div>
+      <div class="bk-ui" hidden><span class="bk-pn">1 / 1</span>
+        <button data-z="-1" aria-label="${L('작게', 'Zoom out')}">${ic('minus')}</button><button data-z="1" aria-label="${L('크게', 'Zoom in')}">${ic('plus')}</button>
+        <button data-fs aria-label="${L('전체 화면', 'Full screen')}">${ic('expand')}</button></div>
+    </div></div>`;
+  $$('#bk button', v).forEach(x => x.onclick = () => { bookIdx = Number(x.dataset.i); vBook(true); });
+  const box = $('.bk-box', v);
+  fitBook();
+  openBook(box, bookIdx, want);
+}
+function fitBook() {
+  const box = $('.bk-box'); if (!box || box.classList.contains('fs')) return;
+  const tabs = $('#tabs').getBoundingClientRect();
+  const bottom = WIDE() ? window.innerHeight : tabs.top;
+  box.style.height = Math.max(320, bottom - box.getBoundingClientRect().top - 10) + 'px';
+}
+async function openBook(box, i, want) {
+  const load = $('.bk-load', box), msg = $('.bk-msg', box), bar = $('.bk-bar i', box);
+  try {
+    const r = await getBook(i, p => { msg.textContent = L(`안내책자 받는 중… ${Math.round(p * 100)}%`, `Downloading… ${Math.round(p * 100)}%`); bar.style.width = Math.round(p * 100) + '%'; });
+    if (bookKey !== want || !box.isConnected) return;
+    if (r.ext) {
+      load.remove();
+      const b = S.app.books[i];
+      $('.bk-scroll', box).innerHTML = `<iframe class="bk-frame" src="${esc(embedUrl(b.u))}" title="${esc(b.n)}" allow="fullscreen"></iframe>`;
+      return;
+    }
+    msg.textContent = L('페이지 준비 중…', 'Preparing pages…');
+    const lib = await loadPdfJs();
+    const doc = await lib.getDocument({ data: new Uint8Array(r.buf) }).promise;
+    if (bookKey !== want || !box.isConnected) return;
+    const first = await doc.getPage(1), vp = first.getViewport({ scale: 1 });
+    const ratio = vp.height / vp.width;
+    const pages = $('.bk-pages', box);
+    pages.innerHTML = Array.from({ length: doc.numPages }, (_, k) => `<div class="pg" data-p="${k + 1}" style="aspect-ratio:${vp.width}/${vp.height}"><span>${k + 1}</span></div>`).join('');
+    load.remove();
+    const ui = $('.bk-ui', box); ui.hidden = false;
+    const pn = $('.bk-pn', ui), scroller = $('.bk-scroll', box);
+    pn.textContent = `1 / ${doc.numPages}`;
+    if (bookObs) bookObs.disconnect();
+    const done = new Set();
+    bookObs = new IntersectionObserver(ents => ents.forEach(en => {
+      if (!en.isIntersecting) return;
+      const el = en.target, p = Number(el.dataset.p);
+      if (done.has(p)) return;
+      done.add(p);
+      renderPage(doc, p, el, ratio).catch(() => done.delete(p));
+    }), { root: scroller, rootMargin: '1200px 0px' });
+    $$('.pg', pages).forEach(el => bookObs.observe(el));
+    scroller.onscroll = () => {
+      const h = pages.firstElementChild ? pages.firstElementChild.getBoundingClientRect().height + 8 : 1;
+      pn.textContent = `${Math.min(doc.numPages, Math.floor((scroller.scrollTop + scroller.clientHeight / 3) / h) + 1)} / ${doc.numPages}`;
+    };
+    $$('[data-z]', ui).forEach(btn => btn.onclick = () => setZoom(box, bookZoom + Number(btn.dataset.z) * 0.5));
+    $('[data-fs]', ui).onclick = () => {
+      const on = !box.classList.contains('fs');
+      box.classList.toggle('fs', on);
+      $('[data-fs]', ui).innerHTML = ic(on ? 'shrink' : 'expand');
+      if (!on) fitBook();
+    };
+    pinchZoom(box);
+  } catch (e) {
+    if (!box.isConnected) return;
+    load.innerHTML = `<div class="bk-msg">${esc(e.message || String(e))}</div><button class="btn sec sm" style="margin-top:12px">${L('다시 시도', 'Retry')}</button>`;
+    $('button', load).onclick = () => vBook(true);
+  }
+}
+async function renderPage(doc, p, el, ratio) {
+  const page = await doc.getPage(p);
+  const w = Math.min(2200, Math.round(el.clientWidth * Math.min(window.devicePixelRatio || 1, 2) * 1.6)) || 1200;
+  const vp0 = page.getViewport({ scale: 1 }), vp = page.getViewport({ scale: w / vp0.width });
+  const cv = document.createElement('canvas');
+  cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
+  await page.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise;
+  const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.88));
+  cv.width = cv.height = 0;
+  const img = new Image();
+  img.alt = L(`${p}쪽`, `Page ${p}`);
+  img.src = URL.createObjectURL(blob);
+  img.draggable = false;
+  el.innerHTML = '';
+  el.appendChild(img);
+}
+function setZoom(box, z, cx, cy) {
+  const sc = $('.bk-scroll', box), pages = $('.bk-pages', box);
+  z = Math.max(1, Math.min(3, z));
+  const old = bookZoom;
+  if (z === old) return;
+  cx = cx == null ? sc.clientWidth / 2 : cx; cy = cy == null ? sc.clientHeight / 2 : cy;
+  const px = (sc.scrollLeft + cx) / old, py = (sc.scrollTop + cy) / old;
+  bookZoom = z;
+  pages.style.width = (z * 100) + '%';
+  sc.scrollLeft = px * z - cx; sc.scrollTop = py * z - cy;
+}
+function pinchZoom(box) {
+  const sc = $('.bk-scroll', box);
+  let d0 = 0, z0 = 1, cx = 0, cy = 0, lastTap = 0;
+  const dist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  sc.addEventListener('touchstart', e => {
+    if (e.touches.length === 2) {
+      d0 = dist(e.touches); z0 = bookZoom;
+      const r = sc.getBoundingClientRect();
+      cx = (e.touches[0].clientX + e.touches[1].clientX) / 2 - r.left; cy = (e.touches[0].clientY + e.touches[1].clientY) / 2 - r.top;
+    } else if (e.touches.length === 1) {
+      const now = Date.now();
+      if (now - lastTap < 280) {
+        const r = sc.getBoundingClientRect();
+        setZoom(box, bookZoom > 1 ? 1 : 2, e.touches[0].clientX - r.left, e.touches[0].clientY - r.top);
+        e.preventDefault(); lastTap = 0; return;
+      }
+      lastTap = now;
+    }
+  }, { passive: false });
+  sc.addEventListener('touchmove', e => {
+    if (e.touches.length === 2 && d0) { e.preventDefault(); setZoom(box, z0 * dist(e.touches) / d0, cx, cy); }
+  }, { passive: false });
+  sc.addEventListener('touchend', e => { if (e.touches.length < 2) d0 = 0; });
+  sc.addEventListener('wheel', e => { if (e.ctrlKey) { e.preventDefault(); const r = sc.getBoundingClientRect(); setZoom(box, bookZoom * (e.deltaY < 0 ? 1.1 : 0.9), e.clientX - r.left, e.clientY - r.top); } }, { passive: false });
+}
+function embedUrl(u) {
+  const m = u.match(/canva\.com\/design\/([\w-]+)\/([\w-]+)/);
+  if (m) return `https://www.canva.com/design/${m[1]}/${m[2]}/view?embed`;
+  return u;
 }
 
 /* ───────── 스텝 ───────── */
 function vStaff(fresh) {
-  header(L('스텝', 'Staff'));
+  header(L('스텝', 'Staff'), canPlan() ? `<button class="btn pri sm" data-addp>${ic('plus')} ${isAdmin() ? L('스텝 추가', 'Add') : L('교사 추가', 'Add teacher')}</button>` : '');
+  const ab = $('#hd [data-addp]'); if (ab) ab.onclick = () => openPerson(null);
   const v = $('#view');
   if (!S.meta) { v.innerHTML = `<div class="empty"><span class="spin"></span></div>`; return; }
   if (fresh || !$('#sList', v)) {
@@ -1256,9 +1415,54 @@ function staffList() {
   if (!staff.length) { box.innerHTML = `<div class="empty">${L('찾는 사람이 없어요', 'No match')}</div>`; return; }
   box.innerHTML = Array.from(groups.entries()).map(([t, ps]) => `<div class="sec-t"><span>${esc(t)}</span><span class="c">${ps.length}</span></div><div class="card">${ps.map(p => {
     const tel = String(p.p || '').replace(/[^\d+]/g, '');
-    return `<div class="pr">${avatar(p.n)}<div class="mid"><div class="nm">${esc(p.n)}${p.n === me() ? `<span class="chip b">${L('나', 'Me')}</span>` : ''}${p.a ? `<span class="chip a">${L('관리자', 'Coordinator')}</span>` : ''}</div><div class="rl">${esc(p.r || p.tm)}</div></div>
+    const editable = canPlan() && p.n !== me() && (isAdmin() || (p.tms || []).join(',') === '교사');
+    return `<div class="pr${editable ? ' ed' : ''}" ${editable ? `data-n="${esc(p.n)}"` : ''}>${avatar(p.n)}<div class="mid"><div class="nm">${esc(p.n)}${p.n === me() ? `<span class="chip b">${L('나', 'Me')}</span>` : ''}${p.a ? `<span class="chip a">${L('관리자', 'Coordinator')}</span>` : ''}</div><div class="rl">${esc(p.r || p.tm)}</div></div>
       ${tel && p.n !== me() ? `<div class="ac"><a href="tel:${tel}" aria-label="${L('전화', 'Call')}">${ic('phone')}</a><a href="sms:${tel}" aria-label="${L('문자', 'Text')}">${ic('sms')}</a></div>` : ''}</div>`;
   }).join('')}</div>`).join('');
+  $$('.pr.ed', box).forEach(el => el.onclick = e => { if (!e.target.closest('a')) openPerson(el.dataset.n); });
+}
+function openPerson(name) {
+  if (!canPlan()) return;
+  const p = name ? ((S.meta && S.meta.staff) || []).find(x => x.n === name) : null;
+  if (name && !p) return;
+  const adm = isAdmin();
+  const body = `
+    ${!adm ? `<p style="margin:0 0 6px;color:var(--ink2);font-size:14px;line-height:1.6">${L('<b>교사</b> 팀으로 들어가요. 들어올 때는 <b>교사 입장 코드</b>를 알려 주세요.', 'Added to the <b>교사</b> team. Share the teacher code with them.')}</p>` : ''}
+    <label class="lbl">${L('이름', 'Name')}</label>
+    <input class="inp" id="pN" maxlength="40" placeholder="${L('예: 김민수', 'e.g. Minsu Kim')}" value="${esc(p ? p.n : '')}">
+    ${adm ? `<label class="lbl">${L('팀 (여러 팀이면 쉼표로)', 'Team (comma-separated)')}</label>
+    <input class="inp" id="pT" maxlength="60" value="${esc(p ? p.tm : '교사')}">
+    <div class="pick" style="margin-top:8px">${teams().concat(teams().includes('교사') ? [] : ['교사']).map(t => `<button data-t="${esc(t)}">${esc(t)}</button>`).join('')}</div>` : ''}
+    <label class="lbl">${L('역할 (선택)', 'Role (optional)')}</label>
+    <input class="inp" id="pR" maxlength="60" placeholder="${L('예: 중등부 1반 교사', 'e.g. Grade 7 teacher')}" value="${esc(p ? p.r : '')}">
+    <label class="lbl">${L('연락처 (선택)', 'Phone (optional)')}</label>
+    <input class="inp" id="pP" type="tel" inputmode="tel" maxlength="30" placeholder="213-000-0000" value="${esc(p ? p.p : '')}">
+    ${p ? `<button class="btn danger wide" data-off style="margin-top:22px">${ic('out')} ${L('스텝에서 빼기 (로그인 · 알림 막기)', 'Remove from staff')}</button>` : ''}`;
+  const pn = openSheet({ title: p ? L('스텝 정보', 'Staff info') : (adm ? L('스텝 추가', 'Add staff') : L('교사 추가', 'Add teacher')), body, foot: `<button class="btn pri" data-save>${p ? L('저장', 'Save') : L('추가', 'Add')}</button>` });
+  $$('[data-t]', pn).forEach(b => b.onclick = () => {
+    const inp = $('#pT', pn), list = tok(inp.value), t = b.dataset.t;
+    inp.value = (list.includes(t) ? list.filter(x => x !== t) : list.concat(t)).join(', ');
+  });
+  if (!p) setTimeout(() => $('#pN', pn) && $('#pN', pn).focus(), 320);
+  const send = async (extra, btn) => {
+    const data = Object.assign({ was: p ? p.n : '', n: $('#pN', pn).value.trim(), r: $('#pR', pn).value.trim(), p: $('#pP', pn).value.trim(), tm: adm ? $('#pT', pn).value.trim() : '' }, extra || {});
+    if (!data.n) { toast(L('이름을 적어 주세요', 'Enter a name'), true); return; }
+    if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spin"></span>'; }
+    try {
+      await api('staff_save', { p: data });
+      closeSheet(); await sync(); renderView(true);
+      toast(extra && extra.off ? L('스텝에서 뺐어요', 'Removed') : p ? L('저장했어요', 'Saved') : L(`${data.n}님을 추가했어요`, `Added ${data.n}`));
+    } catch (e) { toast(e.message, true); if (btn) { btn.disabled = false; btn.textContent = p ? L('저장', 'Save') : L('추가', 'Add'); } }
+  };
+  $('[data-save]', pn).onclick = e => send(null, e.currentTarget);
+  const off = $('[data-off]', pn);
+  if (off) off.onclick = async () => {
+    closeSheet();
+    await new Promise(r => setTimeout(r, 280));
+    if (!(await ask(L(`${p.n}님을 스텝에서 뺄까요?`, `Remove ${p.n}?`), L('이 사람은 더 이상 로그인하거나 알림을 받을 수 없어요. 시트에서 「사용」을 Y로 바꾸면 되돌릴 수 있어요.', 'They will no longer be able to sign in.'), L('빼기', 'Remove'), true))) return;
+    try { await api('staff_save', { p: { was: p.n, n: p.n, r: p.r, p: p.p, off: true } }); await sync(); renderView(true); toast(L('스텝에서 뺐어요', 'Removed')); }
+    catch (e) { toast(e.message, true); }
+  };
 }
 
 /* ───────── 더보기 ───────── */
@@ -1438,6 +1642,7 @@ function start() {
   addEventListener('hashchange', route);
   document.addEventListener('visibilitychange', onVis);
   addEventListener('online', () => sync());
+  addEventListener('resize', () => { if (S.tab === 'book') fitBook(); });
   addEventListener('beforeinstallprompt', e => { e.preventDefault(); S.installEvt = e; if (gateMode === 'android' && !$('#login').hidden) showGate('android'); });
   addEventListener('appinstalled', () => { S.installEvt = null; if (gateMode && !$('#login').hidden) showGate('android-done'); });
   addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('#viewer').hidden) { $('#viewer').hidden = true; return; } closeSheet(); } });
