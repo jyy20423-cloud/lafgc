@@ -926,7 +926,8 @@ function appUrl_() {
   } catch (e) { }
   return cleanExec_(ScriptApp.getService().getUrl());
 }
-function cleanExec_(u) { return String(u || '').replace(/\/u\/\d+\//, '/').replace(/\/a\/macros\/[^/]+\//, '/macros/').replace(/\/dev$/, '/exec'); }
+/** 계정 번호(/u/1/)는 빼고, 교회 계정(lafgc.com) 주소 형식은 그대로 둠 — 여러 계정이 로그인된 브라우저에서도 열림 */
+function cleanExec_(u) { return String(u || '').replace(/\/u\/\d+\//, '/').replace(/\/dev$/, '/exec'); }
 function link_(base, q) { return base + (base.indexOf('?') < 0 ? '?' : '&') + q; }
 
 function mailShell_(m, color, intro, btn, extra) {
