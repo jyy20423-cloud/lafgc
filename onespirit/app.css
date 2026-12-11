@@ -712,3 +712,17 @@ html[data-theme=dark] .urc{color:#FFC93C}
 .avp{display:flex;justify-content:center;padding:6px 0 10px}
 .av.xl{width:120px;height:120px;border-radius:34px;font-size:40px}
 .avp-t{text-align:center;color:var(--mut);font-size:13.5px;margin:0 0 6px;word-break:keep-all}
+
+/* 안내책자 넘기기 */
+.bk-box.pager .bk-scroll{overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.bk-box.pager .bk-scroll::-webkit-scrollbar{display:none}
+.bk-box.pager .bk-scroll.lock{overflow:hidden;scroll-snap-type:none}
+.bk-box.pager .bk-pages{display:flex;flex-direction:row;height:100%;width:max-content!important;padding:0;gap:0;margin:0}
+.bk-box.pager .sl{flex:none;height:100%;scroll-snap-align:start;scroll-snap-stop:always;display:flex;overflow:hidden;padding:8px 8px 64px;box-sizing:border-box}
+.bk-box.pager.two .sl{padding:8px 4px 64px}
+.bk-box.pager.two .sl:nth-child(odd) .pg{margin-right:0}
+.bk-box.pager.two .sl:nth-child(even) .pg{margin-left:0}
+.bk-box.pager .sl .pg{margin:auto;flex:none}
+.bk-box.pager .sl.zm{overflow:auto;-webkit-overflow-scrolling:touch}
+.bk-ui .nx svg{transform:scaleX(-1)}
+.bk-box.pager.two .sl{scroll-snap-align:none}.bk-box.pager.two .sl:nth-child(odd){scroll-snap-align:start}

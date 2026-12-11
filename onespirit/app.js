@@ -3,7 +3,7 @@
 (() => {
 'use strict';
 
-const VERSION = '2026.12.10u';
+const VERSION = '2026.12.10v';
 const FB = 'https://www.gstatic.com/firebasejs/10.14.1/';
 const LS = { auth: 'os.auth', lang: 'os.lang', read: 'os.read', cache: 'os.cache', ptok: 'os.ptok' };
 const WD = { ko: ['주일', '월', '화', '수', '목', '금', '토'], en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] };
@@ -1573,12 +1573,11 @@ function vBook(fresh) {
   bookKey = want;
   v.innerHTML = `<div class="bk">
     ${books.length > 1 ? `<div class="fchips" id="bk">${books.map((x, i) => `<button data-i="${i}" class="${i === bookIdx ? 'on' : ''}${bookNew(x.u) ? ' nw' : ''}">${esc(x.n)}</button>`).join('')}</div>` : ''}
-    <div class="bk-box"><div class="dv-h bk-top"><button data-close aria-label="${L('작게 보기', 'Exit full screen')}">${ic('x')}</button><b>${esc(b.n)}</b></div>
+    <div class="bk-box pager"><div class="dv-h bk-top"><button data-close aria-label="${L('작게 보기', 'Exit full screen')}">${ic('x')}</button><b>${esc(b.n)}</b></div>
       <div class="bk-scroll"><div class="bk-pages"></div></div>
       <div class="bk-load"><span class="spin"></span><div class="bk-msg">${L('안내책자 여는 중…', 'Opening…')}</div><div class="bk-bar"><i></i></div></div>
-      <div class="bk-ui" hidden><span class="bk-pn">1 / 1</span>
-        <button data-z="-1" aria-label="${L('작게', 'Zoom out')}">${ic('minus')}</button><button data-z="1" aria-label="${L('크게', 'Zoom in')}">${ic('plus')}</button>
-        <button data-fit aria-label="${L('화면에 맞추기', 'Fit to screen')}">${ic('shrink')}</button></div>
+      <div class="bk-ui" hidden><button data-prev aria-label="${L('앞 쪽', 'Previous page')}">${ic('back')}</button><span class="bk-pn">1 / 1</span><button data-next class="nx" aria-label="${L('다음 쪽', 'Next page')}">${ic('back')}</button>
+        <button data-z="-1" aria-label="${L('작게', 'Zoom out')}">${ic('minus')}</button><button data-z="1" aria-label="${L('크게', 'Zoom in')}">${ic('plus')}</button></div>
     </div></div>`;
   $$('#bk button', v).forEach(x => x.onclick = () => { bookIdx = Number(x.dataset.i); vBook(true); });
   const box = $('.bk-box', v);
@@ -1624,7 +1623,7 @@ async function openBook(box, i, want) {
       $('.bk-scroll', box).innerHTML = `<iframe class="bk-frame" src="${esc(embedUrl(b.u))}" title="${esc(b.n)}" allow="fullscreen"></iframe>`;
       return;
     }
-    await showPdf(box, r.buf, () => bookKey === want && box.isConnected);
+    await showPdf(box, r.buf, () => bookKey === want && box.isConnected, { pager: true });
   } catch (e) {
     if (!box.isConnected) return;
     load.innerHTML = `<div class="bk-msg">${esc(e.message || String(e))}</div><button class="btn sec sm" style="margin-top:12px">${L('다시 시도', 'Retry')}</button>`;
@@ -1640,6 +1639,7 @@ async function showPdf(box, buf, alive, opt) {
   const doc = await lib.getDocument({ data: new Uint8Array(buf.slice ? buf.slice(0) : buf) }).promise;
   if (!alive()) return;
   const first = await doc.getPage(1), vp = first.getViewport({ scale: 1 });
+  if (opt.pager) { if (load) load.remove(); pagerInit(box, doc, vp); return; }
   const pages = $('.bk-pages', box);
   pages.innerHTML = Array.from({ length: doc.numPages }, (_, k) => `<div class="pg" data-p="${k + 1}" style="aspect-ratio:${vp.width}/${vp.height}"><span>${k + 1}</span></div>`).join('');
   if (load) load.remove();
@@ -1693,7 +1693,8 @@ function viewerUi(box, opt) {
 }
 async function renderPage(doc, p, el) {
   const page = await doc.getPage(p);
-  const w = Math.min(2200, Math.round(el.clientWidth * Math.min(window.devicePixelRatio || 1, 2) * 1.6)) || 1200;
+  const w = Math.min(3200, Math.round(el.clientWidth * Math.min(window.devicePixelRatio || 1, 2) * 1.3)) || 1200;
+  el._rw = w;
   const vp0 = page.getViewport({ scale: 1 }), vp = page.getViewport({ scale: w / vp0.width });
   const cv = document.createElement('canvas');
   cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
@@ -1715,7 +1716,90 @@ function fitPageZ(box) {
   const bottomPad = parseFloat(getComputedStyle($('.bk-pages', box)).paddingBottom) || 0;
   return Math.max(0.3, Math.min(1, (sc.clientHeight - 16 - Math.min(bottomPad, 70)) / (h1 || 1)));
 }
+/* 안내책자: 책처럼 옆으로 넘기기 (한 쪽씩 · 넓은 화면은 두 쪽씩) */
+function pagerInit(box, doc, vp) {
+  const N = doc.numPages, ratio = vp.width / vp.height;
+  const sc = $('.bk-scroll', box), pages = $('.bk-pages', box), ui = $('.bk-ui', box), pn = $('.bk-pn', ui);
+  pages.innerHTML = Array.from({ length: N }, (_, k) => `<div class="sl"><div class="pg" data-p="${k + 1}"><span>${k + 1}</span></div></div>`).join('');
+  ui.hidden = false;
+  box._z = 1; box._cur = 0;
+  const slides = () => $$('.sl', pages);
+  const sw = () => sc.clientWidth / (box._per || 1);
+  const label = () => { const a = box._cur + 1, b = Math.min(N, a + (box._per || 1) - 1); pn.textContent = `${a === b ? a : a + '–' + b} / ${N}`; };
+  const size = (pg, z) => { pg.style.width = Math.round(box._pw * z) + 'px'; pg.style.height = Math.round(box._ph * z) + 'px'; };
+  const layout = () => {
+    if (!box.isConnected) return;
+    const per = sc.clientWidth > sc.clientHeight * 1.15 && N > 1 ? 2 : 1;
+    box._per = per;
+    const w0 = sc.clientWidth / per - (per > 1 ? 8 : 16), h0 = sc.clientHeight - 72;
+    let w = w0, h = w / ratio; if (h > h0) { h = h0; w = h * ratio; }
+    box._pw = Math.max(40, w); box._ph = Math.max(40, h);
+    box.classList.toggle('two', per > 1);
+    if (per > 1) box._cur -= box._cur % 2;
+    slides().forEach((s, i) => { s.style.width = sw() + 'px'; size($('.pg', s), i === box._cur ? box._z : 1); });
+    sc.scrollLeft = box._cur * sw();
+    label();
+  };
+  box._go = (i, smooth) => {
+    const per = box._per || 1;
+    i = Math.max(0, Math.min(N - 1, i)); if (per > 1) i -= i % 2;
+    if (box._z > 1) pagerZoom(box, 1);
+    box._cur = i;
+    sc.scrollTo({ left: i * sw(), behavior: smooth ? 'smooth' : 'auto' });
+    label();
+  };
+  let st;
+  sc.onscroll = () => { if (box._z > 1) return; clearTimeout(st); st = setTimeout(() => { box._cur = Math.round(sc.scrollLeft / sw()); if ((box._per || 1) > 1) box._cur -= box._cur % 2; label(); }, 60); };
+  $('[data-prev]', ui).onclick = () => box._go(box._cur - (box._per || 1), true);
+  $('[data-next]', ui).onclick = () => box._go(box._cur + (box._per || 1), true);
+  $$('[data-z]', ui).forEach(btn => btn.onclick = () => pagerZoom(box, box._z + Number(btn.dataset.z) * 0.5));
+  // 화면 왼쪽 · 오른쪽 끝을 누르면 넘김
+  sc.onclick = e => {
+    if (box._z > 1) return;
+    const r = sc.getBoundingClientRect(), x = (e.clientX - r.left) / r.width;
+    if (x < 0.22) box._go(box._cur - (box._per || 1), true);
+    else if (x > 0.78) box._go(box._cur + (box._per || 1), true);
+  };
+  if (!box._kb) { box._kb = e => { if (!box.isConnected) { removeEventListener('keydown', box._kb); return; } if (e.key === 'ArrowLeft') box._go(box._cur - (box._per || 1), true); if (e.key === 'ArrowRight') box._go(box._cur + (box._per || 1), true); }; addEventListener('keydown', box._kb); }
+  pinchZoom(box);
+  if (box._obs) box._obs.disconnect();
+  const done = new Set();
+  box._doc = doc; box._done = done;
+  box._obs = new IntersectionObserver(ents => ents.forEach(en => {
+    if (!en.isIntersecting) return;
+    const el = en.target, p = Number(el.dataset.p);
+    if (done.has(p)) return;
+    done.add(p);
+    renderPage(doc, p, el).catch(() => done.delete(p));
+  }), { root: sc, rootMargin: '0px 200%' });
+  layout();
+  $$('.pg', pages).forEach(el => box._obs.observe(el));
+  if (box._ro) box._ro.disconnect();
+  let tm; box._ro = new ResizeObserver(() => { clearTimeout(tm); tm = setTimeout(layout, 120); }); box._ro.observe(sc);
+}
+// 넘기기 화면에서 확대: 보고 있는 쪽만 키우고, 키운 동안은 그 쪽 안에서 움직임
+function pagerZoom(box, z, cx, cy) {
+  const sc = $('.bk-scroll', box), s = $$('.sl', box)[box._cur]; if (!s) return;
+  const pg = $('.pg', s);
+  z = Math.max(1, Math.min(4, z));
+  const old = box._z || 1; if (Math.abs(z - old) < 0.01) return;
+  cx = cx == null ? s.clientWidth / 2 : cx; cy = cy == null ? s.clientHeight / 2 : cy;
+  const fx = (s.scrollLeft + cx) / (pg.offsetWidth || 1), fy = (s.scrollTop + cy) / (pg.offsetHeight || 1);
+  box._z = z;
+  pg.style.width = Math.round(box._pw * z) + 'px'; pg.style.height = Math.round(box._ph * z) + 'px';
+  s.classList.toggle('zm', z > 1);
+  sc.classList.toggle('lock', z > 1);
+  if (z > 1) { s.scrollLeft = fx * pg.offsetWidth - cx; s.scrollTop = fy * pg.offsetHeight - cy; }
+  else { s.scrollLeft = 0; s.scrollTop = 0; }
+  // 크게 볼 때는 더 선명하게 다시 그림
+  clearTimeout(box._rz);
+  box._rz = setTimeout(() => {
+    const p = Number(pg.dataset.p), need = pg.clientWidth * Math.min(window.devicePixelRatio || 1, 2);
+    if (box._doc && (pg._rw || 0) < need * 0.9) renderPage(box._doc, p, pg).catch(() => {});
+  }, 350);
+}
 function setZoom(box, z, cx, cy) {
+  if (box.classList.contains('pager')) { pagerZoom(box, z, cx, cy); return; }
   const sc = $('.bk-scroll', box), pages = $('.bk-pages', box);
   z = Math.max(Math.min(1, fitPageZ(box)), Math.min(4, z));
   const old = box._z || 1;
