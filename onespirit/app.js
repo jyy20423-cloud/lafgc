@@ -3,7 +3,7 @@
 (() => {
 'use strict';
 
-const VERSION = '2026.12.10k';
+const VERSION = '2026.12.10l';
 const FB = 'https://www.gstatic.com/firebasejs/10.14.1/';
 const LS = { auth: 'os.auth', lang: 'os.lang', read: 'os.read', cache: 'os.cache', ptok: 'os.ptok' };
 const WD = { ko: ['주일', '월', '화', '수', '목', '금', '토'], en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] };
@@ -109,6 +109,11 @@ async function api(a, body, opt) {
     let j;
     try { j = await r.json(); } catch (e) { throw new Error(L('서버 응답을 읽지 못했습니다.', 'Could not read the server response.')); }
     if (!j.ok) { const e = new Error(j.err || L('오류가 났습니다.', 'Something went wrong.')); e.code = j.code; e.server = true; throw e; }
+    // 시트에서 내 이름이 바뀌었으면 새 이름 · 새 열쇠로 갈아 끼움 (다시 로그인할 필요 없음)
+    if (j.renamed && S.auth && j.renamed.name) {
+      S.auth = Object.assign({}, S.auth, { name: j.renamed.name, token: j.renamed.token });
+      store.set(LS.auth, S.auth); store.set('os.lastName', j.renamed.name);
+    }
     return j;
   } catch (e) {
     if (e.name === 'AbortError') throw new Error(L('응답이 늦습니다. 인터넷 연결을 확인해 주세요.', 'The server is slow. Check your connection.'));
@@ -1024,6 +1029,7 @@ async function closeNotis(tag) {
 
 /* ───────── 할 일 ───────── */
 function taskScope(t) {
+  if (S.taskF !== 'all') S.taskF = 'mine';
   const n = me();
   const who = expand(t.as);
   if (S.taskF === 'mine') return who.includes(n) || (!t.as && t.by === n);
@@ -1059,9 +1065,8 @@ function vTasks() {
   const sec = (title, list, cls) => list.length ? `<div class="sec-t"><span style="${cls ? `color:var(--${cls})` : ''}">${title}</span><span class="c">${list.length}</span></div><div class="card">${list.map(taskRow).join('')}</div>` : '';
   v.innerHTML = `<div class="wrap">
     <div class="tbar"><div class="seg" id="tf">
-      <button data-f="mine" class="${S.taskF === 'mine' ? 'on' : ''}">${L('내 할 일', 'Mine')}</button>
-      <button data-f="team" class="${S.taskF === 'team' ? 'on' : ''}">${L('우리 팀', 'My team')}</button>
-      <button data-f="all" class="${S.taskF === 'all' ? 'on' : ''}">${L('전체', 'All')}</button></div></div>
+      <button data-f="all" class="${S.taskF === 'all' ? 'on' : ''}">${L('전체', 'All')}</button>
+      <button data-f="mine" class="${S.taskF !== 'all' ? 'on' : ''}">${L('내 할 일', 'Mine')}</button></div></div>
     <div class="card prog" style="margin-top:14px"><div class="top"><span class="big num">${done.length}</span><span class="of num">/ ${scope.length} ${L('완료', 'done')}</span><span class="pct num">${pct}%</span></div>
       <div class="tr"><i style="width:${pct}%"></i></div>
       <div class="lg2"><span>${L('남은 일', 'Open')} <b class="num">${open.length}</b></span><span>${L('진행 중', 'In progress')} <b class="num">${prog}</b></span>${g.late.length ? `<span style="color:var(--danger)">${L('마감 지남', 'Overdue')} <b class="num">${g.late.length}</b></span>` : ''}</div></div>
