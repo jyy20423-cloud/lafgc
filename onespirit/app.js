@@ -3,7 +3,7 @@
 (() => {
 'use strict';
 
-const VERSION = '2026.12.10p';
+const VERSION = '2026.12.10q';
 const FB = 'https://www.gstatic.com/firebasejs/10.14.1/';
 const LS = { auth: 'os.auth', lang: 'os.lang', read: 'os.read', cache: 'os.cache', ptok: 'os.ptok' };
 const WD = { ko: ['주일', '월', '화', '수', '목', '금', '토'], en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] };
@@ -76,6 +76,7 @@ const ic = (n, cls) => `<svg class="i${cls ? ' ' + cls : ''}" viewBox="0 0 24 24
 const S = {
   api: String(window.OS_API || '').trim(),
   auth: store.get(LS.auth, null),
+  tr: store.get('os.tr', '') || '',
   lang: store.get(LS.lang, /^ko/i.test(navigator.language || 'ko') ? 'ko' : 'en'),
   app: null, names: [],
   meta: null, tasks: [], msgs: {}, vers: {}, notes: [], note: null,
@@ -562,11 +563,70 @@ function route() {
   if (new URLSearchParams(location.search).get('page') === 'install' && !route.did) { route.did = true; setTimeout(openInstall, 300); }
 }
 
+/* ───────── 번역 (한국어 ↔ English) ─────────
+   S.tr: '' 꺼짐 · 'ko' 한국어로 · 'en' 영어로. 글은 바뀐 것만 서버에서 번역하고 폰에 기억해 둠 */
+const TRK = 'os.tr', TRC = 'os.trc';
+let trMem = store.get(TRC, {}) || {}, trQ = new Map(), trTm = 0, trBusy = false;
+const HANGUL = /[ㄱ-ㆎ가-힣]/, LATIN = /[A-Za-z]{2}/;
+function trNeed(x, to) {
+  const t = String(x || '').replace(/https?:\/\/\S+/g, '').replace(/@\S+/g, '');
+  if (!t.trim()) return false;
+  return to === 'en' ? HANGUL.test(t) : LATIN.test(t) && (t.match(/[A-Za-z]/g) || []).length > (t.match(/[가-힣]/g) || []).length;
+}
+// 번역문이 있으면 돌려주고, 없으면 원문을 그대로 돌려주면서 번역을 부탁해 둠
+function T(x) {
+  const to = S.tr; if (!to || !trNeed(x, to)) return null;
+  const k = to + '|' + x;
+  if (trMem[k] != null) return trMem[k];
+  trQ.set(k, x); clearTimeout(trTm); trTm = setTimeout(trFlush, 60);
+  return null;
+}
+function trHtml(x, cls) {
+  const y = T(x);
+  return y == null ? fmtText(x) : `${fmtText(y)}<span class="trm${cls ? ' ' + cls : ''}">${ic('lang')}${L('번역', 'Translated')}</span>`;
+}
+function trPlain(x) { const y = T(x); return y == null ? x : y; }
+async function trFlush() {
+  if (trBusy || !trQ.size || !S.tr) return;
+  trBusy = true;
+  const to = S.tr, items = Array.from(trQ.entries()).filter(([k]) => k.startsWith(to + '|')).slice(0, 40);
+  trQ = new Map(Array.from(trQ.entries()).filter(([k]) => !items.some(i => i[0] === k)));
+  try {
+    const r = await api('tr', { t: to, x: items.map(i => i[1]) });
+    items.forEach(([k, x], i) => { const y = r.x && r.x[i]; if (y != null) trMem[k] = y; });
+    const ks = Object.keys(trMem); if (ks.length > 600) ks.slice(0, ks.length - 500).forEach(k => delete trMem[k]);
+    store.set(TRC, trMem);
+    trRedraw();
+  } catch (e) { toast(e.message, true); }
+  trBusy = false;
+  if (trQ.size) trTm = setTimeout(trFlush, 60);
+}
+function trRedraw() {
+  if (S.ch && !$('#room').hidden) renderMsgs();
+  if (S.tab === 'tasks' || S.tab === 'schedule') renderView(false);
+}
+function trBtn() {
+  const on = S.tr;
+  return `<button class="trb${on ? ' on' : ''}" data-tr aria-label="${L('번역', 'Translate')}">${ic('lang')}<span>${on === 'ko' ? '한국어' : on === 'en' ? 'English' : L('번역', 'Translate')}</span></button>`;
+}
+// 누를 때마다: 꺼짐 → (앱 언어) → (다른 언어) → 꺼짐
+function trCycle() {
+  const first = S.lang === 'en' ? 'en' : 'ko', second = first === 'ko' ? 'en' : 'ko';
+  S.tr = !S.tr ? first : S.tr === first ? second : '';
+  store.set(TRK, S.tr);
+  toast(S.tr === 'ko' ? '한국어로 번역해서 보여 줘요' : S.tr === 'en' ? 'Showing English translations' : L('원문으로 보여 줘요', 'Showing original text'));
+  $$('[data-tr]').forEach(b => { const t = document.createElement('div'); t.innerHTML = trBtn(); b.replaceWith(t.firstElementChild); });
+  wireTr();
+  if (S.ch && !$('#room').hidden) renderMsgs();
+  renderView(false);
+}
+function wireTr() { $$('[data-tr]').forEach(b => b.onclick = trCycle); }
 function header(title, extra, back) {
   const dd = dday();
   $('#hd').innerHTML = `<div class="hd-kick">ONE SPIRIT 2027${dd ? `<span class="dd">${esc(dd)}</span>` : ''}</div>
     <div class="hd-row">${back ? `<button class="hd-back" data-back aria-label="${L('뒤로', 'Back')}">${ic('back')}</button>` : ''}<h1>${esc(title)}</h1>${extra || ''}</div>`;
   const b = $('#hd [data-back]'); if (b) b.onclick = back;
+  wireTr();
 }
 function retreatDays() {
   const s = (S.app && S.app.dates) || '';
@@ -778,7 +838,7 @@ function renderRoom() {
   const e = splitEmoji(c.n);
   r.innerHTML = `<div class="rh"><button class="back" aria-label="${L('뒤로', 'Back')}">${ic('back')}</button>
       <div class="ttl"><b>${esc(c.n)}</b><span>${esc(c.de || (c.mc ? L(`${c.mc}명`, `${c.mc} people`) : ''))}</span></div>
-      <button class="rb" data-mute aria-label="${L('알림', 'Notifications')}">${ic(muted(c.id) && !c.ann ? 'belloff' : 'bell')}</button></div>
+      ${trBtn()}<button class="rb" data-mute aria-label="${L('알림', 'Notifications')}">${ic(muted(c.id) && !c.ann ? 'belloff' : 'bell')}</button></div>
     <div id="msgs"></div>
     <div class="cmp" id="cmp" style="position:relative"></div>`;
   r.hidden = false;
@@ -789,6 +849,7 @@ function renderRoom() {
     if (c.ann) { toast(L('공지 알림은 끌 수 없어요', 'Announcements are always on')); return; }
     toggleMute(c.id, !muted(c.id));
   };
+  wireTr();
   renderComposer();
   renderMsgs(true);
   fitRoom();
@@ -872,8 +933,8 @@ function renderMsgs(forceBottom) {
     else {
       const q = m.r && byId[m.r];
       const rq = m.r ? `<span class="rq" data-goto="${m.r}"><b>${esc(q ? q.u : '')}</b>${q ? (q.d ? L('삭제된 메시지', 'Deleted') : esc(q.x || '📷 ' + L('사진', 'Photo'))) : L('이전 메시지', 'Earlier message')}</span>` : '';
-      if (m.i) inner = `<div class="bb img${m.x || rq ? ' hasx' : ''}">${rq ? `<div style="padding:6px 8px 0">${rq}</div>` : ''}${imgTag(m.i, 'pic', 800)}${m.x ? `<div class="tx">${fmtText(m.x)}</div>` : ''}</div>`;
-      else inner = `<div class="bb">${rq}${fmtText(m.x)}</div>`;
+      if (m.i) inner = `<div class="bb img${m.x || rq ? ' hasx' : ''}">${rq ? `<div style="padding:6px 8px 0">${rq}</div>` : ''}${imgTag(m.i, 'pic', 800)}${m.x ? `<div class="tx">${mine ? fmtText(m.x) : trHtml(m.x)}</div>` : ''}</div>`;
+      else inner = `<div class="bb">${rq}${mine ? fmtText(m.x) : trHtml(m.x)}</div>`;
     }
     const st = m.state === 'fail' ? `<span class="st">!</span>` : m.state === 'send' ? `<span class="tm">…</span>` : (lastInRun ? `<span class="tm">${fmtTime(m.t)}</span>` : '');
     h += `<div class="m${mine ? ' me' : ''}${first ? ' first' : ''}${m.d ? ' del' : ''}${m.state === 'send' ? ' pend' : ''}${m.state === 'fail' ? ' fail' : ''}" data-id="${m.id}">
@@ -1048,7 +1109,7 @@ function taskScope(t) {
   return true;
 }
 function vTasks() {
-  header(L('할 일', 'Tasks'));
+  header(L('할 일', 'Tasks'), trBtn());
   const v = $('#view');
   if (!S.meta) { v.innerHTML = `<div class="empty"><span class="spin"></span></div>`; return; }
   const scope = S.tasks.filter(taskScope);
@@ -1142,8 +1203,8 @@ function taskRow(t) {
   const as = tok(t.as).slice(0, 3).map(a => `<span class="chip${a === me() ? ' b' : ''}">${esc(a)}</span>`).join('') + (tok(t.as).length > 3 ? `<span class="chip">+${tok(t.as).length - 3}</span>` : '');
   return `<div class="tk${done ? ' done' : ''}" data-id="${esc(t.id)}" role="button" tabindex="0">
     <button class="ck ${done ? 'done' : t.st === '진행 중' ? 'ing' : ''}" aria-label="${L('완료 표시', 'Mark done')}">${ic('check')}</button>
-    <div class="mid"><div class="tt">${t.im ? ic('star', 'star') : ''}<span>${esc(t.ti)}</span></div>
-      ${t.de && !done ? `<div class="ds">${esc(t.de)}</div>` : ''}
+    <div class="mid"><div class="tt">${t.im ? ic('star', 'star') : ''}<span>${esc(trPlain(t.ti))}</span></div>
+      ${t.de && !done ? `<div class="ds">${esc(trPlain(t.de))}</div>` : ''}
       <div class="mt">${t.st === '진행 중' ? `<span class="chip b">${stName('진행 중')}</span>` : ''}${due}${as}${done && t.dn ? `<span class="chip g">${ic('check')}${esc(t.dn)}</span>` : ''}${t.cm && t.cm.length ? `<span class="chip">${ic('chat')}${t.cm.length}</span>` : ''}</div></div></div>`;
 }
 function canEdit(t) { return !t || isAdmin() || t.by === me() || expand(t.as).includes(me()); }
@@ -1236,7 +1297,7 @@ function openTask(id) {
 
 /* ───────── 일정 ───────── */
 function vSched() {
-  header(L('일정', 'Schedule'));
+  header(L('일정', 'Schedule'), trBtn());
   const v = $('#view');
   const ev = (S.meta && S.meta.sched) || [];
   if (!S.meta) { v.innerHTML = `<div class="empty"><span class="spin"></span></div>`; return; }
@@ -1261,9 +1322,9 @@ function vSched() {
     else if (s && now < s && !nextFound) { st = 'next'; nextFound = true; }
     const tag = st === 'now' ? `<span class="tag">${L('지금', 'NOW')}</span>` : st === 'next' ? `<span class="tag">${L('다음', 'NEXT')}</span>` : '';
     return `<div class="ev ${st}${canPlan() ? ' ed' : ''}" data-k="${e.k}"><div class="tc"><b class="num">${esc(e.s || '')}</b><span class="num">${esc(e.e || '')}</span></div>
-      <div class="bx">${tag}<h3>${esc(e.ti)}</h3>
+      <div class="bx">${tag}<h3>${esc(trPlain(e.ti))}</h3>
       <div class="mt">${e.pl ? `<span>${ic('pin')}${esc(e.pl)}</span>` : ''}${e.tm ? `<span>${ic('team')}${esc(e.tm)}</span>` : ''}${e.al ? `<span>${ic('bell')}${L(`${e.al}분 전 알림`, `${e.al} min reminder`)}</span>` : ''}</div>
-      ${e.me ? `<div class="me">${esc(e.me)}</div>` : ''}</div></div>`;
+      ${e.me ? `<div class="me">${esc(trPlain(e.me))}</div>` : ''}</div></div>`;
   }).join('');
   v.innerHTML = `<div class="wrap"><div class="days" id="days">${days.map(d => {
     const i = rd.indexOf(d);
