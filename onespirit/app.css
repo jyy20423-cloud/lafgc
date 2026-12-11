@@ -688,3 +688,13 @@ html:not([data-theme=light]) .bk-box.fs,html[data-theme=dark] .bk-box.fs{backgro
 .rh .trb{height:34px;padding:0 9px;font-size:12.5px}
 .trm{display:inline-flex;align-items:center;gap:3px;margin-left:6px;font-size:11px;font-weight:600;opacity:.6;vertical-align:middle;white-space:nowrap}
 .trm svg{width:11px;height:11px}
+
+/* 안 읽은 사람 수 (카톡처럼) */
+.m .mm{display:flex;flex-direction:column;align-items:flex-start;gap:0;flex:none;padding-bottom:2px;line-height:1.15}
+.m.me .mm{align-items:flex-end}
+.m .mm .tm{padding-bottom:0}
+.urc{font-size:11.5px;font-weight:800;color:#E8A400;font-variant-numeric:tabular-nums}
+html[data-theme=dark] .urc{color:#FFC93C}
+@media (prefers-color-scheme:dark){html:not([data-theme=light]) .urc{color:#FFC93C}}
+
+.trm-p{margin-top:10px!important}

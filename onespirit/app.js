@@ -3,7 +3,7 @@
 (() => {
 'use strict';
 
-const VERSION = '2026.12.10q';
+const VERSION = '2026.12.10s';
 const FB = 'https://www.gstatic.com/firebasejs/10.14.1/';
 const LS = { auth: 'os.auth', lang: 'os.lang', read: 'os.read', cache: 'os.cache', ptok: 'os.ptok' };
 const WD = { ko: ['주일', '월', '화', '수', '목', '금', '토'], en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] };
@@ -77,6 +77,7 @@ const S = {
   api: String(window.OS_API || '').trim(),
   auth: store.get(LS.auth, null),
   tr: store.get('os.tr', '') || '',
+  rd: {},
   lang: store.get(LS.lang, /^ko/i.test(navigator.language || 'ko') ? 'ko' : 'en'),
   app: null, names: [],
   meta: null, tasks: [], msgs: {}, vers: {}, notes: [], note: null,
@@ -259,13 +260,13 @@ function saveCache() {
   saveT = setTimeout(() => {
     const msgs = {};
     Object.keys(S.msgs).forEach(c => { msgs[c] = S.msgs[c].slice(-120); });
-    store.set(cacheKey(), { meta: S.meta, tasks: S.tasks, msgs, notes: S.notes, vers: S.vers, at: Date.now() });
+    store.set(cacheKey(), { meta: S.meta, tasks: S.tasks, msgs, notes: S.notes, rd: S.rd, vers: S.vers, at: Date.now() });
   }, 600);
 }
 function loadCache() {
   const c = store.get(cacheKey(), null);
   if (!c) return false;
-  S.meta = c.meta; S.app = c.meta && c.meta.app; S.tasks = c.tasks || []; S.msgs = c.msgs || {}; S.notes = c.notes || []; S.vers = c.vers || {};
+  S.meta = c.meta; S.app = c.meta && c.meta.app; S.tasks = c.tasks || []; S.msgs = c.msgs || {}; S.notes = c.notes || []; S.rd = c.rd || {}; S.vers = c.rd ? (c.vers || {}) : Object.assign({}, c.vers || {}, { r: 0 });
   return true;
 }
 
@@ -308,10 +309,11 @@ function apply(r) {
   if (r.tasks) { S.tasks = r.tasks; taskCh = true; }
   if (r.notes) { S.notes = r.notes; noteCh = true; seenNotesInit(); }
   if (r.msgs && r.msgs.length) msgCh = mergeMsgs(r.msgs);
+  const rdCh = !!r.rd && applyRd(r.rd);
   if (r.v) S.vers = r.v;
-  if (metaCh || taskCh || msgCh || noteCh) {
+  if (metaCh || taskCh || msgCh || noteCh || rdCh) {
     saveCache();
-    refresh({ meta: metaCh, tasks: taskCh, msgs: msgCh, notes: noteCh });
+    refresh({ meta: metaCh, tasks: taskCh, msgs: msgCh || rdCh, notes: noteCh });
   }
 }
 function mergeMsgs(list) {
@@ -409,6 +411,35 @@ function markRead(c) {
   if (!a.length) return;
   const last = a[a.length - 1].id;
   if ((S.read[c] || 0) < last) { S.read[c] = last; store.set(LS.read, S.read); updateBadges(); }
+  sendRead(c, last);
+}
+/* 읽음 표시 (카톡처럼): 서버에 내가 어디까지 읽었는지 알리고, 방 사람들 읽은 위치를 받아 옴 */
+const rdSent = {}, rdTm = {};
+function sendRead(c, id) {
+  const on = ((S.rd || {})[c] || {})[me()] || 0;
+  if (id <= Math.max(on, rdSent[c] || 0)) return;
+  clearTimeout(rdTm[c]);
+  rdTm[c] = setTimeout(async () => {
+    if (id <= (rdSent[c] || 0)) return;
+    rdSent[c] = id;
+    try { const r = await api('read', { c, id }); if (r.rd && applyRd(r.rd)) { saveCache(); if (S.ch) renderMsgs(); } }
+    catch (e) { rdSent[c] = 0; }
+  }, 400);
+}
+// 서버 읽음 정보 반영 · 다른 폰에서 읽은 것도 여기서 읽음 처리
+function applyRd(rd) {
+  const old = JSON.stringify(S.rd || {});
+  S.rd = rd || {};
+  let mine = false;
+  Object.keys(S.rd).forEach(c => { const v = S.rd[c][me()] || 0; if (v > (S.read[c] || 0)) { S.read[c] = v; mine = true; } });
+  if (mine) { store.set(LS.read, S.read); updateBadges(); }
+  return mine || old !== JSON.stringify(S.rd);
+}
+// 이 메시지를 아직 안 읽은 사람 수 (그 방 사람 기준, 보낸 사람 빼고)
+function unreadBy(c, m) {
+  const ch = chObj(c); if (!ch || !ch.mb || !m.id || m.d) return 0;
+  const rd = (S.rd || {})[c] || {};
+  return ch.mb.filter(n => n !== m.u && Math.max(rd[n] || 0, n === me() ? (S.read[c] || 0) : 0) < m.id).length;
 }
 function myOpenTasks() {
   const n = me();
@@ -574,12 +605,17 @@ function trNeed(x, to) {
   return to === 'en' ? HANGUL.test(t) : LATIN.test(t) && (t.match(/[A-Za-z]/g) || []).length > (t.match(/[가-힣]/g) || []).length;
 }
 // 번역문이 있으면 돌려주고, 없으면 원문을 그대로 돌려주면서 번역을 부탁해 둠
-function T(x) {
-  const to = S.tr; if (!to || !trNeed(x, to)) return null;
-  const k = to + '|' + x;
+function T(x, html) {
+  const to = S.tr; if (!to || !trNeed(html ? String(x).replace(/<[^>]+>/g, ' ') : x, to)) return null;
+  const k = to + (html ? '|h|' : '|') + x;
   if (trMem[k] != null) return trMem[k];
-  trQ.set(k, x); clearTimeout(trTm); trTm = setTimeout(trFlush, 60);
+  trQ.set(k, { x, h: !!html }); clearTimeout(trTm); trTm = setTimeout(trFlush, 60);
   return null;
+}
+// 회의록 본문(HTML)은 모양을 살려서 번역
+function trBody(html) {
+  const y = T(html, true);
+  return y == null ? html : cleanHtml(y) + `<p class="trm-p"><span class="trm">${ic('lang')}${L('번역', 'Translated')}</span></p>`;
 }
 function trHtml(x, cls) {
   const y = T(x);
@@ -589,13 +625,17 @@ function trPlain(x) { const y = T(x); return y == null ? x : y; }
 async function trFlush() {
   if (trBusy || !trQ.size || !S.tr) return;
   trBusy = true;
-  const to = S.tr, items = Array.from(trQ.entries()).filter(([k]) => k.startsWith(to + '|')).slice(0, 40);
-  trQ = new Map(Array.from(trQ.entries()).filter(([k]) => !items.some(i => i[0] === k)));
+  const to = S.tr, all = Array.from(trQ.entries()).filter(([k]) => k.startsWith(to + '|'));
+  const h = all.length ? all[0][1].h : false;
+  const items = all.filter(([, v]) => v.h === h).slice(0, h ? 3 : 40);
+  trQ = new Map(Array.from(trQ.entries()).filter(([k]) => k.startsWith(to + '|') && !items.some(i => i[0] === k)));
   try {
-    const r = await api('tr', { t: to, x: items.map(i => i[1]) });
+    const r = await api('tr', { t: to, x: items.map(i => i[1].x), h: h ? 1 : 0 });
     items.forEach(([k, x], i) => { const y = r.x && r.x[i]; if (y != null) trMem[k] = y; });
     const ks = Object.keys(trMem); if (ks.length > 600) ks.slice(0, ks.length - 500).forEach(k => delete trMem[k]);
-    store.set(TRC, trMem);
+    // 회의록 본문처럼 긴 번역은 폰에 저장하지 않고 이번에만 기억 (저장 공간 아끼기)
+    const keep = {}; Object.keys(trMem).forEach(k => { if (k.length + String(trMem[k]).length < 4000) keep[k] = trMem[k]; });
+    store.set(TRC, keep);
     trRedraw();
   } catch (e) { toast(e.message, true); }
   trBusy = false;
@@ -603,7 +643,8 @@ async function trFlush() {
 }
 function trRedraw() {
   if (S.ch && !$('#room').hidden) renderMsgs();
-  if (S.tab === 'tasks' || S.tab === 'schedule') renderView(false);
+  if (S.tab === 'tasks' || S.tab === 'schedule' || S.tab === 'notes') renderView(false);
+  $$('.cms').forEach(sec => sec._redraw && sec._redraw());
 }
 function trBtn() {
   const on = S.tr;
@@ -936,7 +977,8 @@ function renderMsgs(forceBottom) {
       if (m.i) inner = `<div class="bb img${m.x || rq ? ' hasx' : ''}">${rq ? `<div style="padding:6px 8px 0">${rq}</div>` : ''}${imgTag(m.i, 'pic', 800)}${m.x ? `<div class="tx">${mine ? fmtText(m.x) : trHtml(m.x)}</div>` : ''}</div>`;
       else inner = `<div class="bb">${rq}${mine ? fmtText(m.x) : trHtml(m.x)}</div>`;
     }
-    const st = m.state === 'fail' ? `<span class="st">!</span>` : m.state === 'send' ? `<span class="tm">…</span>` : (lastInRun ? `<span class="tm">${fmtTime(m.t)}</span>` : '');
+    const ur = m.state ? 0 : unreadBy(S.ch, m);
+    const st = m.state === 'fail' ? `<span class="st">!</span>` : m.state === 'send' ? `<span class="tm">…</span>` : (lastInRun || ur ? `<span class="mm">${ur ? `<b class="urc">${ur}</b>` : ''}${lastInRun ? `<span class="tm">${fmtTime(m.t)}</span>` : ''}</span>` : '');
     h += `<div class="m${mine ? ' me' : ''}${first ? ' first' : ''}${m.d ? ' del' : ''}${m.state === 'send' ? ' pend' : ''}${m.state === 'fail' ? ' fail' : ''}" data-id="${m.id}">
       ${mine ? '' : (first ? avatar(m.u) : '<div class="sp"></div>')}
       <div class="col">${!mine && first ? `<div class="who">${esc(m.u)}${p && p.tm ? `<em>${esc(p.tm)}</em>` : ''}</div>` : ''}
@@ -1159,7 +1201,7 @@ const cmtDraft = {};
 function cmtList(it) {
   const cm = (it && it.cm) || [];
   if (!cm.length) return `<div class="cm-none">${L('아직 댓글이 없어요', 'No comments yet')}</div>`;
-  return cm.map(c => `<div class="cm">${avatar(c.u, 'xs')}<div class="cb"><div class="ch"><b>${esc(c.u)}</b><span>${esc(fmtWhen(c.t))}</span>${c.u === me() || isAdmin() ? `<button class="cx" data-cdel="${esc(c.i)}" aria-label="${L('댓글 지우기', 'Delete comment')}">${ic('trash')}</button>` : ''}</div><div class="ct">${fmtText(c.x)}</div></div></div>`).join('');
+  return cm.map(c => `<div class="cm">${avatar(c.u, 'xs')}<div class="cb"><div class="ch"><b>${esc(c.u)}</b><span>${esc(fmtWhen(c.t))}</span>${c.u === me() || isAdmin() ? `<button class="cx" data-cdel="${esc(c.i)}" aria-label="${L('댓글 지우기', 'Delete comment')}">${ic('trash')}</button>` : ''}</div><div class="ct">${c.u === me() ? fmtText(c.x) : trHtml(c.x)}</div></div></div>`).join('');
 }
 function cmtBlock(k, it) {
   const n = ((it && it.cm) || []).length;
@@ -1178,6 +1220,7 @@ function wireCmts(root) {
     try { apply(await api('cmt_del', { cid: b.dataset.cdel, k })); toast(L('지웠어요', 'Deleted')); } catch (e) { toast(e.message, true); }
   });
   const redraw = () => { const it = find() || { cm: [] }; $('.cms-l', sec).innerHTML = cmtList(it); $('.cms-h .n', sec).textContent = (it.cm || []).length || ''; bindDel(); };
+  sec._redraw = redraw;
   const apply = r => { if (r.tasks) S.tasks = r.tasks; if (r.notes) S.notes = r.notes; saveCache(); redraw(); };
   ta.oninput = () => { cmtDraft[key] = ta.value; fit(); };
   if (ta.value) fit();
@@ -1659,7 +1702,7 @@ function noteDay(k) { if (!k) return { d: '', w: '', m: '' }; const d = parseKey
 function noteSnippet(x) { return noteText(x).replace(/^\s*(#+|[-•*]|\d+[.)])\s+/gm, '').replace(/\*\*/g, '').replace(/\s+/g, ' ').trim().slice(0, 140); }
 function teamLabel(tms) { return !tms || !tms.length || tms.some(t => ALL.test(t)) ? '' : tms.join(' · '); }
 function vNotes() {
-  header(L('회의록', 'Minutes'));
+  header(L('회의록', 'Minutes'), trBtn());
   const v = $('#view');
   if (!S.meta) { v.innerHTML = `<div class="empty"><span class="spin"></span></div>`; return; }
   const all = S.notes || [];
@@ -1677,8 +1720,8 @@ function vNotes() {
     const head = dd.m !== lastM ? `<div class="sec-t">${esc(dd.m)}</div>` : '';
     lastM = dd.m;
     return `${head}<button class="nt" data-id="${esc(n.id)}"><div class="nd${fresh.has(n.id) ? ' new' : ''}"><b class="num">${dd.d}</b><span>${esc(dd.w)}</span></div>
-      <div class="mid"><div class="tt"><span>${esc(n.ti)}</span>${fresh.has(n.id) ? '<i class="nw" aria-label="new"></i>' : ''}</div>
-      ${n.x ? `<div class="ds">${esc(noteSnippet(n.x))}</div>` : ''}
+      <div class="mid"><div class="tt"><span>${esc(trPlain(n.ti))}</span>${fresh.has(n.id) ? '<i class="nw" aria-label="new"></i>' : ''}</div>
+      ${n.x ? `<div class="ds">${esc(trPlain(noteSnippet(n.x)))}</div>` : ''}
       <div class="mt"><span>${esc(n.by)}</span>${nf ? `<span>${ic('clip')}${nf}</span>` : ''}${n.cm && n.cm.length ? `<span>${ic('chat')}${n.cm.length}</span>` : ''}${tl ? `<span class="chip o">${ic('lock')}${esc(tl)}</span>` : ''}</div></div></button>`;
   }).join('');
   v.innerHTML = `<div class="wrap">${all.length > 5 ? `<div class="srch">${ic('search')}<input id="nQ" type="search" placeholder="${L('제목 · 내용 찾기', 'Search')}" value="${esc(S.nq || '')}"></div>` : ''}
@@ -1709,7 +1752,7 @@ function vNote(id) {
   const back = () => { S.note = null; if (location.hash.startsWith('#n/')) history.replaceState(null, '', '#tab/notes'); renderView(true); };
   const canEd = n && canNote();
   const canDel = n && (n.by === me() || isAdmin());
-  header(L('회의록', 'Minutes'), canEd ? `<button class="btn sec sm" data-ed>${ic('edit')} ${L('고치기', 'Edit')}</button>` : '', back);
+  header(L('회의록', 'Minutes'), trBtn() + (canEd ? `<button class="btn sec sm" data-ed>${ic('edit')} ${L('고치기', 'Edit')}</button>` : ''), back);
   const v = $('#view');
   if (!n) {
     v.innerHTML = `<div class="wrap"><div class="empty">${S.notes && S.notes.length ? L('회의록을 찾을 수 없어요.<br>지워졌거나 볼 수 없는 회의록이에요.', 'Not found.') : '<span class="spin"></span>'}</div></div>`;
@@ -1719,12 +1762,13 @@ function vNote(id) {
   const when = dd ? L(`${dd.getFullYear()}년 ${dd.getMonth() + 1}월 ${dd.getDate()}일 (${WD.ko[dd.getDay()]})`, dd.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })) : '';
   const imgs = [], files = [];
   (n.f || []).forEach((a, i) => (a.k === 'img' ? imgs : files).push(Object.assign({ i }, a)));
+  const keepTop = v.scrollTop;
   v.innerHTML = `<div class="wrap"><article class="nv card">
     <div class="nv-k">${esc(when)}${tl ? `<span class="chip o">${ic('lock')}${esc(tl)}</span>` : `<span class="chip">${L('전체 스텝', 'All staff')}</span>`}</div>
-    <h2>${esc(n.ti)}</h2>
+    <h2>${esc(trPlain(n.ti))}</h2>
     <div class="nv-m">${L('작성', 'By')} ${esc(n.by)}${n.ub && (n.ub !== n.by || n.up - n.c > 60000) ? ` · ${L('수정', 'Edited')} ${esc(n.ub)} ${esc(fmtWhen(n.up))}` : ''}</div>
     ${n.at ? `<div class="nv-at"><b>${L('참석', 'Present')}</b><span>${esc(n.at)}</span></div>` : ''}
-    ${n.x ? `<div class="md">${noteBody(n.x)}</div>` : ''}
+    ${n.x ? `<div class="md">${trBody(noteBody(n.x))}</div>` : ''}
     ${imgs.length ? `<div class="nv-imgs">${imgs.map(a => `<button class="nv-img" data-i="${a.i}" aria-label="${esc(a.n)}"><span class="spin"></span></button>`).join('')}</div>` : ''}
     ${files.length ? `<div class="nv-files">${files.map(a => `<button class="nv-file" data-i="${a.i}"><span class="fi ${a.k}">${ic(a.k === 'pdf' ? 'pdf' : a.k === 'link' ? 'link' : 'clip')}</span><span class="fn">${esc(a.n)}</span><span class="fa">${a.k === 'pdf' ? L('보기', 'View') : a.k === 'link' ? L('열기', 'Open') : L('받기', 'Get')}</span></button>`).join('')}</div>` : ''}
   </article>
@@ -1741,7 +1785,8 @@ function vNote(id) {
     try { const r = await api('note_del', { id: n.id }); S.notes = r.notes; saveCache(); back(); toast(L('지웠어요', 'Deleted')); }
     catch (e) { toast(e.message, true); }
   };
-  v.scrollTop = 0;
+  v.scrollTop = v._nid === n.id ? keepTop : 0;
+  v._nid = n.id;
 }
 const thumbUrls = {};
 async function loadThumb(n, i, el) {
