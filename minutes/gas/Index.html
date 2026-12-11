@@ -871,13 +871,16 @@ function renderQuick(p) {
   ready();
   call('sign', { id: p.id, tk: p.tk, sign: true }).then(function (m) {
     setAcc(m.color);
-    var ok = '<div style="width:58px;height:58px;border-radius:50%;background:var(--okbg);color:var(--ok);display:flex;align-items:center;justify-content:center;margin:4px auto 14px">' + ic('check').replace('class="i"', 'class="i" style="width:30px;height:30px;stroke-width:2.6"') + '</div>';
-    box(ok + '<div style="font-weight:800;font-size:21px;letter-spacing:-.02em">서명이 완료되었습니다</div>' +
-      '<p class="muted" style="margin:6px 0 16px">' + esc(m.dept) + ' · ' + esc(mtDate(m.date)) + (m.title ? '<br>' + esc(m.title) : '') + '</p>' +
-      (m.pastorSig ? '<div class="sigprev" style="margin:0 auto 8px;max-width:320px"><img src="' + m.pastorSig + '" alt="서명"></div>' : '') +
-      '<p class="muted small" style="margin:0 0 18px">서명 ' + esc(m.signed) + ' · PDF가 드라이브에 저장되었습니다.</p>' +
-      '<div class="row" style="justify-content:center;flex-wrap:wrap"><button class="btn ghost" id="qv">' + ic('doc') + '회의록 보기</button><button class="btn primary" id="qc">' + ic('comment') + '코멘트 남기기</button></div>');
-    $('#qv').onclick = $('#qc').onclick = function () { renderSign(p); };
+    // 서명이 들어간 회의록을 그대로 보여 주고, 담임목사 서명란으로 내려가서 강조
+    page('<div class="notice" style="margin:0 0 14px;background:var(--okbg);border-color:#BFE8D6;color:#065F46;align-items:center">' +
+      ic('check').replace('class="i"', 'class="i" style="stroke-width:2.6"') + '<div><b>서명이 완료되었습니다.</b> 담임목사님 서명란에 서명과 날짜(' + esc(m.signed) + ')가 들어갔고, PDF가 드라이브에 저장되었습니다.</div></div>' + docHtml(m));
+    var ps = $$('.psig')[2];
+    if (ps) {
+      ps.style.cssText = 'border-color:var(--ok);box-shadow:0 0 0 3px rgba(5,150,105,.18);transition:box-shadow .4s';
+      setTimeout(function () { ps.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 350);
+    }
+    bar([{ label: 'PDF', icon: 'pdf', cls: 'ghost', onClick: function () { getPdf(m.id, 'download', p.tk); } },
+      { label: '코멘트 남기기', icon: 'comment', cls: 'primary', onClick: function () { renderSign(p); } }]);
   }).catch(function (e) {
     box('<div style="font-weight:800;font-size:18px;margin-bottom:8px">서명하지 못했습니다</div><p class="muted">' + esc(e.message) + '</p><button class="btn primary" id="qs" style="margin-top:10px">회의록 열기</button>');
     $('#qs').onclick = function () { renderSign(p); };
