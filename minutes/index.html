@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<script>
+  (function () { var p = location.pathname, q = p.replace(/\/{2,}/g, '/'); if (!/\/$/.test(q) && !/\.html$/.test(q)) q += '/'; if (q !== p) location.replace(q + location.search + location.hash); })();
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#F3F5F9">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="제직회의록">
+<title>제직회의록 · LA 나성순복음교회</title>
+<link rel="preconnect" href="https://script.google.com">
+<link rel="preconnect" href="https://script.googleusercontent.com">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="icon" type="image/png" sizes="32x32" href="/lafgc/minutes/icon-32.png">
+<link rel="icon" type="image/png" sizes="64x64" href="/lafgc/minutes/icon-64.png">
+<link rel="apple-touch-icon" href="/lafgc/minutes/icon-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/lafgc/minutes/icon-192.png">
+<link rel="stylesheet" href="/lafgc/wrap.css">
+<style>
+  /* PDF 받기 · 인쇄 창 */
+  #pdfs{position:fixed;inset:0;z-index:9;display:none;align-items:flex-end;justify-content:center;background:rgba(15,23,42,.45);
+    font-family:'Pretendard Variable',Pretendard,-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Noto Sans KR',sans-serif;word-break:keep-all;-webkit-font-smoothing:antialiased}
+  #pdfs.on{display:flex}
+  #pdfs .box{width:100%;max-width:460px;background:#fff;border-radius:22px 22px 0 0;padding:22px 18px calc(18px + env(safe-area-inset-bottom,0px));box-shadow:0 -10px 40px rgba(0,0,0,.2)}
+  @media(min-width:600px){#pdfs{align-items:center}#pdfs .box{border-radius:22px}}
+  #pdfs .f{display:flex;gap:12px;align-items:center;margin-bottom:16px}
+  #pdfs .f i{width:46px;height:54px;border-radius:10px;background:#FEE2E2;color:#B91C1C;font-style:normal;font-weight:800;font-size:12px;display:flex;align-items:center;justify-content:center;flex:none}
+  #pdfs .f b{display:block;font-size:17px;color:#0F172A;letter-spacing:-.02em}
+  #pdfs .f span{font-size:13.5px;color:#64748B;word-break:break-all}
+  #pdfs .r{display:flex;gap:8px}
+  #pdfs a,#pdfs button{flex:1;height:50px;border-radius:14px;border:0;font:inherit;font-weight:700;font-size:15.5px;display:flex;align-items:center;justify-content:center;text-decoration:none;cursor:pointer}
+  #pdfs .p{background:#0F172A;color:#fff}
+  #pdfs .g{background:#EEF1F6;color:#0F172A}
+  #pdfs .x{flex:none;width:100%;margin-top:8px;background:none;color:#64748B;height:40px}
+</style>
+</head>
+<body>
+<div id="splash"><img src="/lafgc/logo.svg" alt="나성순복음교회 LA Full Gospel Church"><div id="ttl" hidden></div><div class="bar" id="bar"></div><div class="msg" id="msg"></div></div>
+<iframe id="app" title="제직회의록" allow="clipboard-read; clipboard-write; web-share; fullscreen" allowfullscreen referrerpolicy="no-referrer"></iframe>
+<div id="pdfs"><div class="box"><div class="f"><i>PDF</i><div><b>PDF가 준비되었습니다</b><span id="pdfn"></span></div></div>
+  <div class="r"><a class="g" id="pdfd" download>다운로드</a><a class="p" id="pdfo" target="_blank" rel="noopener">열기 · 인쇄</a></div>
+  <button class="x" id="pdfx">닫기</button></div></div>
+<script>
+/* LA 나성순복음교회 · 각 국 제직회의록
+   각 국 로그인       …/lafgc/minutes/
+   국 바로 로그인     …/lafgc/minutes/?dept=미디어국
+   담임목사 대시보드  …/lafgc/minutes/?page=pastor
+   관리자            …/lafgc/minutes/?page=admin
+   담임목사 서명 링크 …/lafgc/minutes/?page=sign&id=…&tk=…  (제출할 때 이메일로 자동 발송)
+   전체 주소는 구글 시트 「주소」 시트에 나옵니다.
+   웹앱을 「새 배포」로 다시 만들어 주소가 바뀌면 아래 exec 한 줄만 바꾸면 됩니다. */
+var LAFGC = {
+  exec: '',
+  title: '제직회의록',
+  page: ''
+};
+
+/* 웹앱이 보낸 PDF를 받아서 저장 · 인쇄 (구글 화면 안에서는 다운로드가 막히는 기기가 있어서 바깥 창에서 처리) */
+(function () {
+  var box = document.getElementById('pdfs'), url = '';
+  function close() { box.classList.remove('on'); }
+  document.getElementById('pdfx').onclick = close;
+  box.onclick = function (e) { if (e.target === box) close(); };
+  addEventListener('message', function (e) {
+    var host = String(e.origin).replace(/^https:\/\//, '');
+    if (!/(^|\.)googleusercontent\.com$|^script\.google\.com$/.test(host)) return;
+    var d = e.data;
+    if (!d || d.lafgc !== 'pdf' || !d.b64) return;
+    try { e.source.postMessage({ lafgc: 'pdf-ok' }, '*'); } catch (x) { }
+    var bin = atob(d.b64), u = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    if (url) URL.revokeObjectURL(url);
+    url = URL.createObjectURL(new Blob([u], { type: 'application/pdf' }));
+    var name = d.name || '제직회의록.pdf';
+    document.getElementById('pdfn').textContent = name;
+    var dl = document.getElementById('pdfd'), op = document.getElementById('pdfo');
+    dl.href = url; dl.setAttribute('download', name); op.href = url;
+    var touch = matchMedia('(pointer:coarse)').matches;
+    if (!touch && d.mode === 'download') { dl.click(); return; }
+    if (!touch && d.mode === 'print') {
+      var f = document.createElement('iframe');
+      f.style.cssText = 'position:fixed;width:1px;height:1px;opacity:0;border:0;right:0;bottom:0';
+      f.src = url;
+      f.onload = function () { setTimeout(function () { try { f.contentWindow.focus(); f.contentWindow.print(); } catch (x) { box.classList.add('on'); } }, 300); setTimeout(function () { f.remove(); }, 60000); };
+      document.body.appendChild(f);
+      return;
+    }
+    box.classList.add('on');
+  });
+})();
+</script>
+<script src="/lafgc/wrap.js"></script>
+</body>
+</html>
