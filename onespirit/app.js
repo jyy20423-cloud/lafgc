@@ -3,7 +3,7 @@
 (() => {
 'use strict';
 
-const VERSION = '2026.12.10m';
+const VERSION = '2026.12.10n';
 const FB = 'https://www.gstatic.com/firebasejs/10.14.1/';
 const LS = { auth: 'os.auth', lang: 'os.lang', read: 'os.read', cache: 'os.cache', ptok: 'os.ptok' };
 const WD = { ko: ['주일', '월', '화', '수', '목', '금', '토'], en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] };
@@ -1094,6 +1094,45 @@ function vTasks() {
 }
 function catName(c) { return { '준비': L('준비', 'Prep'), '현장': L('현장', 'On-site'), '정리': L('정리', 'Wrap-up') }[c] || c; }
 function stName(s) { return { '할 일': L('할 일', 'To do'), '진행 중': L('진행 중', 'In progress'), '완료': L('완료', 'Done') }[s] || s; }
+/* 댓글 (할 일 · 회의록) */
+const cmtDraft = {};
+function cmtList(it) {
+  const cm = (it && it.cm) || [];
+  if (!cm.length) return `<div class="cm-none">${L('아직 댓글이 없어요', 'No comments yet')}</div>`;
+  return cm.map(c => `<div class="cm">${avatar(c.u, 'xs')}<div class="cb"><div class="ch"><b>${esc(c.u)}</b><span>${esc(fmtWhen(c.t))}</span>${c.u === me() || isAdmin() ? `<button class="cx" data-cdel="${esc(c.i)}" aria-label="${L('댓글 지우기', 'Delete comment')}">${ic('trash')}</button>` : ''}</div><div class="ct">${fmtText(c.x)}</div></div></div>`).join('');
+}
+function cmtBlock(k, it) {
+  const n = ((it && it.cm) || []).length;
+  return `<section class="cms" data-k="${k}" data-id="${esc(it.id)}"><div class="cms-h">${ic('chat')}<span>${L('댓글', 'Comments')}</span><b class="n">${n || ''}</b></div>
+    <div class="cms-l">${cmtList(it)}</div>
+    <div class="cms-f"><textarea class="inp" rows="1" maxlength="2000" placeholder="${L('댓글 쓰기 · @이름 쓰면 알림', 'Write a comment · @name to notify')}">${esc(cmtDraft[k + it.id] || '')}</textarea><button class="btn pri" data-csend aria-label="${L('보내기', 'Send')}">${ic('send')}</button></div></section>`;
+}
+function wireCmts(root) {
+  const sec = $('.cms', root); if (!sec) return;
+  const k = sec.dataset.k, id = sec.dataset.id, key = k + id;
+  const ta = $('textarea', sec), send = $('[data-csend]', sec);
+  const find = () => ((k === 't' ? S.tasks : S.notes) || []).find(x => x.id === id);
+  const fit = () => { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight + 2, 150) + 'px'; };
+  const bindDel = () => $$('[data-cdel]', sec).forEach(b => b.onclick = async () => {
+    if (!(await ask(L('댓글을 지울까요?', 'Delete this comment?'), '', L('지우기', 'Delete'), true))) return;
+    try { apply(await api('cmt_del', { cid: b.dataset.cdel, k })); toast(L('지웠어요', 'Deleted')); } catch (e) { toast(e.message, true); }
+  });
+  const redraw = () => { const it = find() || { cm: [] }; $('.cms-l', sec).innerHTML = cmtList(it); $('.cms-h .n', sec).textContent = (it.cm || []).length || ''; bindDel(); };
+  const apply = r => { if (r.tasks) S.tasks = r.tasks; if (r.notes) S.notes = r.notes; saveCache(); redraw(); };
+  ta.oninput = () => { cmtDraft[key] = ta.value; fit(); };
+  if (ta.value) fit();
+  send.onclick = async () => {
+    const x = ta.value.trim(); if (!x) { ta.focus(); return; }
+    send.disabled = true; send.innerHTML = '<span class="spin"></span>';
+    try {
+      apply(await api('cmt_add', { k, id, x }));
+      ta.value = ''; delete cmtDraft[key]; fit();
+      const l = $('.cms-l', sec); if (l.lastElementChild) l.lastElementChild.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    } catch (e) { toast(e.message, true); }
+    send.disabled = false; send.innerHTML = ic('send');
+  };
+  bindDel();
+}
 function taskRow(t) {
   const now = Date.now(), done = t.st === '완료';
   let due = '';
@@ -1106,7 +1145,7 @@ function taskRow(t) {
     <button class="ck ${done ? 'done' : t.st === '진행 중' ? 'ing' : ''}" aria-label="${L('완료 표시', 'Mark done')}">${ic('check')}</button>
     <div class="mid"><div class="tt">${t.im ? ic('star', 'star') : ''}<span>${esc(t.ti)}</span></div>
       ${t.de && !done ? `<div class="ds">${esc(t.de)}</div>` : ''}
-      <div class="mt">${t.st === '진행 중' ? `<span class="chip b">${stName('진행 중')}</span>` : ''}${due}${as}${done && t.dn ? `<span class="chip g">${ic('check')}${esc(t.dn)}</span>` : ''}</div></div></div>`;
+      <div class="mt">${t.st === '진행 중' ? `<span class="chip b">${stName('진행 중')}</span>` : ''}${due}${as}${done && t.dn ? `<span class="chip g">${ic('check')}${esc(t.dn)}</span>` : ''}${t.cm && t.cm.length ? `<span class="chip">${ic('chat')}${t.cm.length}</span>` : ''}</div></div></div>`;
 }
 function canEdit(t) { return !t || isAdmin() || t.by === me() || expand(t.as).includes(me()); }
 async function quickToggle(id) {
@@ -1149,10 +1188,12 @@ function openTask(id) {
     <label class="lbl">${L('상태', 'Status')}</label>
     <div class="seg" id="eSt">${STATUS.map(s => `<button data-s="${s}" class="${ed.st === s ? 'on' : ''}"${dis}>${stName(s)}</button>`).join('')}</div>
     <label class="li" style="padding:14px 2px;margin-top:8px;border:0"><span class="tx" style="font-weight:600">${ic('star')} ${L('중요', 'Important')}</span><span class="sw"><input type="checkbox" id="eIm" ${ed.im ? 'checked' : ''}${dis}><i></i></span></label>
-    ${t ? `<div class="meta">${L('만든 사람', 'Created by')} ${esc(t.by)} · ${t.at ? fmtDay(t.at) + ' ' + fmtTime(t.at) : ''}${t.dn ? `<br>${L('완료', 'Done by')} ${esc(t.dn)}` : ''}${!ok ? `<br>${L('만든 사람 · 담당자 · 관리자만 고칠 수 있어요.', 'Only the creator, assignees or coordinators can edit.')}` : ''}</div>` : ''}`;
+    ${t ? `<div class="meta">${L('만든 사람', 'Created by')} ${esc(t.by)} · ${t.at ? fmtDay(t.at) + ' ' + fmtTime(t.at) : ''}${t.dn ? `<br>${L('완료', 'Done by')} ${esc(t.dn)}` : ''}${!ok ? `<br>${L('만든 사람 · 담당자 · 관리자만 고칠 수 있어요.', 'Only the creator, assignees or coordinators can edit.')}` : ''}</div>` : ''}
+    ${t ? cmtBlock('t', t) : ''}`;
   const canDel = t && (isAdmin() || t.by === me());
   const foot = ok ? `${canDel ? `<button class="btn danger" data-del style="flex:0 0 auto;width:52px;padding:0" aria-label="${L('삭제', 'Delete')}">${ic('trash')}</button>` : ''}<button class="btn pri" data-save>${t ? L('저장', 'Save') : L('추가', 'Add')}</button>` : `<button class="btn ghost" data-x>${L('닫기', 'Close')}</button>`;
   const pn = openSheet({ title: t ? L('할 일', 'Task') : L('새 할 일', 'New task'), body, foot });
+  wireCmts(pn);
   if (!ok) return;
   const pickToggle = (box) => $$('button', box).forEach(b => b.onclick = () => {
     const v = b.dataset.v;
@@ -1548,7 +1589,7 @@ function vNotes() {
     return `${head}<button class="nt" data-id="${esc(n.id)}"><div class="nd${fresh.has(n.id) ? ' new' : ''}"><b class="num">${dd.d}</b><span>${esc(dd.w)}</span></div>
       <div class="mid"><div class="tt"><span>${esc(n.ti)}</span>${fresh.has(n.id) ? '<i class="nw" aria-label="new"></i>' : ''}</div>
       ${n.x ? `<div class="ds">${esc(noteSnippet(n.x))}</div>` : ''}
-      <div class="mt"><span>${esc(n.by)}</span>${nf ? `<span>${ic('clip')}${nf}</span>` : ''}${tl ? `<span class="chip o">${ic('lock')}${esc(tl)}</span>` : ''}</div></div></button>`;
+      <div class="mt"><span>${esc(n.by)}</span>${nf ? `<span>${ic('clip')}${nf}</span>` : ''}${n.cm && n.cm.length ? `<span>${ic('chat')}${n.cm.length}</span>` : ''}${tl ? `<span class="chip o">${ic('lock')}${esc(tl)}</span>` : ''}</div></div></button>`;
   }).join('');
   v.innerHTML = `<div class="wrap">${all.length > 5 ? `<div class="srch">${ic('search')}<input id="nQ" type="search" placeholder="${L('제목 · 내용 찾기', 'Search')}" value="${esc(S.nq || '')}"></div>` : ''}
     <div class="nts">${rows || `<div class="empty">${L('찾는 회의록이 없어요', 'No match')}</div>`}</div><div style="height:72px"></div></div>`;
@@ -1597,9 +1638,11 @@ function vNote(id) {
     ${imgs.length ? `<div class="nv-imgs">${imgs.map(a => `<button class="nv-img" data-i="${a.i}" aria-label="${esc(a.n)}"><span class="spin"></span></button>`).join('')}</div>` : ''}
     ${files.length ? `<div class="nv-files">${files.map(a => `<button class="nv-file" data-i="${a.i}"><span class="fi ${a.k}">${ic(a.k === 'pdf' ? 'pdf' : a.k === 'link' ? 'link' : 'clip')}</span><span class="fn">${esc(a.n)}</span><span class="fa">${a.k === 'pdf' ? L('보기', 'View') : a.k === 'link' ? L('열기', 'Open') : L('받기', 'Get')}</span></button>`).join('')}</div>` : ''}
   </article>
+  ${cmtBlock('n', n)}
   ${canDel ? `<button class="btn danger wide" data-del style="margin-top:14px">${ic('trash')} ${L('회의록 지우기', 'Delete')}</button>` : ''}
   <div style="height:24px"></div></div>`;
   const eb = $('#hd [data-ed]'); if (eb) eb.onclick = () => openNoteEdit(n.id);
+  wireCmts(v);
   $$('.nv-file', v).forEach(b => b.onclick = () => openAttachment(n, Number(b.dataset.i)));
   $$('.nv-img', v).forEach(b => { b.onclick = () => openAttachment(n, Number(b.dataset.i)); loadThumb(n, Number(b.dataset.i), b); });
   const db = $('[data-del]', v);

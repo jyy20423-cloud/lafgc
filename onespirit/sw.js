@@ -1,6 +1,6 @@
 /* ONE SPIRIT 2027 스텝 앱 — 서비스 워커 (오프라인 화면 · 푸시 알림) */
-const VER = 'os-2026-12-10m';
-const SHELL = ['./', './index.html', './app.css?v=10', './app.js?v=13', './config.js?v=1', './manifest.webmanifest',
+const VER = 'os-2026-12-10n';
+const SHELL = ['./', './index.html', './app.css?v=11', './app.js?v=14', './config.js?v=1', './manifest.webmanifest',
   './icons/icon-180.png', './icons/icon-192.png', './icons/badge-96.png'];
 
 self.addEventListener('install', e => {
