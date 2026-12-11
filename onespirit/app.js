@@ -3,7 +3,7 @@
 (() => {
 'use strict';
 
-const VERSION = '2026.12.10g';
+const VERSION = '2026.12.10j';
 const FB = 'https://www.gstatic.com/firebasejs/10.14.1/';
 const LS = { auth: 'os.auth', lang: 'os.lang', read: 'os.read', cache: 'os.cache', ptok: 'os.ptok' };
 const WD = { ko: ['주일', '월', '화', '수', '목', '금', '토'], en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] };
@@ -77,7 +77,7 @@ const S = {
   auth: store.get(LS.auth, null),
   lang: store.get(LS.lang, /^ko/i.test(navigator.language || 'ko') ? 'ko' : 'en'),
   app: null, names: [],
-  meta: null, tasks: [], msgs: {}, vers: {}, notes: [], note: null, docSeg: store.get('os.docseg', 'notes'),
+  meta: null, tasks: [], msgs: {}, vers: {}, notes: [], note: null,
   read: store.get(LS.read, {}),
   tab: '', ch: null, roomPushed: false,
   taskF: 'mine', taskCat: '', showDone: false, day: null, q: '',
@@ -392,7 +392,7 @@ function updateBadges() {
   const end = new Date(); end.setHours(23, 59, 59, 999);
   const due = myOpenTasks().filter(t => t.due && t.due <= end.getTime()).length;
   const set = (tab, n) => { const b = $(`#tabs [data-tab="${tab}"] .bd`); if (b) { b.textContent = n > 99 ? '99+' : n; b.hidden = !n; } };
-  set('chat', total); set('tasks', due); set('docs', newNotes().length);
+  set('chat', total); set('tasks', due); set('notes', newNotes().length);
   try {
     if (navigator.setAppBadge) { total ? navigator.setAppBadge(total) : navigator.clearAppBadge(); }
   } catch (e) {}
@@ -489,7 +489,8 @@ const TABS = [
   ['chat', 'chat', () => L('채팅', 'Chat')],
   ['tasks', 'tasks', () => L('할 일', 'Tasks')],
   ['schedule', 'cal', () => L('일정', 'Schedule')],
-  ['docs', 'folder', () => L('자료', 'Docs')],
+  ['notes', 'note', () => L('회의록', 'Minutes')],
+  ['book', 'book', () => L('안내책자', 'Guide')],
   ['staff', 'users', () => L('스텝', 'Staff')],
   ['more', 'more', () => L('더보기', 'More')]
 ];
@@ -502,7 +503,7 @@ function showShell() {
     if (b.dataset.tab === S.tab && !S.ch) { $('#view').scrollTo({ top: 0, behavior: 'smooth' }); return; }
     nav('#tab/' + b.dataset.tab, true);
   });
-  const fab = $('#fab'); fab.innerHTML = ic('plus'); fab.onclick = () => { if (S.tab === 'schedule') openEvent(null); else if (S.tab === 'docs') openNoteEdit(null); else openTask(null); };
+  const fab = $('#fab'); fab.innerHTML = ic('plus'); fab.onclick = () => { if (S.tab === 'schedule') openEvent(null); else if (S.tab === 'notes') openNoteEdit(null); else openTask(null); };
   $('#roomEmpty').innerHTML = `<div><img src="icons/icon-180.png" alt=""><div>${L('왼쪽에서 채팅방을 고르세요', 'Pick a chat on the left')}</div></div>`;
 }
 function nav(hash, replace) {
@@ -511,7 +512,7 @@ function nav(hash, replace) {
   else location.hash = hash;
 }
 function setTab(t) {
-  if (t === 'book' || t === 'notes') { S.docSeg = t; S.note = null; t = 'docs'; }
+  if (t === 'docs') t = 'notes';
   if (!TABS.some(x => x[0] === t)) t = 'chat';
   const changed = S.tab !== t;
   S.tab = t;
@@ -528,7 +529,7 @@ function route() {
   if ((m = h.match(/^c\/(.+)$/))) { setTab('chat'); openRoom(m[1]); }
   else if ((m = h.match(/^t\/(.+)$/))) { closeRoom(true); history.replaceState(null, '', '#tab/tasks'); setTab('tasks'); openTask(m[1]); }
   else if ((m = h.match(/^s\/(.+)$/))) { closeRoom(true); S.day = m[1]; history.replaceState(null, '', '#tab/schedule'); setTab('schedule'); }
-  else if ((m = h.match(/^n\/(.+)$/))) { closeRoom(true); S.docSeg = 'notes'; S.note = m[1]; setTab('docs'); renderView(true); }
+  else if ((m = h.match(/^n\/(.+)$/))) { closeRoom(true); S.note = m[1]; setTab('notes'); renderView(true); }
   else if ((m = h.match(/^tab\/(\w+)$/))) { closeRoom(true); if (m[1] === 'docs' || m[1] === 'notes') S.note = null; setTab(m[1]); }
   else { closeRoom(true); setTab(S.tab || 'chat'); }
   if (new URLSearchParams(location.search).get('page') === 'install' && !route.did) { route.did = true; setTimeout(openInstall, 300); }
@@ -562,7 +563,7 @@ function dday() {
 function refresh(what) {
   updateBadges();
   if (S.ch && S.meta && $('#room').hidden) { const c = S.ch; S.ch = null; openRoom(c); }
-  if (what.meta || what.tasks || (what.msgs && S.tab === 'chat') || (what.notes && S.tab === 'docs' && S.docSeg === 'notes')) renderView(false);
+  if (what.meta || what.tasks || (what.msgs && S.tab === 'chat') || (what.notes && S.tab === 'notes')) renderView(false);
   if (S.ch && (what.msgs || what.meta)) renderMsgs();
 }
 function renderView(fresh) {
@@ -571,9 +572,10 @@ function renderView(fresh) {
   else if (t === 'tasks') vTasks();
   else if (t === 'schedule') vSched();
   else if (t === 'staff') vStaff(fresh);
-  else if (t === 'docs') vDocs(fresh);
+  else if (t === 'notes') { bookKey = ''; if (S.note) vNote(S.note); else vNotes(); }
+  else if (t === 'book') vBook(fresh);
   else if (t === 'more') vMore();
-  $('#fab').hidden = !(((t === 'tasks' || t === 'schedule') && canPlan()) || (t === 'docs' && S.docSeg === 'notes' && !S.note && canNote()));
+  $('#fab').hidden = !(((t === 'tasks' || t === 'schedule') && canPlan()) || (t === 'notes' && !S.note && canNote()));
   updateBadges();
 }
 
@@ -1315,7 +1317,7 @@ async function fetchDoc(act, params, tag, prog) {
 function getBook(i, prog) { return fetchDoc('book', { i }, 'b' + i, prog); }
 let bookIdx = 0, bookKey = '';
 function vBook(fresh) {
-  docsHeader();
+  header(L('안내책자', 'Guide'));
   const v = $('#view');
   const books = (S.app && S.app.books) || [];
   if (!books.length) {
@@ -1330,17 +1332,40 @@ function vBook(fresh) {
   bookKey = want;
   v.innerHTML = `<div class="bk">
     ${books.length > 1 ? `<div class="fchips" id="bk">${books.map((x, i) => `<button data-i="${i}" class="${i === bookIdx ? 'on' : ''}">${esc(x.n)}</button>`).join('')}</div>` : ''}
-    <div class="bk-box"><div class="bk-scroll"><div class="bk-pages"></div></div>
+    <div class="bk-box fs"><div class="dv-h bk-top"><button data-close aria-label="${L('작게 보기', 'Exit full screen')}">${ic('x')}</button><b>${esc(b.n)}</b></div>
+      <div class="bk-scroll"><div class="bk-pages"></div></div>
       <div class="bk-load"><span class="spin"></span><div class="bk-msg">${L('안내책자 여는 중…', 'Opening…')}</div><div class="bk-bar"><i></i></div></div>
       <div class="bk-ui" hidden><span class="bk-pn">1 / 1</span>
         <button data-z="-1" aria-label="${L('작게', 'Zoom out')}">${ic('minus')}</button><button data-z="1" aria-label="${L('크게', 'Zoom in')}">${ic('plus')}</button>
-        <button data-fs aria-label="${L('전체 화면', 'Full screen')}">${ic('expand')}</button></div>
+        <button data-fs aria-label="${L('전체 화면', 'Full screen')}">${ic('shrink')}</button></div>
     </div></div>`;
   $$('#bk button', v).forEach(x => x.onclick = () => { bookIdx = Number(x.dataset.i); vBook(true); });
   const box = $('.bk-box', v);
+  $('[data-close]', box).onclick = () => bookFs(box, false);
+  bookFs(box, true);
   fitBook();
   openBook(box, bookIdx, want);
 }
+// 안내책자 전체 화면: 들어가면 바로 전체 화면 · ✕ 나 뒤로 가기로 작게
+function bookFs(box, on) {
+  box.classList.toggle('fs', on);
+  const fs = $('[data-fs]', box); if (fs) fs.innerHTML = ic(on ? 'shrink' : 'expand');
+  if (on) {
+    if (!(history.state && history.state.bk)) history.pushState({ bk: 1 }, '', location.hash || '#');
+    const el = document.documentElement;
+    if (!IOS && el.requestFullscreen && !document.fullscreenElement) { try { const p = el.requestFullscreen({ navigationUI: 'hide' }); if (p) p.catch(() => {}); } catch (e) {} }
+  } else {
+    if (history.state && history.state.bk) { box._noPop = 1; history.back(); }
+    if (document.fullscreenElement && document.exitFullscreen) { try { document.exitFullscreen().catch(() => {}); } catch (e) {} }
+    requestAnimationFrame(fitBook);
+  }
+}
+addEventListener('popstate', () => {
+  const box = $('#view .bk-box');
+  if (!box) return;
+  if (box._noPop) { box._noPop = 0; return; }
+  if (box.classList.contains('fs')) bookFs(box, false);
+});
 function fitBook() {
   const box = $('.bk-box'); if (!box || box.classList.contains('fs')) return;
   const tabs = $('#tabs').getBoundingClientRect();
@@ -1400,12 +1425,7 @@ function viewerUi(box, opt) {
   box._z = 1;
   $$('[data-z]', ui).forEach(btn => btn.onclick = () => setZoom(box, box._z + Number(btn.dataset.z) * 0.5));
   const fs = $('[data-fs]', ui);
-  if (fs) fs.onclick = () => {
-    const on = !box.classList.contains('fs');
-    box.classList.toggle('fs', on);
-    fs.innerHTML = ic(on ? 'shrink' : 'expand');
-    if (!on) fitBook();
-  };
+  if (fs) fs.onclick = () => bookFs(box, !box.classList.contains('fs'));
   pinchZoom(box);
   return ui;
 }
@@ -1469,21 +1489,6 @@ function embedUrl(u) {
 }
 
 /* ───────── 자료: 회의록 · 안내책자 ───────── */
-function docsHeader() {
-  const seg = `<div class="seg" id="dseg"><button data-s="notes" class="${S.docSeg === 'notes' ? 'on' : ''}">${L('회의록', 'Minutes')}</button><button data-s="book" class="${S.docSeg === 'book' ? 'on' : ''}">${L('안내책자', 'Guide')}</button></div>`;
-  header(L('자료', 'Docs'), seg);
-  $$('#dseg button').forEach(b => b.onclick = () => {
-    if (S.docSeg === b.dataset.s && !S.note) return;
-    S.docSeg = b.dataset.s; S.note = null; store.set('os.docseg', S.docSeg);
-    if (location.hash.startsWith('#n/')) history.replaceState(null, '', '#tab/docs');
-    renderView(true);
-  });
-}
-function vDocs(fresh) {
-  if (S.docSeg === 'book') { vBook(fresh); return; }
-  bookKey = '';
-  if (S.note) vNote(S.note); else vNotes();
-}
 // 새 회의록 표시: 마지막으로 목록을 본 뒤에 다른 사람이 올린 것
 function seenNotesInit() { if (S.read.__n == null) { S.read.__n = Math.max(0, ...S.notes.map(n => n.c || 0)); store.set(LS.read, S.read); } }
 function newNotes() { const t = S.read.__n || 0; return (S.notes || []).filter(n => n.c > t && n.by !== me()); }
@@ -1492,10 +1497,10 @@ function markNotesSeen() {
   if (mx !== S.read.__n) { S.read.__n = mx; store.set(LS.read, S.read); updateBadges(); }
 }
 function noteDay(k) { if (!k) return { d: '', w: '', m: '' }; const d = parseKey(k); return { d: d.getDate(), w: WD[S.lang][d.getDay()], m: L(`${d.getFullYear()}년 ${d.getMonth() + 1}월`, d.toLocaleDateString('en-US', { year: 'numeric', month: 'long' })) }; }
-function noteSnippet(x) { return String(x || '').replace(/^\s*(#+|[-•*]|\d+[.)])\s+/gm, '').replace(/\*\*/g, '').replace(/\s+/g, ' ').trim().slice(0, 140); }
+function noteSnippet(x) { return noteText(x).replace(/^\s*(#+|[-•*]|\d+[.)])\s+/gm, '').replace(/\*\*/g, '').replace(/\s+/g, ' ').trim().slice(0, 140); }
 function teamLabel(tms) { return !tms || !tms.length || tms.some(t => ALL.test(t)) ? '' : tms.join(' · '); }
 function vNotes() {
-  docsHeader();
+  header(L('회의록', 'Minutes'));
   const v = $('#view');
   if (!S.meta) { v.innerHTML = `<div class="empty"><span class="spin"></span></div>`; return; }
   const all = S.notes || [];
@@ -1506,7 +1511,7 @@ function vNotes() {
   }
   const fresh = new Set(newNotes().map(n => n.id));
   const q = (S.nq || '').toLowerCase();
-  const list = all.filter(n => !q || [n.ti, n.x, n.at, n.by].join(' ').toLowerCase().includes(q));
+  const list = all.filter(n => !q || [n.ti, noteText(n.x), n.at, n.by].join(' ').toLowerCase().includes(q));
   let lastM = '';
   const rows = list.map(n => {
     const dd = noteDay(n.d), tl = teamLabel(n.tms), nf = (n.f || []).length;
@@ -1542,7 +1547,7 @@ function mdLite(x) {
 }
 function vNote(id) {
   const n = (S.notes || []).find(x => x.id === id);
-  const back = () => { S.note = null; if (location.hash.startsWith('#n/')) history.replaceState(null, '', '#tab/docs'); renderView(true); };
+  const back = () => { S.note = null; if (location.hash.startsWith('#n/')) history.replaceState(null, '', '#tab/notes'); renderView(true); };
   const canEd = n && canNote();
   const canDel = n && (n.by === me() || isAdmin());
   header(L('회의록', 'Minutes'), canEd ? `<button class="btn sec sm" data-ed>${ic('edit')} ${L('고치기', 'Edit')}</button>` : '', back);
@@ -1560,7 +1565,7 @@ function vNote(id) {
     <h2>${esc(n.ti)}</h2>
     <div class="nv-m">${L('작성', 'By')} ${esc(n.by)}${n.ub && (n.ub !== n.by || n.up - n.c > 60000) ? ` · ${L('수정', 'Edited')} ${esc(n.ub)} ${esc(fmtWhen(n.up))}` : ''}</div>
     ${n.at ? `<div class="nv-at"><b>${L('참석', 'Present')}</b><span>${esc(n.at)}</span></div>` : ''}
-    ${n.x ? `<div class="md">${mdLite(n.x)}</div>` : ''}
+    ${n.x ? `<div class="md">${noteBody(n.x)}</div>` : ''}
     ${imgs.length ? `<div class="nv-imgs">${imgs.map(a => `<button class="nv-img" data-i="${a.i}" aria-label="${esc(a.n)}"><span class="spin"></span></button>`).join('')}</div>` : ''}
     ${files.length ? `<div class="nv-files">${files.map(a => `<button class="nv-file" data-i="${a.i}"><span class="fi ${a.k}">${ic(a.k === 'pdf' ? 'pdf' : a.k === 'link' ? 'link' : 'clip')}</span><span class="fn">${esc(a.n)}</span><span class="fa">${a.k === 'pdf' ? L('보기', 'View') : a.k === 'link' ? L('열기', 'Open') : L('받기', 'Get')}</span></button>`).join('')}</div>` : ''}
   </article>
@@ -1633,6 +1638,244 @@ function docViewer(title) {
   return box;
 }
 
+/* ───────── 회의록 서식 (제목 · 크기 · 글꼴 · 굵게 · 색 · 형광펜 · 목록 · 체크) ─────────
+   편집기는 contenteditable. 저장할 때와 보여 줄 때 모두 cleanHtml 로 허용된 태그 · 클래스만 남깁니다. */
+const RTE_COLORS = [['red', '#D7373F', '빨강'], ['orange', '#C2410C', '주황'], ['green', '#0F7A3D', '초록'], ['blue', '#2563EB', '파랑'], ['purple', '#7C3AED', '보라'], ['gray', '#6B7190', '회색']];
+const RTE_HL = [['y', '#FFF0A0', '노랑'], ['g', '#C8F0D4', '연두'], ['p', '#FFD3E4', '분홍'], ['b', '#CFE6FF', '하늘']];
+const RTE_FACES = [['', '기본 고딕', ''], ['serif', '명조', 'Noto Serif KR'], ['pen', '손글씨', 'Nanum Pen Script']];
+const RTE_SIZES = [['s', '작게', 2], ['', '보통', 3], ['l', '크게', 5], ['xl', '아주 크게', 6]];
+function loadNoteFonts() {
+  if (document.getElementById('noteFonts')) return;
+  const l = document.createElement('link'); l.id = 'noteFonts'; l.rel = 'stylesheet';
+  l.href = 'https://fonts.googleapis.com/css2?family=Nanum+Pen+Script&family=Noto+Serif+KR:wght@400;700&display=swap';
+  document.head.appendChild(l);
+}
+const isHtmlNote = x => /^\s*</.test(String(x || ''));
+function rgbOf(c) {
+  c = String(c || '').trim().toLowerCase();
+  let m = c.match(/^#([0-9a-f]{3})$/); if (m) c = '#' + m[1].split('').map(h => h + h).join('');
+  if ((m = c.match(/^#([0-9a-f]{6})$/))) return [0, 2, 4].map(i => parseInt(m[1].slice(i, i + 2), 16));
+  if ((m = c.match(/rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)(?:[,\s/]+([\d.]+))?/))) return m[4] !== undefined && Number(m[4]) === 0 ? null : [+m[1], +m[2], +m[3]];
+  return null;
+}
+function nearest(c, list) {
+  const v = rgbOf(c); if (!v) return '';
+  let best = '', bd = 1e9;
+  list.forEach(([k, hex]) => { const w = rgbOf(hex), d = (v[0] - w[0]) ** 2 + (v[1] - w[1]) ** 2 + (v[2] - w[2]) ** 2; if (d < bd) { bd = d; best = k; } });
+  const dark = v[0] + v[1] + v[2] < 140;   // 거의 검정 = 기본색
+  return list === RTE_COLORS && dark ? '' : best;
+}
+function styleClasses(el) {
+  const cls = [], st = el.style || {};
+  const col = el.getAttribute && (el.getAttribute('color') || st.color);
+  const bg = st.backgroundColor || st.background;
+  const size = el.getAttribute && el.getAttribute('size'), fsz = st.fontSize;
+  const face = (el.getAttribute && el.getAttribute('face')) || st.fontFamily || '';
+  let c;
+  (el.className && typeof el.className === 'string' ? el.className.split(/\s+/) : []).forEach(k => { if (/^(c|hl|fs|ff)-[a-z]+$/.test(k)) cls.push(k); });
+  if (col && (c = nearest(col, RTE_COLORS))) cls.push('c-' + c);
+  if (bg && (c = nearest(bg, RTE_HL))) cls.push('hl-' + c);
+  if (size) { const n = +size; if (n <= 2) cls.push('fs-s'); else if (n >= 6) cls.push('fs-xl'); else if (n >= 4) cls.push('fs-l'); }
+  else if (fsz) { const px = parseFloat(fsz) * (/em|rem/.test(fsz) ? 16 : 1) || ({ 'x-small': 10, small: 13, large: 18, 'x-large': 24, 'xx-large': 32 })[fsz] || 0; if (px && px < 14) cls.push('fs-s'); else if (px >= 22) cls.push('fs-xl'); else if (px >= 17) cls.push('fs-l'); }
+  if (/serif kr|myeongjo|명조/i.test(face)) cls.push('ff-serif'); else if (/pen script|손글씨/i.test(face)) cls.push('ff-pen');
+  const seen = {}; return cls.filter(k => { const g = k.split('-')[0]; if (seen[g]) return false; seen[g] = 1; return true; });
+}
+function cleanHtml(html) {
+  const doc = new DOMParser().parseFromString('<body>' + String(html || '') + '</body>', 'text/html');
+  const out = document.createElement('div');
+  const MAP = { STRONG: 'B', EM: 'I', STRIKE: 'S', DEL: 'S', H1: 'H2', H4: 'H3', H5: 'H3', H6: 'H3', DIV: 'P' };
+  const KEEP = new Set(['P', 'BR', 'B', 'I', 'U', 'S', 'H2', 'H3', 'UL', 'OL', 'LI', 'HR', 'BLOCKQUOTE', 'A', 'SPAN', 'FONT']);
+  const DROP = new Set(['SCRIPT', 'STYLE', 'IFRAME', 'OBJECT', 'EMBED', 'LINK', 'META', 'TITLE', 'SVG', 'MATH', 'TEMPLATE', 'IMG', 'VIDEO', 'AUDIO', 'FORM', 'INPUT', 'BUTTON', 'TEXTAREA', 'SELECT']);
+  const walk = (src, dst) => {
+    src.childNodes.forEach(n => {
+      if (n.nodeType === 3) { dst.appendChild(document.createTextNode(n.nodeValue)); return; }
+      if (n.nodeType !== 1) return;
+      let tag = n.tagName.toUpperCase();
+      if (DROP.has(tag)) return;
+      // 안에 목록 · 문단 같은 덩어리가 있는 DIV/P 는 껍데기만 벗김
+      if ((tag === 'DIV' || tag === 'P') && Array.from(n.children).some(c => /^(DIV|P|UL|OL|H[1-6]|BLOCKQUOTE|HR|TABLE)$/.test(c.tagName))) { walk(n, dst); return; }
+      tag = MAP[tag] || tag;
+      // 블록 안의 블록(P 안의 P 등)은 펼침
+      if (tag === 'P' && dst.closest && dst.closest('p,h2,h3,li') && dst !== out) { walk(n, dst); if (!dst.lastChild || dst.lastChild.nodeName !== 'BR') dst.appendChild(document.createElement('br')); return; }
+      if (!KEEP.has(tag)) { walk(n, dst); return; }
+      const cls = styleClasses(n);
+      if (tag === 'SPAN' || tag === 'FONT') {
+        if (!cls.length) { walk(n, dst); return; }
+        const sp = document.createElement('span'); sp.className = cls.join(' '); walk(n, sp); if (sp.childNodes.length) dst.appendChild(sp); return;
+      }
+      const el = document.createElement(tag);
+      if (tag === 'A') {
+        const h = String(n.getAttribute('href') || '');
+        if (!/^https?:\/\//i.test(h)) { walk(n, dst); return; }
+        el.setAttribute('href', h); el.setAttribute('target', '_blank'); el.setAttribute('rel', 'noopener noreferrer');
+      }
+      if (tag === 'UL' && n.classList.contains('chk')) el.className = 'chk';
+      if (tag === 'LI' && n.classList.contains('done')) el.className = 'done';
+      let target = el;
+      if (cls.length && tag !== 'BR' && tag !== 'HR') { const sp = document.createElement('span'); sp.className = cls.join(' '); el.appendChild(sp); target = sp; }
+      if (tag !== 'BR' && tag !== 'HR') walk(n, target);
+      dst.appendChild(el);
+    });
+  };
+  walk(doc.body, out);
+  // 맨 바깥에 흩어진 글자 · 굵게 등은 문단으로 묶음
+  let run = null;
+  Array.from(out.childNodes).forEach(n => {
+    const inline = n.nodeType === 3 || /^(B|I|U|S|SPAN|A|BR)$/.test(n.nodeName);
+    if (inline) { if (n.nodeType === 3 && !n.nodeValue.trim() && !run) { n.remove(); return; } if (!run) { run = document.createElement('p'); n.replaceWith(run); } run.appendChild(n); }
+    else run = null;
+  });
+  // 맨 끝 빈 줄 정리
+  while (out.lastChild && ((out.lastChild.nodeName === 'P' && !out.lastChild.textContent.trim() && !out.lastChild.querySelector('hr')) || out.lastChild.nodeName === 'BR')) out.removeChild(out.lastChild);
+  return out.innerHTML;
+}
+function noteText(x) {
+  if (!isHtmlNote(x)) return String(x || '');
+  const d = new DOMParser().parseFromString('<body>' + String(x).replace(/<\/(p|h2|h3|li|div)>|<br\s*\/?>/gi, m => m + '\n') + '</body>', 'text/html');
+  return d.body.textContent || '';
+}
+function noteBody(x) {
+  if (!x) return '';
+  if (isHtmlNote(x)) { if (/ff-(serif|pen)/.test(x)) loadNoteFonts(); return cleanHtml(x); }
+  return mdLite(x);
+}
+// 편집기 안에서는 문단을 <div>로 (크롬이 <p> 안에 목록을 넣는 문제를 피함). 저장할 때 다시 <p>
+function noteToEditor(x) {
+  if (!x) return '';
+  const h = isHtmlNote(x) ? cleanHtml(x) : cleanHtml(mdLite(x));
+  const d = document.createElement('div'); d.innerHTML = h;
+  d.querySelectorAll('p').forEach(p => { const v = document.createElement('div'); while (p.firstChild) v.appendChild(p.firstChild); if (!v.firstChild) v.appendChild(document.createElement('br')); p.replaceWith(v); });
+  return d.innerHTML;
+}
+
+// 편집기 도구 막대
+function rteBar() {
+  const b = (cmd, label, title, extra) => `<button type="button" class="rb-b ${extra || ''}" data-cmd="${cmd}" title="${title}" aria-label="${title}">${label}</button>`;
+  const svg = p => `<svg viewBox="0 0 24 24" class="i" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+  return `<div class="rte-bar" role="toolbar" aria-label="${L('서식', 'Formatting')}">
+    ${b('menu:block', `<span class="rb-t">${L('제목', 'Style')}</span>`, L('제목 · 본문', 'Heading'))}
+    ${b('menu:size', `<span class="rb-t">${L('크기', 'Size')}</span>`, L('글자 크기', 'Text size'))}
+    ${b('menu:face', `<span class="rb-t">${L('글꼴', 'Font')}</span>`, L('글꼴', 'Font'))}
+    <i class="rb-sep"></i>
+    ${b('bold', '<b>B</b>', L('굵게', 'Bold'))}${b('italic', '<i style="font-family:Georgia,serif">I</i>', L('기울임', 'Italic'))}${b('underline', '<u>U</u>', L('밑줄', 'Underline'))}${b('strikeThrough', '<s>S</s>', L('취소선', 'Strikethrough'))}
+    <i class="rb-sep"></i>
+    ${b('menu:color', '<span class="rb-a">A<i></i></span>', L('글자색', 'Text color'))}${b('menu:hl', '<span class="rb-h">A</span>', L('형광펜', 'Highlight'))}
+    <i class="rb-sep"></i>
+    ${b('insertUnorderedList', svg('<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1" fill="currentColor"/><circle cx="4.5" cy="12" r="1" fill="currentColor"/><circle cx="4.5" cy="18" r="1" fill="currentColor"/>'), L('글머리 목록', 'Bullets'))}
+    ${b('insertOrderedList', svg('<path d="M10 6h10M10 12h10M10 18h10"/><path d="M4 5h1.5v4M3.5 9h3M3.5 14.5c.4-.6 1-1 1.6-1 .8 0 1.4.5 1.4 1.2 0 1.2-3 2-3 3.3h3"/>'), L('번호 목록', 'Numbers'))}
+    ${b('check', svg('<rect x="3" y="4" width="7" height="7" rx="1.5"/><path d="m4.8 7.6 1.4 1.4 2.4-2.6M13 7.5h8M3 17.5h7M13 17.5h8"/>'), L('체크 목록', 'Checklist'))}
+    ${b('outdent', svg('<path d="M21 6H11M21 12H11M21 18H11M7 8l-4 4 4 4"/>'), L('내어쓰기', 'Outdent'))}${b('indent', svg('<path d="M21 6H11M21 12H11M21 18H11M3 8l4 4-4 4"/>'), L('들여쓰기', 'Indent'))}
+    ${b('insertHorizontalRule', svg('<path d="M3 12h18"/>'), L('구분선', 'Divider'))}
+    <i class="rb-sep"></i>
+    ${b('removeFormat', svg('<path d="M6 5h12M12 5l-3 14M4 20l16-16"/>'), L('서식 지우기', 'Clear formatting'))}
+    ${b('undo', svg('<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>'), L('되돌리기', 'Undo'))}${b('redo', svg('<path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/>'), L('다시 하기', 'Redo'))}
+  </div><div class="rte-sub" hidden></div>`;
+}
+function rteMenu(kind) {
+  if (kind === 'block') return [['p', L('본문', 'Normal'), ''], ['h2', L('큰 제목', 'Heading'), 'fs-xl'], ['h3', L('작은 제목', 'Subheading'), 'fs-l'], ['blockquote', L('인용 · 강조 상자', 'Quote box'), '']].map(([k, t, c]) => `<button type="button" data-v="${k}"><span class="${c}" style="font-weight:${k === 'p' ? 500 : 800}">${t}</span></button>`).join('');
+  if (kind === 'size') return RTE_SIZES.map(([k, t]) => `<button type="button" data-v="${k}"><span class="${k ? 'fs-' + k : ''}">${L(t, t)}</span></button>`).join('');
+  if (kind === 'face') return RTE_FACES.map(([k, t]) => `<button type="button" data-v="${k}"><span class="${k ? 'ff-' + k : ''}">${L(t, t)}</span></button>`).join('');
+  if (kind === 'color') return `<button type="button" data-v="" class="sw0"><span>${L('기본', 'Default')}</span></button>` + RTE_COLORS.map(([k, hex, t]) => `<button type="button" data-v="${k}" aria-label="${t}"><i class="dot" style="background:${hex}"></i><span class="c-${k}">${t}</span></button>`).join('');
+  if (kind === 'hl') return `<button type="button" data-v="" class="sw0"><span>${L('없음', 'None')}</span></button>` + RTE_HL.map(([k, hex, t]) => `<button type="button" data-v="${k}" aria-label="${t}"><span class="hl-${k}" style="color:#141833;padding:0 4px">${t}</span></button>`).join('');
+  return '';
+}
+function initRte(root) {
+  const ed = $('.rte-ed', root), bar = $('.rte-bar', root), sub = $('.rte-sub', root);
+  let saved = null, open = '';
+  try { document.execCommand('styleWithCSS', false, false); document.execCommand('defaultParagraphSeparator', false, 'div'); } catch (e) {}
+  const keep = () => { const s = getSelection(); if (s.rangeCount && ed.contains(s.getRangeAt(0).commonAncestorContainer)) saved = s.getRangeAt(0).cloneRange(); };
+  const restore = () => { ed.focus({ preventScroll: true }); if (saved) { const s = getSelection(); s.removeAllRanges(); s.addRange(saved); } };
+  document.addEventListener('selectionchange', keep);
+  const exec = (c, v) => { restore(); try { document.execCommand(c, false, v == null ? null : v); } catch (e) {} keep(); state(); };
+  const blockOf = () => { const s = getSelection(); let n = s.rangeCount ? s.getRangeAt(0).startContainer : null; while (n && n !== ed) { if (n.nodeType === 1 && /^(UL|OL)$/.test(n.tagName)) return n; n = n.parentNode; } return null; };
+  const state = () => {
+    $$('[data-cmd]', bar).forEach(x => { const c = x.dataset.cmd; if (/^(bold|italic|underline|strikeThrough|insertUnorderedList|insertOrderedList)$/.test(c)) { let on = false; try { on = document.queryCommandState(c); } catch (e) {} x.classList.toggle('on', on && !(c === 'insertUnorderedList' && blockOf() && blockOf().classList.contains('chk'))); } });
+    const l = blockOf(); const ck = $('[data-cmd="check"]', bar); if (ck) ck.classList.toggle('on', !!(l && l.classList.contains('chk')));
+  };
+  ed.addEventListener('keyup', state); ed.addEventListener('mouseup', state);
+  // 빈 편집기는 문단(<p>) 하나로 시작해야 목록 · 제목이 문단 안에 섞이지 않음
+  const isEmpty = () => !ed.textContent.trim() && !ed.querySelector('hr,li');
+  const ph = () => ed.classList.toggle('ph', isEmpty());
+  const ensure = () => {
+    if (!ed.firstChild || isEmpty() && !ed.querySelector('div,p,h2,h3,blockquote')) {
+      ed.innerHTML = '<div><br></div>';
+      const r = document.createRange(); r.setStart(ed.firstChild, 0); r.collapse(true); const sl = getSelection(); sl.removeAllRanges(); sl.addRange(r);
+    } else Array.from(ed.childNodes).forEach(n => { if (n.nodeType === 3 && n.nodeValue.trim()) { const p = document.createElement('div'); n.replaceWith(p); p.appendChild(n); } });
+  };
+  ed.addEventListener('focus', () => { ensure(); keep(); });
+  ed.addEventListener('input', ph); ph();
+  // 체크 목록: 네모를 누르면 체크
+  ed.addEventListener('click', e => {
+    const li = e.target.closest && e.target.closest('ul.chk > li'); if (!li) return;
+    if (e.clientX - li.getBoundingClientRect().left < 26) { li.classList.toggle('done'); e.preventDefault(); }
+  });
+  // 붙여 넣기는 글자만 (다른 곳 서식이 섞이지 않게)
+  ed.addEventListener('paste', e => {
+    const t = (e.clipboardData || window.clipboardData).getData('text/plain'); if (t == null) return;
+    e.preventDefault(); document.execCommand('insertText', false, t);
+  });
+  const wrapSel = (cls, group, silent) => {
+    restore();
+    const s = getSelection(); if (!s.rangeCount) return;
+    const r = s.getRangeAt(0);
+    if (r.collapsed) { if (!silent) toast(L('바꿀 글자를 먼저 길게 눌러 선택해 주세요', 'Select some text first')); return; }
+    // 같은 종류 클래스는 걷어 내고 새로 감쌈
+    const frag = r.extractContents();
+    frag.querySelectorAll && frag.querySelectorAll('span').forEach(sp => { sp.classList.forEach(k => { if (k.startsWith(group + '-')) sp.classList.remove(k); }); if (!sp.className) sp.replaceWith(...sp.childNodes); });
+    if (cls) { const sp = document.createElement('span'); sp.className = cls; sp.appendChild(frag); r.insertNode(sp); r.selectNodeContents(sp); }
+    else { const tmp = document.createElement('span'); tmp.appendChild(frag); const nodes = Array.from(tmp.childNodes); r.insertNode(tmp); tmp.replaceWith(...nodes); if (nodes.length) { r.setStartBefore(nodes[0]); r.setEndAfter(nodes[nodes.length - 1]); } }
+    s.removeAllRanges(); s.addRange(r); keep();
+  };
+  const pick = (kind, v) => {
+    if (kind === 'block') { exec('formatBlock', '<' + v + '>'); }
+    else if (kind === 'size') wrapSel(v ? 'fs-' + v : '', 'fs');
+    else if (kind === 'face') { if (v) loadNoteFonts(); wrapSel(v ? 'ff-' + v : '', 'ff'); }
+    else if (kind === 'color') wrapSel(v ? 'c-' + v : '', 'c');
+    else if (kind === 'hl') wrapSel(v ? 'hl-' + v : '', 'hl');
+    sub.hidden = true; open = ''; $$('[data-cmd^="menu:"]', bar).forEach(x => x.classList.remove('on'));
+  };
+  $$('button', bar).forEach(btn => {
+    btn.addEventListener('pointerdown', e => e.preventDefault());
+    btn.addEventListener('mousedown', e => e.preventDefault());
+    btn.onclick = () => {
+      const c = btn.dataset.cmd;
+      if (c.startsWith('menu:')) {
+        const k = c.slice(5);
+        if (open === k) { sub.hidden = true; open = ''; btn.classList.remove('on'); return; }
+        open = k; $$('[data-cmd^="menu:"]', bar).forEach(x => x.classList.toggle('on', x === btn));
+        sub.innerHTML = rteMenu(k); sub.hidden = false;
+        $$('button', sub).forEach(o => { o.addEventListener('pointerdown', e => e.preventDefault()); o.addEventListener('mousedown', e => e.preventDefault()); o.onclick = () => pick(k, o.dataset.v); });
+        return;
+      }
+      sub.hidden = true; open = ''; $$('[data-cmd^="menu:"]', bar).forEach(x => x.classList.remove('on'));
+      if (c === 'check') {
+        restore();
+        let l = blockOf();
+        if (!l) {
+          // 지금 줄을 체크 목록으로 (옆 목록과 합쳐지지 않게 직접 만듦)
+          const sel = getSelection(); let n = sel.rangeCount ? sel.getRangeAt(0).startContainer : null;
+          while (n && n !== ed && !(n.nodeType === 1 && /^(P|DIV|H2|H3)$/.test(n.tagName))) n = n.parentNode;
+          if (n === ed) n = null;
+          const ul = document.createElement('ul'), li = document.createElement('li'); ul.className = 'chk'; ul.appendChild(li);
+          if (n && n.nodeType === 1 && /^(P|DIV|H2|H3)$/.test(n.tagName)) { while (n.firstChild) li.appendChild(n.firstChild); n.replaceWith(ul); }
+          else if (n) { n.replaceWith(ul); li.appendChild(n); }
+          else ed.appendChild(ul);
+          if (!li.firstChild) li.appendChild(document.createElement('br'));
+          const r = document.createRange(); r.selectNodeContents(li); r.collapse(false); sel.removeAllRanges(); sel.addRange(r); keep();
+        }
+        else if (l.tagName !== 'UL') { exec('insertUnorderedList'); l = blockOf(); if (l) l.classList.add('chk'); }
+        else if (l.classList.contains('chk')) exec('insertUnorderedList');
+        else l.classList.add('chk');
+        state(); return;
+      }
+      if (c === 'insertUnorderedList') { const l = blockOf(); if (l && l.classList.contains('chk')) { l.classList.remove('chk'); state(); return; } }
+      if (c === 'removeFormat') { exec('removeFormat'); ['c', 'hl', 'fs', 'ff'].forEach(g => wrapSel('', g, true)); return; }
+      exec(c);
+    };
+  });
+  return { html: () => cleanHtml(ed.innerHTML), text: () => ed.textContent.trim(), done: () => document.removeEventListener('selectionchange', keep) };
+}
+
 /* 회의록 쓰기 · 고치기 (관리자 · 진행팀) */
 function readB64(file) {
   return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).replace(/^data:[^,]*,/, '')); r.onerror = () => rej(r.error); r.readAsDataURL(file); });
@@ -1652,7 +1895,7 @@ function openNoteEdit(id) {
     <label class="lbl">${L('참석 (선택)', 'Present (optional)')}</label>
     <input class="inp" id="nA" maxlength="300" placeholder="${L('예: 양주열, 남궁예찬, 박새롬', 'Names')}" value="${esc(n ? n.at : '')}">
     <label class="lbl">${L('내용', 'Notes')}</label>
-    <textarea class="inp" id="nX" rows="9" placeholder="${L('- 로 시작하면 목록이 돼요\n예)\n- 방 배정 기준 확정\n- 둘째 날 레크 순서 조정', 'Start a line with - for a list')}">${esc(n ? n.x : '')}</textarea>
+    <div class="rte">${rteBar()}<div class="rte-ed md" id="nX" contenteditable="true" role="textbox" aria-multiline="true" data-ph="${L('회의 내용을 적어 주세요. 위 도구로 제목 · 굵게 · 색 · 목록을 넣을 수 있어요.', 'Write the notes. Use the toolbar for headings, bold, colors and lists.')}">${n ? noteToEditor(n.x) : ''}</div></div>
     <label class="lbl">${L('첨부 (사진 · PDF · 파일)', 'Attachments')}</label>
     <div id="nF" class="nf-list"></div>
     <div class="nf-add"><label class="btn sec sm">${ic('img')} ${L('사진 · 파일 올리기', 'Upload')}<input type="file" id="nUp" multiple accept="image/*,application/pdf,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.hwp,.hwpx,.txt" hidden></label>
@@ -1671,6 +1914,8 @@ function openNoteEdit(id) {
     $('#nVt', pn).textContent = ed.tms.has('전체') ? L('모든 스텝 (교사 포함)이 볼 수 있어요.', 'Everyone on staff can see this.') : L(`${Array.from(ed.tms).join(', ')} 팀만 볼 수 있어요 (관리자 · 쓴 사람 포함).`, `Only ${Array.from(ed.tms).join(', ')} can see this.`);
   };
   drawF(); drawV();
+  if (n && /ff-(serif|pen)/.test(n.x || '')) loadNoteFonts();
+  const rte = initRte(pn);
   $$('#nV button', pn).forEach(b => b.onclick = () => {
     const v = b.dataset.v;
     if (v === '전체') ed.tms = new Set(['전체']);
@@ -1709,14 +1954,14 @@ function openNoteEdit(id) {
     if (!ti) { toast(L('제목을 적어 주세요', 'Enter a title'), true); $('#nT', pn).focus(); return; }
     if (ed.busy) { toast(L('파일을 올리는 중이에요. 잠시만요', 'Still uploading…'), true); return; }
     const data = {
-      id: n ? n.id : '', d: $('#nD', pn).value, ti, at: $('#nA', pn).value.trim(), x: $('#nX', pn).value,
+      id: n ? n.id : '', d: $('#nD', pn).value, ti, at: $('#nA', pn).value.trim(), x: rte.text() || $('#nX', pn).querySelector('hr,li') ? rte.html() : '',
       f: ed.f.map(a => ({ n: a.lbl ? (/^(구글 드라이브 링크|Drive link)$/.test(a.n) ? '' : a.n) : a.n, u: a.u, k: a.k || '' })), tms: Array.from(ed.tms)
     };
     btn.disabled = true; btn.innerHTML = '<span class="spin"></span>';
     try {
       const r = await api('note_save', { note: data }, { timeout: 60000 });
       S.notes = r.notes; markNotesSeen(); saveCache();
-      closeSheet();
+      rte.done(); closeSheet();
       if (n) renderView(true); else nav('#n/' + r.id);
       toast(n ? L('저장했어요', 'Saved') : L('회의록을 올렸어요', 'Posted'));
     } catch (err) { toast(err.message, true); btn.disabled = false; btn.textContent = n ? L('저장', 'Save') : L('올리기', 'Post'); }
@@ -1922,13 +2167,30 @@ function showGate(mode) {
       <button class="btn pri wide" data-copy>${ic('link')} ${L('앱 주소 복사', 'Copy link')}</button>`;
   } else if (gateMode === 'ios') {
     const chrome = /CriOS/.test(UA), other = /FxiOS|EdgiOS|OPiOS/.test(UA);
-    const s26 = !chrome && SAFARI_VER >= 26 && !IPAD;
-    ptr = IPAD || chrome ? 'tr' : s26 ? 'br' : 'bc';
+    const s26 = !chrome && SAFARI_VER >= 26;
+    // Safari 주소창 모양은 폰 설정마다 달라서 직접 고르게 함 (iOS 26: 아래 ⋯ / 아래 버튼줄 / 위)
+    const guess = IPAD || chrome ? 'top' : s26 ? 'compact' : 'bottom';
+    const bar = ['compact', 'bottom', 'top'].includes(store.get('os.iosbar', '')) ? store.get('os.iosbar') : guess;
+    const dot = '<i class="hot"></i>';
+    const mock = {
+      compact: `<div class="sbar"><span class="sb-ic">‹</span><span class="sb-url">jyy20423-cloud.github.io</span><span class="sb-ic on">⋯${dot}</span></div>`,
+      bottom: `<div class="sbar two"><span class="sb-url w">jyy20423-cloud.github.io</span><div class="sb-row"><span class="sb-ic">‹</span><span class="sb-ic">›</span><span class="sb-ic on">${ic('share')}${dot}</span><span class="sb-ic">${ic('book')}</span><span class="sb-ic">⧉</span></div></div>`,
+      top: `<div class="sbar top"><span class="sb-url">jyy20423-cloud.github.io</span><span class="sb-ic on">${chrome ? ic('share') : '⋯'}${dot}</span></div>`
+    };
+    const names = { compact: L('주소창 아래 · 오른쪽 ⋯', 'Bottom bar with ⋯'), bottom: L('주소창 아래 · 버튼 한 줄 더', 'Bottom with buttons'), top: L('주소창이 위', 'Address bar on top') };
+    const first = {
+      compact: L('화면 <b>아래 오른쪽 ⋯</b> 버튼을 누르고 → ' + icon('share') + ' <b>공유</b>를 누릅니다.', 'Tap <b>⋯</b> at the bottom right → ' + icon('share') + ' <b>Share</b>.'),
+      bottom: L('화면 <b>아래 가운데</b> ' + icon('share') + ' <b>공유</b> 버튼을 누릅니다.', 'Tap ' + icon('share') + ' <b>Share</b> at the bottom center.'),
+      top: L('<b>위쪽 주소창 오른쪽</b>의 ' + (chrome ? icon('share') : '<b>⋯</b>') + ' 버튼 → ' + icon('share') + ' <b>공유</b>를 누릅니다.', 'Tap the button at the right of the top address bar → ' + icon('share') + ' <b>Share</b>.')
+    }[bar];
+    ptr = bar === 'compact' ? 'br' : bar === 'bottom' ? 'bc' : 'tr';
+    if (s26 && ptr !== 'tr') ptr += ' lift';
     body = head(L('홈 화면에 추가하면<br>앱처럼 써요', 'Add it to your<br>Home Screen'), L('설치는 30초면 끝나요. 알림도 이렇게 설치해야 받을 수 있어요.', 'Takes 30 seconds — and it’s needed for notifications.')) +
       (other ? `<p class="gate-or">${L('이 브라우저에서 안 되면 <b>Safari</b>로 열어 주세요.', 'If this doesn’t work, open in <b>Safari</b>.')}</p>` : '') +
-      `<ol class="steps">
-        ${s26 ? `<li>${L('화면 아래 오른쪽 <span class="k"><b>⋯</b></span> 버튼 → ' + icon('share') + ' <b>공유</b>를 누릅니다.', 'Tap <span class="k"><b>⋯</b></span> (bottom right) → ' + icon('share') + ' <b>Share</b>.')}</li>`
-              : `<li>${L((IPAD || chrome ? '위쪽 ' : '화면 아래 가운데 ') + icon('share') + ' <b>공유</b> 버튼을 누릅니다.', 'Tap the ' + icon('share') + ' <b>Share</b> button.')}</li>`}
+      `<div class="sb-pick-t">${L('내 화면 아래 · 위 모양과 같은 것을 눌러 주세요', 'Tap the one that looks like your screen')}</div>
+      <div class="sb-pick">${['compact', 'bottom', 'top'].map(k => `<button data-bar="${k}" class="${k === bar ? 'on' : ''}">${mock[k]}<span class="sb-n">${names[k]}</span></button>`).join('')}</div>
+      <ol class="steps">
+        <li>${first}</li>
         <li>${L('목록을 위로 올려 ' + icon('addbox') + ' <b>홈 화면에 추가</b>를 누릅니다. (안 보이면 <b>더 보기</b> 안에 있어요)', 'Scroll and tap ' + icon('addbox') + ' <b>Add to Home Screen</b> (under <b>More</b> if hidden).')}</li>
         <li>${L('<b>웹 앱으로 열기</b>가 켜져 있으면 그대로 두고 오른쪽 위 <b>추가</b>.', 'Keep <b>Open as Web App</b> on and tap <b>Add</b>.')}</li>
         <li>${L('홈 화면에 생긴 <img class="mini" src="icons/icon-180.png" alt=""> <b>ONE SPIRIT</b> 아이콘으로 엽니다.', 'Open the <img class="mini" src="icons/icon-180.png" alt=""> <b>ONE SPIRIT</b> icon.')}</li>
@@ -1947,8 +2209,9 @@ function showGate(mode) {
     <div class="lg-top"><div class="seg" id="lgLang"><button data-l="ko" class="${S.lang === 'ko' ? 'on' : ''}">한국어</button><button data-l="en" class="${S.lang === 'en' ? 'on' : ''}">English</button></div></div>
     ${body}
     <div class="lg-foot"><button class="gate-skip" data-skip>${L('설치하지 않고 브라우저에서 쓰기', 'Continue in the browser')}</button></div>
-  </div>${ptr ? `<div class="ptr ${ptr}" aria-hidden="true">${ic(ptr === 'bc' || ptr === 'br' ? 'down' : 'up')}</div>` : ''}`;
+  </div>${ptr ? `<div class="ptr ${ptr}" aria-hidden="true">${ic(/^(bc|br)/.test(ptr) ? 'down' : 'up')}</div>` : ''}`;
   $$('#lgLang button', el).forEach(b => b.onclick = () => { setLang(b.dataset.l); showGate(gateMode); });
+  $$('[data-bar]', el).forEach(b => b.onclick = () => { store.set('os.iosbar', b.dataset.bar); showGate(gateMode); });
   const c = $('[data-copy]', el); if (c) c.onclick = () => copyLink(c);
   const i = $('[data-inst]', el);
   if (i) i.onclick = async () => {
@@ -1997,7 +2260,7 @@ function start() {
   addEventListener('hashchange', route);
   document.addEventListener('visibilitychange', onVis);
   addEventListener('online', () => sync());
-  addEventListener('resize', () => { if (S.tab === 'docs' && S.docSeg === 'book') fitBook(); });
+  addEventListener('resize', () => { if (S.tab === 'book') fitBook(); });
   addEventListener('beforeinstallprompt', e => { e.preventDefault(); S.installEvt = e; if (gateMode === 'android' && !$('#login').hidden) showGate('android'); });
   addEventListener('appinstalled', () => { S.installEvt = null; if (gateMode && !$('#login').hidden) showGate('android-done'); });
   addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('#viewer').hidden) { $('#viewer').hidden = true; return; } closeSheet(); } });
