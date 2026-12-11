@@ -3,7 +3,7 @@
 (() => {
 'use strict';
 
-const VERSION = '2026.12.10v';
+const VERSION = '2026.12.11a';
 const FB = 'https://www.gstatic.com/firebasejs/10.14.1/';
 const LS = { auth: 'os.auth', lang: 'os.lang', read: 'os.read', cache: 'os.cache', ptok: 'os.ptok' };
 const WD = { ko: ['주일', '월', '화', '수', '목', '금', '토'], en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] };
@@ -884,12 +884,26 @@ function roomBack() {
   if (S.roomPushed) { S.roomPushed = false; history.back(); }
   else nav('#tab/chat', true);
 }
+// 이 방 사람 목록 · 마지막 메시지를 읽었는지
+function openMembers(c) {
+  const mb = (c.mb || []).slice(), rd = (S.rd || {})[c.id] || {};
+  const a = (S.msgs[c.id] || []).filter(m => !m.state && !m.d), last = a.length ? a[a.length - 1] : null;
+  const seen = n => !last || n === last.u || Math.max(rd[n] || 0, n === me() ? (S.read[c.id] || 0) : 0) >= last.id;
+  const staff = {}; (S.meta.staff || []).forEach(p => staff[p.n] = p);
+  mb.sort((x, y) => (seen(x) - seen(y)) || (x === me() ? -1 : y === me() ? 1 : x.localeCompare(y, 'ko')));
+  const un = mb.filter(n => !seen(n)).length;
+  openSheet({
+    title: `${c.n} · ${mb.length}${L('명', '')}`,
+    body: `${last ? `<p class="mem-t">${un ? L(`마지막 메시지를 <b>${un}명</b>이 아직 안 읽었어요`, `<b>${un}</b> haven't read the last message`) : L('모두 마지막 메시지를 읽었어요', 'Everyone has read the last message')}</p>` : ''}
+      <div class="mem">${mb.map(n => { const p = staff[n] || {}; return `<div class="mem-r">${avatar(n)}<div class="tx"><b>${esc(n)}${n === me() ? ` <small>${L('나', 'me')}</small>` : ''}</b><span>${esc([p.tm, p.r].filter(Boolean).join(' · '))}</span></div>${last ? (seen(n) ? `<span class="rd ok">${L('읽음', 'Read')}</span>` : `<span class="rd">${L('안 읽음', 'Unread')}</span>`) : ''}</div>`; }).join('')}</div>`
+  });
+}
 function renderRoom() {
   const c = chObj(S.ch); if (!c) return;
   const r = $('#room');
   const e = splitEmoji(c.n);
   r.innerHTML = `<div class="rh"><button class="back" aria-label="${L('뒤로', 'Back')}">${ic('back')}</button>
-      <div class="ttl"><b>${esc(c.n)}</b><span>${esc(c.de || (c.mc ? L(`${c.mc}명`, `${c.mc} people`) : ''))}</span></div>
+      <button class="ttl" data-mem aria-label="${L('이 방 사람 보기', 'See who is in this room')}"><b><span class="tn">${esc(c.n)}</span>${c.mc ? `<em class="mc">${c.mc}</em>` : ''}</b><span>${esc(c.de || (c.mc ? L(`${c.mc}명`, `${c.mc} people`) : ''))}</span></button>
       ${trBtn()}<button class="rb" data-mute aria-label="${L('알림', 'Notifications')}">${ic(muted(c.id) && !c.ann ? 'belloff' : 'bell')}</button></div>
     <div id="msgs"></div>
     <div class="cmp" id="cmp" style="position:relative"></div>`;
@@ -897,6 +911,7 @@ function renderRoom() {
   if (!WIDE() || S.tab !== 'chat') { r.classList.add('enter'); requestAnimationFrame(() => requestAnimationFrame(() => r.classList.remove('enter'))); }
   else r.classList.remove('enter');
   $('.back', r).onclick = roomBack;
+  $('[data-mem]', r).onclick = () => openMembers(c);
   $('[data-mute]', r).onclick = () => {
     if (c.ann) { toast(L('공지 알림은 끌 수 없어요', 'Announcements are always on')); return; }
     toggleMute(c.id, !muted(c.id));

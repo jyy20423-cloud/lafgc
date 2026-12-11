@@ -726,3 +726,22 @@ html[data-theme=dark] .urc{color:#FFC93C}
 .bk-box.pager .sl.zm{overflow:auto;-webkit-overflow-scrolling:touch}
 .bk-ui .nx svg{transform:scaleX(-1)}
 .bk-box.pager.two .sl{scroll-snap-align:none}.bk-box.pager.two .sl:nth-child(odd){scroll-snap-align:start}
+
+/* 방 인원 · 사람 목록 */
+.rh button.ttl{text-align:left;padding:2px 4px;border-radius:10px;background:none;border:0;color:inherit}
+.rh .ttl b{display:flex;align-items:baseline;gap:6px}
+.rh .ttl b .tn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.rh .ttl .mc{flex:none;font-style:normal;font-size:14px;font-weight:600;color:var(--mut)}
+.mem-t{margin:0 0 10px;font-size:14px;color:var(--ink2);word-break:keep-all}
+.mem-t b{color:#E8A400}
+.mem-r{display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}
+.mem-r:last-child{border-bottom:0}
+.mem-r .av{width:40px;height:40px;border-radius:13px;font-size:15px}
+.mem-r .tx{flex:1;min-width:0}
+.mem-r .tx b{display:block;font-size:15px;font-weight:700}
+.mem-r .tx b small{font-size:11px;font-weight:700;color:var(--brand);margin-left:2px}
+.mem-r .tx span{display:block;font-size:12.5px;color:var(--mut)}
+.mem-r .rd{flex:none;font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;background:#FFF4D6;color:#A66F00}
+.mem-r .rd.ok{background:var(--chip, rgba(120,130,160,.12));color:var(--mut)}
+html[data-theme=dark] .mem-r .rd:not(.ok){background:rgba(255,201,60,.16);color:#FFC93C}
+@media (prefers-color-scheme:dark){html:not([data-theme=light]) .mem-r .rd:not(.ok){background:rgba(255,201,60,.16);color:#FFC93C}}
