@@ -723,95 +723,144 @@ function hexMix_(hex, t) { // 흰색과 섞기 (t=0 원래색, 1 흰색)
   return '#' + f(r) + f(g) + f(b);
 }
 
+/* 한 장(US Letter)에 맞추기: 내용 양을 미리 계산해서 단계(0~3)를 고르고, 그래도 넘치면 한 단계 더 줄여서 다시 만듦 */
+var PDF_LV = [
+  { mt: 40, mb: 36, ml: 50, body: 10.5, lh: 1.15, after: 3, sec: 14, title: 20, dept: 10.5, logo: 32, sig: 44, pad: 5, info: 10.5 },
+  { mt: 34, mb: 32, ml: 46, body: 10, lh: 1.08, after: 2, sec: 11, title: 18, dept: 10, logo: 28, sig: 38, pad: 4, info: 10 },
+  { mt: 30, mb: 28, ml: 42, body: 9.5, lh: 1.0, after: 1.5, sec: 8, title: 16, dept: 9.5, logo: 24, sig: 32, pad: 3, info: 9.5 },
+  { mt: 26, mb: 24, ml: 38, body: 9, lh: 1.0, after: 1, sec: 6, title: 15, dept: 9, logo: 22, sig: 28, pad: 2, info: 9 }
+];
+function textW_(s, size) { // 글자 폭 대략 계산 (한글 1em, 영문·숫자 0.56em)
+  var w = 0; s = String(s || '');
+  for (var i = 0; i < s.length; i++) { var c = s.charCodeAt(i); w += c > 0x2E80 ? 1 : c === 32 ? 0.3 : 0.56; }
+  return w * size;
+}
+function estHeight_(m, L) {
+  var W = 612 - L.ml * 2, LH = 1.45; // Noto Sans KR 기본 줄 높이 ≈ 1.45em
+  var lineH = function (size) { return size * LH * L.lh; };
+  var h = L.logo + 10;                                         // 머리
+  h += lineH(L.dept) + lineH(L.title) + lineH(L.body) + 10 + 6; // 제목 + 색 띠
+  var infoW = W - 70;
+  [mtDate(m.date), m.title, m.att.join(', '), m.abs.join(', ')].forEach(function (t, i) {
+    if (i === 1 && !t) return;
+    h += Math.max(1, Math.ceil(textW_(t || '—', L.info) / infoW)) * lineH(L.info) + L.pad * 2;
+  });
+  h += L.sec + lineH(11) + 4;                                  // 회의 내용 제목
+  mtLines(m.delta).forEach(function (Ln) {
+    var size = Ln.b.header == 1 ? L.body + 3.5 : Ln.b.header == 2 ? L.body + 1.5 : L.body;
+    var ind = (+Ln.b.indent || 0) * 16 + (Ln.mk ? 16 : 0);
+    var t = Ln.segs.map(function (x) { return x.t; }).join('');
+    h += Math.max(1, Math.ceil(textW_(t, size) / (W - ind))) * lineH(size) + L.after + (Ln.b.header ? L.sec / 2 : 0);
+  });
+  var c = m.comments || {};
+  if ((c.items && c.items.length) || c.g) {
+    h += L.sec + lineH(11) + 4;
+    (c.items || []).forEach(function (x) { h += lineH(8.5) + Math.ceil(textW_(x.t, L.body) / (W - 60)) * lineH(L.body) + L.pad * 2; });
+    if (c.g) h += Math.ceil(textW_(c.g, L.body) / (W - 60)) * lineH(L.body) + L.pad * 2;
+  }
+  h += L.sec + lineH(11) + 4;                                  // 서명 제목
+  h += lineH(8.5) + L.sig + 8 + lineH(10.5) + lineH(8) + L.pad * 8; // 서명 표
+  return h;
+}
+function pdfPages_(blob) {
+  var s = blob.getDataAsString('ISO-8859-1');
+  var n = (s.match(/\/Type\s*\/Page(?![s\w])/g) || []).length;
+  return n || 1;
+}
 function buildPdf_(m) {
-  var s = settings_(), A = DocumentApp.Attribute;
+  var avail = function (L) { return 792 - L.mt - L.mb - 16; }; // 16 = 꼬리말
+  var lv = 0;
+  while (lv < PDF_LV.length - 1 && estHeight_(m, PDF_LV[lv]) > avail(PDF_LV[lv])) lv++;
+  var blob = buildPdfAt_(m, PDF_LV[lv]);
+  if (lv < PDF_LV.length - 1 && pdfPages_(blob) > 1) blob = buildPdfAt_(m, PDF_LV[lv + 1]);
+  return blob;
+}
+function buildPdfAt_(m, L) {
+  var s = settings_(), A = DocumentApp.Attribute, H = DocumentApp.HorizontalAlignment;
   var color = (dept_(m.dept) || {}).color || '#2563EB';
-  var doc = DocumentApp.create('회의록-임시-' + m.id);
+  var name = pdfName_(m).replace(/\.pdf$/, '');
+  var doc = DocumentApp.create(name);
   var file = DriveApp.getFileById(doc.getId());
+  var at = function (o) { var r = {}; Object.keys(o).forEach(function (k) { r[A[k]] = o[k]; }); return r; };
+  var LH = L.lh;
   try {
     var body = doc.getBody();
-    body.setPageWidth(612).setPageHeight(792).setMarginTop(40).setMarginBottom(40).setMarginLeft(54).setMarginRight(54);
-    var normal = {}; normal[A.FONT_FAMILY] = FONT; normal[A.FONT_SIZE] = 10.5; normal[A.FOREGROUND_COLOR] = '#000000'; normal[A.LINE_SPACING] = 1.25;
-    body.setHeadingAttributes(DocumentApp.ParagraphHeading.NORMAL, normal);
-    var W = 504; // 본문 폭 (pt)
+    body.setPageWidth(612).setPageHeight(792).setMarginTop(L.mt).setMarginBottom(L.mb).setMarginLeft(L.ml).setMarginRight(L.ml);
+    body.setHeadingAttributes(DocumentApp.ParagraphHeading.NORMAL, at({ FONT_FAMILY: FONT, FONT_SIZE: L.body, FOREGROUND_COLOR: '#000000', LINE_SPACING: LH, SPACING_BEFORE: 0, SPACING_AFTER: 0 }));
+    var W = 612 - L.ml * 2;
+    var P0 = at({ SPACING_BEFORE: 0, SPACING_AFTER: 0, LINE_SPACING: LH, INDENT_FIRST_LINE: 0, INDENT_START: 0 });
 
     // ① 머리 — 로고 · 교회 이름
     var head = body.appendTable([['', '']]);
-    noBorder_(head);
-    head.setColumnWidth(0, 250).setColumnWidth(1, W - 250);
+    head.setBorderWidth(0).setColumnWidth(0, W * 0.55).setColumnWidth(1, W * 0.45);
+    var c0 = head.getCell(0, 0), c1 = head.getCell(0, 1);
+    pad0_(c0); pad0_(c1); c1.setVerticalAlignment(DocumentApp.VerticalAlignment.CENTER);
     var lb = logoBlob_();
-    var c0 = head.getCell(0, 0); pad_(c0, 0);
-    if (lb) { var sz = pngSize_(lb), img = c0.getChild(0).asParagraph().appendInlineImage(lb); img.setHeight(36).setWidth(Math.round(36 * sz.w / sz.h)); }
-    else c0.getChild(0).asParagraph().appendText(s['교회 이름'] || 'LA 나성순복음교회').setBold(true).setFontSize(14);
-    var c1 = head.getCell(0, 1); pad_(c1, 0); c1.setVerticalAlignment(DocumentApp.VerticalAlignment.CENTER);
-    var hp = c1.getChild(0).asParagraph(); hp.setAlignment(DocumentApp.HorizontalAlignment.RIGHT);
-    hp.appendText('LA FULL GOSPEL CHURCH').setFontSize(7.5).setForegroundColor('#7A8494').setBold(true);
-    c1.appendParagraph('제직회의록 · Minutes').setAlignment(DocumentApp.HorizontalAlignment.RIGHT).editAsText().setFontSize(8.5).setForegroundColor('#7A8494');
+    if (lb) { var sz = pngSize_(lb); c0.getChild(0).asParagraph().appendInlineImage(lb).setHeight(L.logo).setWidth(Math.round(L.logo * sz.w / sz.h)); }
+    else c0.getChild(0).asParagraph().appendText(s['교회 이름'] || 'LA 나성순복음교회');
+    var hp = c1.getChild(0).asParagraph(); hp.setAlignment(H.RIGHT);
+    hp.appendText('LA FULL GOSPEL CHURCH\n제직회의록 · Minutes').setAttributes(at({ FONT_SIZE: 7.5, FOREGROUND_COLOR: '#7A8494', BOLD: false }));
 
     // ② 제목
     var first = body.getChild(0);
-    var t1 = body.appendParagraph(m.dept); t1.setSpacingBefore(18).setSpacingAfter(0);
-    t1.editAsText().setFontSize(11).setBold(true).setForegroundColor(color);
-    var t2 = body.appendParagraph('제직회의록'); t2.setSpacingBefore(0).setSpacingAfter(2);
-    t2.editAsText().setFontSize(22).setBold(true).setForegroundColor('#000000');
-    var sub = mtDate(m.date) + (m.title ? '   ·   ' + m.title : '');
-    var t3 = body.appendParagraph(sub); t3.setSpacingAfter(10);
-    t3.editAsText().setFontSize(10.5).setForegroundColor('#3D4757');
-    var bar = body.appendTable([['']]); noBorder_(bar); bar.setColumnWidth(0, W);
-    var bc = bar.getCell(0, 0); bc.setBackgroundColor(color); pad_(bc, 0);
-    bc.getChild(0).asParagraph().setLineSpacing(0.5).editAsText().setText(' '); bc.getChild(0).asParagraph().editAsText().setFontSize(2);
+    var t1 = body.appendParagraph(m.dept); t1.setAttributes(P0); t1.setSpacingBefore(L.sec);
+    t1.editAsText().setAttributes(at({ FONT_SIZE: L.dept, BOLD: true, FOREGROUND_COLOR: color }));
+    var t2 = body.appendParagraph('제직회의록'); t2.setAttributes(P0);
+    t2.editAsText().setAttributes(at({ FONT_SIZE: L.title, BOLD: true, FOREGROUND_COLOR: '#000000' }));
+    var t3 = body.appendParagraph(mtDate(m.date) + (m.title ? '   ·   ' + m.title : '')); t3.setAttributes(P0); t3.setSpacingAfter(6);
+    t3.editAsText().setAttributes(at({ FONT_SIZE: L.body, FOREGROUND_COLOR: '#3D4757', BOLD: false }));
+    var bar = body.appendTable([['']]); bar.setBorderWidth(0).setColumnWidth(0, W);
+    var bc = bar.getCell(0, 0); bc.setBackgroundColor(color); pad0_(bc);
+    var bp = bc.getChild(0).asParagraph(); bp.setAttributes(P0); bp.setLineSpacing(0.5); bp.editAsText().setText(' '); bp.editAsText().setFontSize(2);
 
     // ③ 회의 정보
     var info = [['회의 일시', mtDate(m.date)]];
     if (m.title) info.push(['회의 제목', m.title]);
-    info.push(['참석 ' + m.att.length + '명', m.att.join(', ') || '—']);
-    info.push(['불참 ' + m.abs.length + '명', m.abs.join(', ') || '—']);
-    gap_(body, 8);
+    info.push(['참석 ' + m.att.length + '명', m.att.join(', ') || '—'], ['불참 ' + m.abs.length + '명', m.abs.join(', ') || '—']);
+    var gp = body.appendParagraph(' '); gp.setAttributes(P0); gp.editAsText().setFontSize(Math.max(2, L.pad));
     var it = body.appendTable(info);
-    it.setBorderColor('#D5DBE3').setBorderWidth(0.5);
-    it.setColumnWidth(0, 78).setColumnWidth(1, W - 78);
+    it.setBorderColor('#D5DBE3').setBorderWidth(0.5).setColumnWidth(0, 70).setColumnWidth(1, W - 70);
     var cm = commentMap_(m.comments);
+    var LBL = at({ FONT_SIZE: L.info - 1.5, BOLD: true, FOREGROUND_COLOR: '#3D4757' }), VAL = at({ FONT_SIZE: L.info, BOLD: false, FOREGROUND_COLOR: '#000000' });
     for (var i = 0; i < info.length; i++) {
       var a = it.getCell(i, 0), b = it.getCell(i, 1);
-      a.setBackgroundColor('#F2F4F7'); pad_(a, 6); pad_(b, 6);
-      a.editAsText().setFontSize(9).setBold(true).setForegroundColor('#3D4757');
-      b.editAsText().setFontSize(10.5).setForegroundColor('#000000');
+      a.setBackgroundColor('#F2F4F7'); padC_(a, L.pad); padC_(b, L.pad);
+      a.getChild(0).asParagraph().setAttributes(P0); b.getChild(0).asParagraph().setAttributes(P0);
+      a.editAsText().setAttributes(LBL); b.editAsText().setAttributes(VAL);
       var key = /^참석/.test(info[i][0]) ? 'att' : /^불참/.test(info[i][0]) ? 'abs' : '';
       if (key && cm[key]) supMark_(b.getChild(0).asParagraph(), cm[key].n);
     }
 
     // ④ 회의 내용
-    sectionTitle_(body, '회의 내용', color);
+    sectionTitle_(body, '회의 내용', color, L, P0, at);
     var lines = mtLines(m.delta);
-    if (!lines.length) body.appendParagraph('(내용 없음)').editAsText().setForegroundColor('#7A8494');
-    lines.forEach(function (L, idx) {
-      var mk = L.mk ? L.mk + '  ' : '';
-      var text = L.segs.map(function (x) { return x.t; }).join('');
+    if (!lines.length) body.appendParagraph('(내용 없음)').setAttributes(P0);
+    var SZ = { small: L.body - 1.5, large: L.body + 2.5, huge: L.body + 5 };
+    lines.forEach(function (Ln, idx) {
+      var mk = Ln.mk ? Ln.mk + '  ' : '';
+      var text = Ln.segs.map(function (x) { return x.t; }).join('');
       var p = body.appendParagraph(mk + text);
-      var lv = +L.b.indent || 0;
-      p.setSpacingBefore(0).setSpacingAfter(3).setLineSpacing(1.3);
-      if (L.mk) p.setIndentFirstLine(lv * 18).setIndentStart(lv * 18 + 17);
-      else p.setIndentFirstLine(lv * 18).setIndentStart(lv * 18);
-      if (L.b.align === 'center') p.setAlignment(DocumentApp.HorizontalAlignment.CENTER);
-      else if (L.b.align === 'right') p.setAlignment(DocumentApp.HorizontalAlignment.RIGHT);
-      else if (L.b.align === 'justify') p.setAlignment(DocumentApp.HorizontalAlignment.JUSTIFY);
+      var lv = +Ln.b.indent || 0;
+      var pa = { SPACING_BEFORE: Ln.b.header ? L.sec / 2 : 0, SPACING_AFTER: L.after, LINE_SPACING: LH, INDENT_FIRST_LINE: lv * 16, INDENT_START: lv * 16 + (Ln.mk ? 16 : 0) };
+      if (Ln.b.align === 'center') pa.HORIZONTAL_ALIGNMENT = H.CENTER;
+      else if (Ln.b.align === 'right') pa.HORIZONTAL_ALIGNMENT = H.RIGHT;
+      else if (Ln.b.align === 'justify') pa.HORIZONTAL_ALIGNMENT = H.JUSTIFY;
+      p.setAttributes(at(pa));
       var tx = p.editAsText(), all = (mk + text).length;
-      if (all) { tx.setFontSize(0, all - 1, 10.5); tx.setForegroundColor(0, all - 1, '#000000'); }
-      if (L.b.header == 1) { p.setSpacingBefore(10).setSpacingAfter(4); if (all) tx.setFontSize(0, all - 1, 14).setBold(0, all - 1, true); }
-      else if (L.b.header == 2) { p.setSpacingBefore(6).setSpacingAfter(3); if (all) tx.setFontSize(0, all - 1, 12).setBold(0, all - 1, true); }
+      var base = Ln.b.header == 1 ? L.body + 3.5 : Ln.b.header == 2 ? L.body + 1.5 : L.body;
+      if (all) tx.setAttributes(0, all - 1, at({ FONT_SIZE: base, FOREGROUND_COLOR: '#000000', BOLD: !!Ln.b.header }));
       if (mk) tx.setBold(0, mk.length - 1, true);
       var pos = mk.length;
-      L.segs.forEach(function (sg) {
-        var e = pos + sg.t.length - 1, a2 = sg.a || {};
-        if (e >= pos) {
-          if (a2.bold) tx.setBold(pos, e, true);
-          if (a2.italic) tx.setItalic(pos, e, true);
-          if (a2.underline) tx.setUnderline(pos, e, true);
-          if (a2.strike) tx.setStrikethrough(pos, e, true);
-          if (a2.color && /^#[0-9a-f]{6}$/i.test(a2.color)) tx.setForegroundColor(pos, e, a2.color);
-          if (a2.background && /^#[0-9a-f]{6}$/i.test(a2.background)) tx.setBackgroundColor(pos, e, a2.background);
-          if (a2.size) tx.setFontSize(pos, e, { small: 9, large: 13, huge: 16 }[a2.size] || 10.5);
-        }
+      Ln.segs.forEach(function (sg) {
+        var e = pos + sg.t.length - 1, a2 = sg.a || {}, o = {};
+        if (a2.bold) o.BOLD = true;
+        if (a2.italic) o.ITALIC = true;
+        if (a2.underline) o.UNDERLINE = true;
+        if (a2.strike) o.STRIKETHROUGH = true;
+        if (a2.color && /^#[0-9a-f]{6}$/i.test(a2.color)) o.FOREGROUND_COLOR = a2.color;
+        if (a2.background && /^#[0-9a-f]{6}$/i.test(a2.background)) o.BACKGROUND_COLOR = a2.background;
+        if (a2.size && SZ[a2.size]) o.FONT_SIZE = SZ[a2.size];
+        if (e >= pos && Object.keys(o).length) tx.setAttributes(pos, e, at(o));
         pos = e + 1;
       });
       if (cm['ln:' + idx]) supMark_(p, cm['ln:' + idx].n);
@@ -820,25 +869,26 @@ function buildPdf_(m) {
     // ⑤ 담임목사 코멘트
     var cms = m.comments || { items: [] };
     if ((cms.items && cms.items.length) || cms.g) {
-      sectionTitle_(body, '담임목사 코멘트', '#B7791F');
+      sectionTitle_(body, '담임목사 코멘트', '#B7791F', L, P0, at);
       var rows = [];
       (cms.items || []).forEach(function (x, k) { rows.push([circled_(k + 1), (labelOf_(x.k) + (x.q ? '  “' + x.q + '”' : '')) + '\n' + x.t]); });
       if (cms.g) rows.push(['전체', cms.g]);
       var ct = body.appendTable(rows);
-      ct.setBorderColor('#F0DFA8').setBorderWidth(0.5).setColumnWidth(0, 40).setColumnWidth(1, W - 40);
+      ct.setBorderColor('#F0DFA8').setBorderWidth(0.5).setColumnWidth(0, 36).setColumnWidth(1, W - 36);
       rows.forEach(function (r, k) {
         var x0 = ct.getCell(k, 0), x1 = ct.getCell(k, 1);
-        x0.setBackgroundColor('#FFF6DA'); x1.setBackgroundColor('#FFFBEF'); pad_(x0, 6); pad_(x1, 6);
-        x0.editAsText().setFontSize(9.5).setBold(true).setForegroundColor('#8A5A00');
-        x0.getChild(0).asParagraph().setAlignment(DocumentApp.HorizontalAlignment.CENTER);
-        var tx2 = x1.editAsText(); tx2.setFontSize(10.5).setForegroundColor('#000000');
+        x0.setBackgroundColor('#FFF6DA'); x1.setBackgroundColor('#FFFBEF'); padC_(x0, L.pad); padC_(x1, L.pad);
+        x0.getChild(0).asParagraph().setAttributes(P0); x0.getChild(0).asParagraph().setAlignment(H.CENTER);
+        x0.editAsText().setAttributes(at({ FONT_SIZE: L.body - 1, BOLD: true, FOREGROUND_COLOR: '#8A5A00' }));
+        for (var q = 0; q < x1.getNumChildren(); q++) x1.getChild(q).asParagraph().setAttributes(P0);
+        var tx2 = x1.editAsText(); tx2.setAttributes(at({ FONT_SIZE: L.body, FOREGROUND_COLOR: '#000000' }));
         var nl = r[1].indexOf('\n');
-        if (nl > 0) tx2.setFontSize(0, nl - 1, 8.5).setForegroundColor(0, nl - 1, '#7A6A3A');
+        if (nl > 0) tx2.setAttributes(0, nl - 1, at({ FONT_SIZE: L.body - 2, FOREGROUND_COLOR: '#7A6A3A' }));
       });
     }
 
     // ⑥ 서명
-    sectionTitle_(body, '서명', color);
+    sectionTitle_(body, '서명', color, L, P0, at);
     var ps = m.status === ST.DONE ? getImg_(sys_('pastorSig')) : '';
     var sigs = [
       { role: '서기', name: m.sec, img: m.secSig, date: m.submitted ? m.submitted.slice(0, 10) : '' },
@@ -847,28 +897,31 @@ function buildPdf_(m) {
     ];
     var st = body.appendTable([sigs.map(function (x) { return x.role; }), ['', '', ''], sigs.map(function (x) { return x.name || ''; }), sigs.map(function (x) { return x.date ? '서명일 ' + x.date : ''; })]);
     st.setBorderColor('#D5DBE3').setBorderWidth(0.5);
+    var CEN = at({ SPACING_BEFORE: 0, SPACING_AFTER: 0, LINE_SPACING: 1, HORIZONTAL_ALIGNMENT: H.CENTER });
     for (var c = 0; c < 3; c++) {
       st.setColumnWidth(c, W / 3);
       var r0 = st.getCell(0, c), r1 = st.getCell(1, c), r2 = st.getCell(2, c), r3 = st.getCell(3, c);
-      r0.setBackgroundColor('#F2F4F7'); [r0, r1, r2, r3].forEach(function (x) { pad_(x, 5); x.getChild(0).asParagraph().setAlignment(DocumentApp.HorizontalAlignment.CENTER); });
-      r0.editAsText().setFontSize(9).setBold(true).setForegroundColor('#3D4757');
-      r2.editAsText().setFontSize(11).setBold(true).setForegroundColor('#000000');
-      r3.editAsText().setFontSize(8).setForegroundColor('#7A8494');
+      r0.setBackgroundColor('#F2F4F7');
+      [r0, r1, r2, r3].forEach(function (x) { padC_(x, Math.max(2, L.pad - 1)); x.getChild(0).asParagraph().setAttributes(CEN); });
+      r0.editAsText().setAttributes(at({ FONT_SIZE: 8.5, BOLD: true, FOREGROUND_COLOR: '#3D4757' }));
+      r2.editAsText().setAttributes(at({ FONT_SIZE: L.body + 0.5, BOLD: true, FOREGROUND_COLOR: '#000000' }));
+      r3.editAsText().setAttributes(at({ FONT_SIZE: 7.5, FOREGROUND_COLOR: '#7A8494' }));
       var ib = imgBlob_(sigs[c].img, 'sig.png'), p1 = r1.getChild(0).asParagraph();
-      p1.setSpacingBefore(4).setSpacingAfter(4);
-      if (ib) { var z = pngSize_(ib), hh = 46, ww = Math.round(hh * z.w / z.h); if (ww > 150) { ww = 150; hh = Math.round(150 * z.h / z.w); } p1.appendInlineImage(ib).setWidth(ww).setHeight(hh); }
-      else p1.appendText('\n').setFontSize(22);
+      if (ib) { var z = pngSize_(ib), hh = L.sig, ww = Math.round(hh * z.w / z.h); if (ww > W / 3 - 16) { ww = Math.round(W / 3 - 16); hh = Math.round(ww * z.h / z.w); } p1.appendInlineImage(ib).setWidth(ww).setHeight(hh); }
+      else { p1.appendText(' ').setFontSize(Math.round(L.sig * 0.7)); }
     }
 
     // ⑦ 꼬리말
     var foot = doc.addFooter();
     var fp = foot.getChild(0).asParagraph();
-    fp.appendText((s['교회 이름'] || 'LA 나성순복음교회') + '  ·  ' + m.dept + ' 제직회의록  ·  ' + mtDate(m.date)).setFontSize(7.5).setForegroundColor('#8A93A3');
-    fp.setAlignment(DocumentApp.HorizontalAlignment.CENTER);
+    fp.appendText((s['교회 이름'] || 'LA 나성순복음교회') + '  ·  ' + m.dept + ' 제직회의록  ·  ' + mtDate(m.date)).setAttributes(at({ FONT_SIZE: 7, FOREGROUND_COLOR: '#8A93A3' }));
+    fp.setAlignment(H.CENTER);
 
     if (first && first.getType() === DocumentApp.ElementType.PARAGRAPH && !first.asParagraph().getText()) { try { first.removeFromParent(); } catch (e) { } }
+    var last = body.getChild(body.getNumChildren() - 1);
+    if (last.getType() === DocumentApp.ElementType.PARAGRAPH && !last.asParagraph().getText()) { last.asParagraph().setAttributes(P0); last.asParagraph().editAsText().setText(' '); last.asParagraph().editAsText().setFontSize(1); }
     body.editAsText().setFontFamily(FONT);
-    for (var q = 0; q < body.getNumChildren(); q++) { var ch = body.getChild(q); if (ch.getType() === DocumentApp.ElementType.TABLE) ch.asTable().editAsText().setFontFamily(FONT); }
+    for (var q2 = 0; q2 < body.getNumChildren(); q2++) { var ch = body.getChild(q2); if (ch.getType() === DocumentApp.ElementType.TABLE) ch.asTable().editAsText().setFontFamily(FONT); }
     foot.editAsText().setFontFamily(FONT);
     doc.saveAndClose();
     return file.getAs('application/pdf').setName(pdfName_(m));
@@ -876,20 +929,19 @@ function buildPdf_(m) {
     try { file.setTrashed(true); } catch (e) { }
   }
 }
-function noBorder_(t) { t.setBorderWidth(0); return t; }
-function pad_(cell, p) { cell.setPaddingTop(p).setPaddingBottom(p).setPaddingLeft(p ? p + 2 : 0).setPaddingRight(p ? p + 2 : 0); }
-function gap_(body, pt) { var g = body.appendParagraph(''); g.setSpacingBefore(0).setSpacingAfter(0).setLineSpacing(1); g.editAsText().setText(' '); g.editAsText().setFontSize(pt); }
-function sectionTitle_(body, text, color) {
+function pad0_(cell) { cell.setPaddingTop(0).setPaddingBottom(0).setPaddingLeft(0).setPaddingRight(0); }
+function padC_(cell, p) { cell.setPaddingTop(p).setPaddingBottom(p).setPaddingLeft(p + 3).setPaddingRight(p + 3); }
+function sectionTitle_(body, text, color, L, P0, at) {
   var p = body.appendParagraph('■  ' + text);
-  p.setSpacingBefore(16).setSpacingAfter(6);
+  p.setAttributes(P0); p.setSpacingBefore(L.sec).setSpacingAfter(Math.max(2, L.sec / 3));
   var t = p.editAsText();
-  t.setFontSize(12).setBold(true).setForegroundColor('#000000');
-  t.setForegroundColor(0, 0, color).setFontSize(0, 0, 9);
+  t.setAttributes(at({ FONT_SIZE: L.body + 1, BOLD: true, FOREGROUND_COLOR: '#000000' }));
+  t.setAttributes(0, 0, at({ FOREGROUND_COLOR: color, FONT_SIZE: L.body - 2 }));
 }
 function circled_(n) { return n <= 20 ? String.fromCharCode(0x2460 + n - 1) : '(' + n + ')'; }
 function supMark_(p, n) {
   var t = p.appendText(' ' + circled_(n));
-  t.setForegroundColor('#B7791F').setBold(true).setFontSize(9);
+  t.setForegroundColor('#B7791F').setBold(true).setFontSize(8.5);
 }
 function commentMap_(c) {
   var o = {};
