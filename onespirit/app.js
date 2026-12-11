@@ -3,7 +3,7 @@
 (() => {
 'use strict';
 
-const VERSION = '2026.12.10t';
+const VERSION = '2026.12.10u';
 const FB = 'https://www.gstatic.com/firebasejs/10.14.1/';
 const LS = { auth: 'os.auth', lang: 'os.lang', read: 'os.read', cache: 'os.cache', ptok: 'os.ptok' };
 const WD = { ko: ['주일', '월', '화', '수', '목', '금', '토'], en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] };
@@ -165,7 +165,17 @@ function initial(name) {
   if (t.length >= 2) n = t;
   return n.length > 2 ? n.slice(-2) : n;
 }
-function avatar(name, cls) { return `<div class="av${cls ? ' ' + cls : ''}" style="background:${color(name)}">${esc(initial(name))}</div>`; }
+let phMap = null, phFor = null;
+function photoOf(name) {
+  const st = S.meta && S.meta.staff;
+  if (phFor !== st) { phFor = st; phMap = {}; (st || []).forEach(p => { if (p.ph) phMap[p.n] = p.ph; }); }
+  return phMap[name] || '';
+}
+// 네모 프로필: 사진이 있으면 사진, 없거나 못 불러오면 이름
+function avatar(name, cls) {
+  const ph = photoOf(name);
+  return `<div class="av${cls ? ' ' + cls : ''}${ph ? ' ph' : ''}" style="background:${color(name)}">${esc(initial(name))}${ph ? `<img src="${imgUrl(ph, 240)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}</div>`;
+}
 function splitEmoji(n) {
   const m = String(n || '').match(/^(\p{Extended_Pictographic}(?:️|‍\p{Extended_Pictographic})*)\s*(.*)$/u);
   return m ? { e: m[1], n: m[2] || m[1] } : { e: '', n: String(n || '') };
@@ -1098,6 +1108,41 @@ async function sendMsg(x, img, reply) {
     if (S.ch === c) renderMsgs();
     toast(e.message, true);
   }
+}
+// 프로필용: 가운데를 정사각형으로 잘라 작게
+async function squareImg(file, side) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+    const w = img.naturalWidth, h = img.naturalHeight, m = Math.min(w, h), out = Math.min(side || 400, m);
+    const cv = document.createElement('canvas'); cv.width = cv.height = out;
+    const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, out, out);
+    g.drawImage(img, (w - m) / 2, (h - m) / 2, m, m, 0, 0, out, out);
+    return cv.toDataURL('image/jpeg', 0.85);
+  } finally { URL.revokeObjectURL(url); }
+}
+function openAvatar() {
+  const has = !!photoOf(me());
+  const pn = openSheet({
+    title: L('프로필 사진', 'Profile photo'),
+    body: `<div class="avp">${avatar(me(), 'xl')}</div><p class="avp-t">${L('채팅 · 스텝 목록에서 내 이름 앞 네모에 보여요.', 'Shown next to your name in chats and the staff list.')}</p>
+      <input type="file" accept="image/*" id="avF" hidden>`,
+    foot: `${has ? `<button class="btn danger" data-rm style="flex:0 0 auto;padding:0 16px">${L('지우기', 'Remove')}</button>` : ''}<button class="btn pri" data-pick>${ic('img')} ${has ? L('사진 바꾸기', 'Change photo') : L('사진 고르기', 'Choose photo')}</button>`
+  });
+  const done = r => { S.meta = r.meta; phFor = null; saveCache(); closeSheet(); renderView(false); if (S.ch && !$('#room').hidden) renderMsgs(); };
+  const f = $('#avF', pn), pick = $('[data-pick]', pn);
+  pick.onclick = () => f.click();
+  f.onchange = async () => {
+    const file = f.files && f.files[0]; if (!file) return;
+    pick.disabled = true; pick.innerHTML = '<span class="spin"></span>';
+    try { done(await api('avatar', { img: await squareImg(file, 400) }, { timeout: 60000 })); toast(L('프로필 사진을 바꿨어요', 'Profile photo updated')); }
+    catch (e) { toast(e.message, true); pick.disabled = false; pick.innerHTML = `${ic('img')} ${L('사진 고르기', 'Choose photo')}`; }
+  };
+  const rm = $('[data-rm]', pn);
+  if (rm) rm.onclick = async () => {
+    rm.disabled = true;
+    try { done(await api('avatar', { del: 1 })); toast(L('사진을 지웠어요', 'Photo removed')); } catch (e) { toast(e.message, true); rm.disabled = false; }
+  };
 }
 async function resize(file, maxSide) {
   const url = URL.createObjectURL(file);
@@ -2287,7 +2332,7 @@ function vMore() {
   }[ps];
   const chs = S.meta.chs || [];
   v.innerHTML = `<div class="wrap">
-    <div class="card me-card">${avatar(m.n)}<div><b>${esc(m.n)}</b><span>${esc([m.tm, m.r].filter(Boolean).join(' · '))}${m.a ? ' · ' + L('관리자', 'Coordinator') : ''}</span></div></div>
+    <div class="card me-card"><button class="av-btn" data-av aria-label="${L('프로필 사진 바꾸기', 'Change profile photo')}">${avatar(m.n)}<span class="av-cam">${ic('img')}</span></button><div><b>${esc(m.n)}</b><span>${esc([m.tm, m.r].filter(Boolean).join(' · '))}${m.a ? ' · ' + L('관리자', 'Coordinator') : ''}</span></div></div>
     <div class="sec-t">${L('알림', 'Notifications')}</div>
     <div class="card">
       <div class="li">${ic('bell')}<div class="tx">${L('푸시 알림', 'Push notifications')}<small>${stTxt}</small></div>
@@ -2314,6 +2359,7 @@ function vMore() {
     </div>
     <div class="ver">ONE SPIRIT 2027 · ${esc(L(S.app ? S.app.event : '', S.app ? S.app.eventEn : ''))}<br>${L('나성순복음교회 교육국', 'LA Full Gospel Church · Education')} · v${VERSION}</div>
   </div>`;
+  const avb = $('[data-av]', v); if (avb) avb.onclick = openAvatar;
   const pb = $('[data-push]', v); if (pb) pb.onclick = () => enablePush(pb);
   $$('[data-install]', v).forEach(b => b.onclick = openInstall);
   const tb = $('[data-test]', v); if (tb) tb.onclick = async () => {

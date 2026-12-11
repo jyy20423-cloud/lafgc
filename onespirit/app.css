@@ -700,5 +700,15 @@ html[data-theme=dark] .urc{color:#FFC93C}
 .trm-p{margin-top:10px!important}
 
 /* 안내책자 NEW */
-#tabs .bd.nw{background:var(--brand);font-size:9.5px;letter-spacing:.03em;padding:0 5px}
+#tabs .bd.nw{background:var(--brand);font-size:8.5px;letter-spacing:.02em;padding:0 4px;left:calc(50% + 1px)}
 .fchips button.nw::after{content:'NEW';display:inline-grid;place-items:center;height:16px;padding:0 5px;margin-left:5px;border-radius:8px;background:var(--danger);color:#fff;font-size:9.5px;font-weight:800;vertical-align:1px}
+
+/* 프로필 사진 */
+.av{position:relative;overflow:hidden}
+.av.ph img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:var(--card)}
+.av-btn{position:relative;padding:0;border:0;background:none;flex:none;border-radius:18px}
+.av-cam{position:absolute;right:-4px;bottom:-4px;width:24px;height:24px;border-radius:12px;background:var(--card);border:1px solid var(--line);display:grid;place-items:center;color:var(--ink2);box-shadow:0 1px 3px rgba(20,24,51,.15)}
+.av-cam svg{width:13px;height:13px}
+.avp{display:flex;justify-content:center;padding:6px 0 10px}
+.av.xl{width:120px;height:120px;border-radius:34px;font-size:40px}
+.avp-t{text-align:center;color:var(--mut);font-size:13.5px;margin:0 0 6px;word-break:keep-all}
