@@ -430,6 +430,7 @@ function md(ymd) { var p = String(ymd).split('-'); return { m: +p[1], d: +p[2], 
 function start() {
   $('#mk').src = BOOT.gh + 'mark.svg';
   if (BOOT.fatal) { page('<div class="card"><h2 class="h">설치가 필요합니다</h2><p class="muted">' + esc(BOOT.fatal) + '</p></div>'); ready(); return; }
+  if (BOOT.page === 'quick' && BOOT.id && BOOT.tk) { renderQuick({ id: BOOT.id, tk: BOOT.tk }); return; }
   if (BOOT.page === 'sign' && BOOT.id && BOOT.tk) { renderSign({ id: BOOT.id, tk: BOOT.tk }); return; }
   if (!S.tok) { renderLogin(); return; }
   call('whoami').then(function (r) {
@@ -864,6 +865,27 @@ function renderSign(p) {
   S.link = p; setAcc('#0F172A');
   topbar({ right: [{ icon: 'grid', label: '대시보드', onClick: goPastorDash }] });
   renderView(p.id, { tk: p.tk, back: null });
+}
+/* 이메일 「확인 및 서명」: 열리자마자 바로 서명 (코멘트 없이) */
+function renderQuick(p) {
+  S.link = p; setAcc('#0F172A'); bar(null);
+  topbar({ right: [{ icon: 'grid', label: '담임목사 대시보드', onClick: goPastorDash }] });
+  var box = function (inner) { page('<div class="card" style="max-width:520px;margin:6vh auto 0;text-align:center;padding:30px 22px">' + inner + '</div>'); };
+  box('<div class="spin" style="margin:10px auto 16px;width:30px;height:30px"></div><div style="font-weight:800;font-size:18px">서명하는 중…</div><p class="muted small" style="margin:6px 0 0">잠시만 기다려 주세요. (PDF도 같이 만듭니다)</p>');
+  ready();
+  call('sign', { id: p.id, tk: p.tk, sign: true }).then(function (m) {
+    setAcc(m.color);
+    var ok = '<div style="width:58px;height:58px;border-radius:50%;background:var(--okbg);color:var(--ok);display:flex;align-items:center;justify-content:center;margin:4px auto 14px">' + ic('check').replace('class="i"', 'class="i" style="width:30px;height:30px;stroke-width:2.6"') + '</div>';
+    box(ok + '<div style="font-weight:800;font-size:21px;letter-spacing:-.02em">서명이 완료되었습니다</div>' +
+      '<p class="muted" style="margin:6px 0 16px">' + esc(m.dept) + ' · ' + esc(mtDate(m.date)) + (m.title ? '<br>' + esc(m.title) : '') + '</p>' +
+      (m.pastorSig ? '<div class="sigprev" style="margin:0 auto 8px;max-width:320px"><img src="' + m.pastorSig + '" alt="서명"></div>' : '') +
+      '<p class="muted small" style="margin:0 0 18px">서명 ' + esc(m.signed) + ' · PDF가 드라이브에 저장되었습니다.</p>' +
+      '<div class="row" style="justify-content:center;flex-wrap:wrap"><button class="btn ghost" id="qv">' + ic('doc') + '회의록 보기</button><button class="btn primary" id="qc">' + ic('comment') + '코멘트 남기기</button></div>');
+    $('#qv').onclick = $('#qc').onclick = function () { renderSign(p); };
+  }).catch(function (e) {
+    box('<div style="font-weight:800;font-size:18px;margin-bottom:8px">서명하지 못했습니다</div><p class="muted">' + esc(e.message) + '</p><button class="btn primary" id="qs" style="margin-top:10px">회의록 열기</button>');
+    $('#qs').onclick = function () { renderSign(p); };
+  });
 }
 function goPastorDash() {
   if (S.who && S.who.role === 'pastor') return renderPastor();

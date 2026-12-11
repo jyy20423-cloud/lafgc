@@ -990,7 +990,12 @@ function mailShell_(m, color, intro, btn, extra) {
   if (m.title) info.push(['회의 제목', m.title]);
   info.push(['참석 ' + m.att.length + '명', m.att.join(', ') || '—']);
   var F = "font-family:'Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif;word-break:keep-all";
-  var button = btn ? '<table cellpadding="0" cellspacing="0" style="margin:6px 0 2px"><tr><td style="background:#111827;border-radius:12px"><a href="' + btn.href + '" style="display:inline-block;padding:14px 26px;color:#ffffff;text-decoration:none;font-size:16px;font-weight:700;' + F + '">' + btn.label + '</a></td></tr></table>' : '';
+  // btn: { href, label } 또는 [{ href, label, ghost }] — 버튼 여러 개
+  var btns = !btn ? [] : Array.isArray(btn) ? btn : [btn];
+  var one = function (b) {
+    return '<td style="padding:0 8px 8px 0"><table cellpadding="0" cellspacing="0"><tr><td style="' + (b.ghost ? 'background:#ffffff;border:1.5px solid #CBD3DE' : 'background:#111827') + ';border-radius:12px"><a href="' + b.href + '" style="display:inline-block;padding:14px 24px;color:' + (b.ghost ? '#111827' : '#ffffff') + ';text-decoration:none;font-size:16px;font-weight:700;' + F + '">' + b.label + '</a></td></tr></table></td>';
+  };
+  var button = btns.length ? '<table cellpadding="0" cellspacing="0" style="margin:6px 0 2px"><tr>' + btns.map(one).join('') + '</tr></table>' : '';
   var sig = function (role, name, cid, date) {
     return '<td width="33%" style="padding:6px;text-align:center;vertical-align:top;border:1px solid #E3E7ED;border-radius:10px">' +
       '<div style="font-size:12px;color:#6B7585;font-weight:700">' + role + '</div>' +
@@ -1034,10 +1039,12 @@ function sendSubmitMail_(id) {
   var to = s['담임목사 이메일'];
   if (!to) throw new Error('「설정」 시트에 담임목사 이메일이 없습니다.');
   var color = (dept_(m.dept) || {}).color || PALETTE[0];
-  var href = link_(appUrl_(), 'page=sign&id=' + encodeURIComponent(m.id) + '&tk=' + m.tk);
+  var q = 'id=' + encodeURIComponent(m.id) + '&tk=' + m.tk;
+  var href = link_(appUrl_(), 'page=quick&' + q);           // 누르면 바로 서명
+  var href2 = link_(appUrl_(), 'page=sign&' + q);           // 코멘트 남기기 화면
   var html = mailShell_(m, color,
-    '<b>' + mtEsc(m.dept) + '</b> 제직기도회 회의록이 제출되었습니다.<br>내용을 확인하신 뒤 아래 버튼을 눌러 <b>확인 및 서명</b>해 주세요. 줄마다 코멘트도 남기실 수 있습니다.',
-    { href: href, label: '확인 및 서명하기 →' });
+    '<b>' + mtEsc(m.dept) + '</b> 제직기도회 회의록이 제출되었습니다.<br><b>「확인 및 서명」</b>을 누르시면 바로 서명이 들어갑니다. 코멘트를 남기시려면 <b>「코멘트 남기기」</b>를 눌러 주세요.',
+    [{ href: href, label: '✓ 확인 및 서명' }, { href: href2, label: '코멘트 남기기', ghost: true }]);
   var opt = { htmlBody: html, inlineImages: mailImages_(m), name: '제직기도회 회의록 · ' + (s['교회 이름'] || '') };
   if (s['참조 이메일 (CC)']) opt.cc = s['참조 이메일 (CC)'];
   MailApp.sendEmail(to, '[제직기도회 회의록] ' + m.dept + ' · ' + mtDate(m.date) + ' — 확인 및 서명 요청', '이메일을 HTML로 볼 수 없는 경우 아래 주소에서 확인해 주세요.\n' + href, opt);
