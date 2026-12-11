@@ -127,22 +127,36 @@ textarea.inp{height:auto;min-height:96px;padding:12px 14px;line-height:1.6;resiz
 .addrow .inp{flex:1;height:44px}
 .addrow .btn{min-height:44px;padding:0 13px}
 .quick{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
-.who-list{margin-top:12px;font-size:14px;line-height:1.7;background:#F8FAFC;border-radius:12px;padding:10px 12px}
-.who-list b{font-weight:800;margin-right:6px}
+.cnt{display:flex;gap:6px}
+.cnt span{font-size:13px;font-weight:700;padding:5px 11px;border-radius:99px;white-space:nowrap}
+.cnt b{font-weight:800}
+.cnt .pa{background:var(--okbg);color:var(--ok)}
+.cnt .px{background:#FDECEC;color:#B42318}
+.att{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:6px}
+.ar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 5px 5px 12px;border-radius:12px;background:#F6F8FB;transition:background .12s}
+.ar.a{background:var(--okbg)}
+.ar.x{background:#FDECEC}
+.an{font-weight:700;font-size:15px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.seg{display:flex;flex:none;background:#fff;border-radius:10px;padding:2px;box-shadow:inset 0 0 0 1px var(--line)}
+.seg button{height:32px;padding:0 11px;border-radius:8px;font-size:13.5px;font-weight:700;color:var(--faint)}
+.seg button.on[data-v=a]{background:var(--ok);color:#fff}
+.seg button.on[data-v=x]{background:#E5484D;color:#fff}
 
 #edwrap{border-radius:14px;box-shadow:inset 0 0 0 1.5px var(--line);background:#fff}
 #edwrap:focus-within{box-shadow:inset 0 0 0 1.5px var(--acc),0 0 0 4px var(--accs)}
-.ql-toolbar.ql-snow{position:sticky;top:var(--top);z-index:6;background:#fff;border:0;border-bottom:1px solid var(--line);border-radius:14px 14px 0 0;padding:6px;
-  display:flex;flex-wrap:wrap;gap:2px}
-.ql-toolbar.ql-snow .ql-formats{margin:0 4px 0 0;display:flex;align-items:center}
-.ql-snow.ql-toolbar button{width:34px;height:34px;padding:6px;border-radius:9px}
+.ql-toolbar.ql-snow{position:sticky;top:var(--top);z-index:6;background:#fff;border:0;border-bottom:1px solid var(--line);border-radius:14px 14px 0 0;padding:4px 6px;
+  display:flex;flex-wrap:nowrap;align-items:center;white-space:nowrap}
+.ql-toolbar.ql-snow .ql-formats{margin:0;padding:0 3px;display:flex;align-items:center;flex:none;border-right:1px solid #EEF1F5}
+.ql-toolbar.ql-snow .ql-formats:last-child{border-right:0}
+.ql-snow.ql-toolbar button{width:29px;height:29px;padding:5px;border-radius:8px}
+@media(max-width:600px){.ql-toolbar .ql-size,.ql-toolbar .ql-strike,.ql-toolbar .ql-italic,.ql-toolbar .ql-align,.ql-toolbar .ql-clean{display:none!important}}
 .ql-snow.ql-toolbar button:hover,.ql-snow.ql-toolbar button.ql-active{background:var(--accs)}
 .ql-snow.ql-toolbar button.ql-active .ql-stroke{stroke:var(--acc)}
 .ql-snow.ql-toolbar button.ql-active .ql-fill{fill:var(--acc)}
-.ql-snow .ql-picker{height:34px;font-size:13.5px;font-weight:700}
+.ql-snow .ql-picker{height:29px;font-size:13px;font-weight:700}
 .ql-snow .ql-picker-label{border-radius:9px;padding-left:8px;display:flex;align-items:center}
-.ql-snow .ql-picker.ql-header{width:86px}
-.ql-snow .ql-picker.ql-size{width:84px}
+.ql-snow .ql-picker.ql-header{width:72px}
+.ql-snow .ql-picker.ql-size{width:76px}
 .ql-snow .ql-picker.ql-header .ql-picker-label::before,.ql-snow .ql-picker.ql-header .ql-picker-item::before{content:'본문'}
 .ql-snow .ql-picker.ql-header .ql-picker-label[data-value="1"]::before,.ql-snow .ql-picker.ql-header .ql-picker-item[data-value="1"]::before{content:'큰 제목'}
 .ql-snow .ql-picker.ql-header .ql-picker-label[data-value="2"]::before,.ql-snow .ql-picker.ql-header .ql-picker-item[data-value="2"]::before{content:'소제목'}
@@ -556,16 +570,13 @@ function renderEdit(m) {
   page('<div class="card"><h2 class="h">' + ic('doc') + (E.id ? '회의록 고치기' : '새 회의록') + '</h2>' +
     '<div class="row" style="gap:10px;flex-wrap:wrap"><label class="field grow" style="min-width:160px"><span>회의 날짜</span><input class="inp" type="date" id="fdate"></label>' +
     '<label class="field grow" style="min-width:200px;flex:2"><span>회의 제목 (선택)</span><input class="inp" id="ftitle" maxlength="80" placeholder="예: 12월 제직기도회"></label></div></div>' +
-    '<div class="card"><h2 class="h">' + ic('users') + '출석</h2>' +
-    '<div class="sumline"><div class="s a"><b id="ca">0</b>참석</div><div class="s x"><b id="cx">0</b>불참</div></div>' +
+    '<div class="card"><div class="row" style="justify-content:space-between;margin-bottom:12px"><h2 class="h" style="margin:0">' + ic('users') + '출석</h2><div class="cnt"><span class="pa">참석 <b id="ca">0</b></span><span class="px">불참 <b id="cx">0</b></span></div></div>' +
     '<div class="quick"><button class="chip" id="qa">모두 참석</button>' + (h.last ? '<button class="chip" id="ql">지난 회의와 같게</button>' : '') + '<button class="chip" id="qc">선택 지우기</button></div>' +
-    '<div class="namegrid" id="ng"></div>' +
-    '<p class="hint">이름을 한 번 누르면 <b style="color:var(--ok)">참석</b>, 한 번 더 누르면 <b style="color:#E5484D">불참</b>, 또 누르면 선택이 풀립니다.</p>' +
+    '<div class="att" id="ng"></div>' +
     '<div class="addrow"><input class="inp" id="nn" placeholder="새 이름 (직분 없이 이름만)" enterkeyhint="done"><button class="btn sm" id="adda" style="background:var(--okbg);color:var(--ok)">+ 참석</button><button class="btn sm" id="addx" style="background:#FDECEC;color:#B42318">+ 불참</button></div>' +
-    '<p class="hint" style="margin-top:6px">여러 명은 쉼표로 나눠 넣을 수 있습니다. 직분(집사·권사 등)은 자동으로 빠집니다.</p>' +
-    '<div class="who-list" id="wl"></div></div>' +
+    '<p class="hint" style="margin-top:6px">여러 명은 쉼표로 나눠 넣을 수 있고, 직분(집사·권사 등)은 자동으로 빠집니다. 한 번 넣은 이름은 다음 회의록에도 나옵니다.</p></div>' +
     '<div class="card"><h2 class="h">' + ic('pen') + '회의 내용</h2><div id="edwrap"><div id="ed"></div></div>' +
-    '<div class="edhelp"><span>큰 제목·소제목</span><span>번호 목록 1. → 가. → 1)</span><span>들여쓰기 ⇥ / 내어쓰기</span><span>굵게·색·형광펜</span></div></div>' +
+    '</div>' +
     '<div class="card"><h2 class="h">' + ic('check') + '서명</h2><div class="sigs">' + sigCard('sec', '서기') + sigCard('chief', '국장') + '</div>' +
     '<p class="hint">국장 이름은 다음 회의록에도 자동으로 들어갑니다. 서기와 국장이 다른 기기에서 각자 로그인해서 서명해도 됩니다. (임시저장 후)</p></div>');
   $('#fdate').value = E.date; $('#ftitle').value = E.title || '';
@@ -637,14 +648,14 @@ function drawNames() {
   var names = allNames();
   $('#ng').innerHTML = names.length ? names.map(function (n) {
     var s = E.st[n] || '';
-    return '<button class="nm ' + s + '" data-n="' + esc(n) + '">' + (s === 'a' ? ic('check') : s === 'x' ? ic('x') : '') + esc(n) + '</button>';
+    return '<div class="ar ' + s + '" data-n="' + esc(n) + '"><span class="an">' + esc(n) + '</span><div class="seg">' +
+      '<button data-v="a" class="' + (s === 'a' ? 'on' : '') + '">참석</button><button data-v="x" class="' + (s === 'x' ? 'on' : '') + '">불참</button></div></div>';
   }).join('') : '<span class="muted small">아래 칸에 이름을 넣으면 다음부터는 눌러서 고를 수 있습니다.</span>';
-  $$('#ng .nm').forEach(function (b) {
-    b.onclick = function () { var n = b.dataset.n, s = E.st[n]; if (!s) E.st[n] = 'a'; else if (s === 'a') E.st[n] = 'x'; else delete E.st[n]; touch(); drawNames(); };
+  $$('#ng .seg button').forEach(function (b) {
+    b.onclick = function () { var n = b.closest('.ar').dataset.n, v = b.dataset.v; if (E.st[n] === v) delete E.st[n]; else E.st[n] = v; touch(); drawNames(); };
   });
   var a = names.filter(function (n) { return E.st[n] === 'a'; }), x = names.filter(function (n) { return E.st[n] === 'x'; });
   $('#ca').textContent = a.length; $('#cx').textContent = x.length;
-  $('#wl').innerHTML = '<div><b style="color:var(--ok)">참석</b>' + (a.map(esc).join(', ') || '<span class="muted">—</span>') + '</div><div><b style="color:#E5484D">불참</b>' + (x.map(esc).join(', ') || '<span class="muted">—</span>') + '</div>';
 }
 var bkT;
 function touch() {
