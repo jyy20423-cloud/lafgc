@@ -3,7 +3,7 @@
 (() => {
 'use strict';
 
-const VERSION = '2026.12.10o';
+const VERSION = '2026.12.10p';
 const FB = 'https://www.gstatic.com/firebasejs/10.14.1/';
 const LS = { auth: 'os.auth', lang: 'os.lang', read: 'os.read', cache: 'os.cache', ptok: 'os.ptok' };
 const WD = { ko: ['주일', '월', '화', '수', '목', '금', '토'], en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] };
@@ -417,8 +417,7 @@ function updateBadges() {
   const chs = (S.meta && S.meta.chs) || [];
   let total = 0;
   chs.forEach(c => { if (!muted(c.id) || c.ann) total += unread(c.id); });
-  const end = new Date(); end.setHours(23, 59, 59, 999);
-  const due = myOpenTasks().filter(t => t.due && t.due <= end.getTime()).length;
+  const due = myOpenTasks().length;   // 내가 맡은, 아직 안 끝난 할 일 개수
   const set = (tab, n) => { const b = $(`#tabs [data-tab="${tab}"] .bd`); if (b) { b.textContent = n > 99 ? '99+' : n; b.hidden = !n; } };
   set('chat', total); set('tasks', due); set('notes', newNotes().length);
   try {
