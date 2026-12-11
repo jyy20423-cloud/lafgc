@@ -736,7 +736,7 @@ function textW_(s, size) { // 글자 폭 대략 계산 (한글 1em, 영문·숫�
   return w * size;
 }
 function estHeight_(m, L) {
-  var W = 612 - L.ml * 2, LH = 1.45; // Noto Sans KR 기본 줄 높이 ≈ 1.45em
+  var W = 612 - L.ml * 2, LH = 1.62; // Noto Sans KR 실제 줄 높이 ≈ 1.62em (PDF로 재어 봄)
   var lineH = function (size) { return size * LH * L.lh; };
   var h = L.logo + 10;                                         // 머리
   h += lineH(L.dept) + lineH(L.title) + lineH(L.body) + 10 + 6; // 제목 + 색 띠
@@ -765,14 +765,16 @@ function estHeight_(m, L) {
 function pdfPages_(blob) {
   var s = blob.getDataAsString('ISO-8859-1');
   var n = (s.match(/\/Type\s*\/Page(?![s\w])/g) || []).length;
+  var c = s.match(/\/Count\s+(\d+)/g) || [];
+  c.forEach(function (x) { n = Math.max(n, +x.replace(/\D/g, '')); });
   return n || 1;
 }
 function buildPdf_(m) {
   var avail = function (L) { return 792 - L.mt - L.mb - 16; }; // 16 = 꼬리말
   var lv = 0;
-  while (lv < PDF_LV.length - 1 && estHeight_(m, PDF_LV[lv]) > avail(PDF_LV[lv])) lv++;
-  var blob = buildPdfAt_(m, PDF_LV[lv]);
-  if (lv < PDF_LV.length - 1 && pdfPages_(blob) > 1) blob = buildPdfAt_(m, PDF_LV[lv + 1]);
+  while (lv < PDF_LV.length - 1 && estHeight_(m, PDF_LV[lv]) > avail(PDF_LV[lv]) * 0.97) lv++;
+  var blob = buildPdfAt_(m, PDF_LV[lv]), tries = 0;
+  while (lv < PDF_LV.length - 1 && tries < 2 && pdfPages_(blob) > 1) { lv++; tries++; blob = buildPdfAt_(m, PDF_LV[lv]); }
   return blob;
 }
 function buildPdfAt_(m, L) {
@@ -919,7 +921,7 @@ function buildPdfAt_(m, L) {
 
     if (first && first.getType() === DocumentApp.ElementType.PARAGRAPH && !first.asParagraph().getText()) { try { first.removeFromParent(); } catch (e) { } }
     var last = body.getChild(body.getNumChildren() - 1);
-    if (last.getType() === DocumentApp.ElementType.PARAGRAPH && !last.asParagraph().getText()) { last.asParagraph().setAttributes(P0); last.asParagraph().editAsText().setText(' '); last.asParagraph().editAsText().setFontSize(1); }
+    if (last.getType() === DocumentApp.ElementType.PARAGRAPH && !last.asParagraph().getText()) { var lp = last.asParagraph(); lp.setAttributes(P0); lp.setLineSpacing(1); lp.editAsText().setText(' '); lp.editAsText().setFontSize(1); }
     body.editAsText().setFontFamily(FONT);
     for (var q2 = 0; q2 < body.getNumChildren(); q2++) { var ch = body.getChild(q2); if (ch.getType() === DocumentApp.ElementType.TABLE) ch.asTable().editAsText().setFontFamily(FONT); }
     foot.editAsText().setFontFamily(FONT);

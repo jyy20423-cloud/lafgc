@@ -882,7 +882,8 @@ function pastorView(m, opt) {
   }
   function editComment(k, el) {
     var ex = C.items.filter(function (x) { return x.k === k; })[0];
-    var q = k === 'att' ? '참석자 명단' : k === 'abs' ? '불참자 명단' : (el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 120);
+    var ln = /^ln:(\d+)$/.exec(k), LL = ln ? mtLines(m.delta)[+ln[1]] : null;
+    var q = k === 'att' ? '참석자 명단' : k === 'abs' ? '불참자 명단' : (LL ? LL.segs.map(function (x) { return x.t; }).join('') : (el.textContent || '')).replace(/\s+/g, ' ').trim().slice(0, 120);
     var mm2 = modal({
       title: ex ? '코멘트 고치기' : '코멘트 달기',
       body: '<div style="background:#F6F8FB;border-radius:12px;padding:10px 12px;font-size:14px;color:var(--ink2);margin-bottom:10px">“' + esc(q) + '”</div><textarea class="inp" id="ct" rows="4" placeholder="코멘트를 입력하세요">' + esc(ex ? ex.t : '') + '</textarea>',
