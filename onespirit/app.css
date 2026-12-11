@@ -678,3 +678,5 @@ html:not([data-theme=light]) .bk-box.fs,html[data-theme=dark] .bk-box.fs{backgro
 .cms-f textarea{flex:1;min-height:44px;resize:none;margin:0}
 .cms-f .btn{flex:none;width:44px;height:44px;padding:0;border-radius:14px;display:grid;place-items:center}
 .cms-f .btn svg{width:20px;height:20px}
+
+.bk-pages.sm{margin:0 auto}

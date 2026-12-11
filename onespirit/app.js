@@ -3,7 +3,7 @@
 (() => {
 'use strict';
 
-const VERSION = '2026.12.10n';
+const VERSION = '2026.12.10o';
 const FB = 'https://www.gstatic.com/firebasejs/10.14.1/';
 const LS = { auth: 'os.auth', lang: 'os.lang', read: 'os.read', cache: 'os.cache', ptok: 'os.ptok' };
 const WD = { ko: ['주일', '월', '화', '수', '목', '금', '토'], en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] };
@@ -1401,17 +1401,16 @@ function vBook(fresh) {
   bookKey = want;
   v.innerHTML = `<div class="bk">
     ${books.length > 1 ? `<div class="fchips" id="bk">${books.map((x, i) => `<button data-i="${i}" class="${i === bookIdx ? 'on' : ''}">${esc(x.n)}</button>`).join('')}</div>` : ''}
-    <div class="bk-box fs"><div class="dv-h bk-top"><button data-close aria-label="${L('작게 보기', 'Exit full screen')}">${ic('x')}</button><b>${esc(b.n)}</b></div>
+    <div class="bk-box"><div class="dv-h bk-top"><button data-close aria-label="${L('작게 보기', 'Exit full screen')}">${ic('x')}</button><b>${esc(b.n)}</b></div>
       <div class="bk-scroll"><div class="bk-pages"></div></div>
       <div class="bk-load"><span class="spin"></span><div class="bk-msg">${L('안내책자 여는 중…', 'Opening…')}</div><div class="bk-bar"><i></i></div></div>
       <div class="bk-ui" hidden><span class="bk-pn">1 / 1</span>
         <button data-z="-1" aria-label="${L('작게', 'Zoom out')}">${ic('minus')}</button><button data-z="1" aria-label="${L('크게', 'Zoom in')}">${ic('plus')}</button>
-        <button data-fs aria-label="${L('전체 화면', 'Full screen')}">${ic('shrink')}</button></div>
+        <button data-fit aria-label="${L('화면에 맞추기', 'Fit to screen')}">${ic('shrink')}</button></div>
     </div></div>`;
   $$('#bk button', v).forEach(x => x.onclick = () => { bookIdx = Number(x.dataset.i); vBook(true); });
   const box = $('.bk-box', v);
   $('[data-close]', box).onclick = () => bookFs(box, false);
-  bookFs(box, true);
   fitBook();
   openBook(box, bookIdx, want);
 }
@@ -1473,6 +1472,15 @@ async function showPdf(box, buf, alive, opt) {
   if (load) load.remove();
   const ui = viewerUi(box, opt);
   const pn = $('.bk-pn', ui), scroller = $('.bk-scroll', box);
+  // 넓은 화면(펼친 듀오 · 가로)에서는 처음부터 한 쪽이 다 보이게
+  const autoFit = () => {
+    if (!box.isConnected) return;
+    const fp = Math.min(1, fitPageZ(box)), z = box._z || 1;
+    if (z >= 1 && scroller.clientWidth > scroller.clientHeight * 0.9) setZoom(box, fp);
+    else if (z < 1 && Math.abs(z - fp) > 0.01) setZoom(box, fp);
+  };
+  requestAnimationFrame(autoFit);
+  if (!box._ro) { let tm; box._ro = new ResizeObserver(() => { clearTimeout(tm); tm = setTimeout(autoFit, 150); }); box._ro.observe(scroller); }
   pn.textContent = `1 / ${doc.numPages}`;
   if (box._obs) box._obs.disconnect();
   const done = new Set();
@@ -1495,6 +1503,18 @@ function viewerUi(box, opt) {
   $$('[data-z]', ui).forEach(btn => btn.onclick = () => setZoom(box, box._z + Number(btn.dataset.z) * 0.5));
   const fs = $('[data-fs]', ui);
   if (fs) fs.onclick = () => bookFs(box, !box.classList.contains('fs'));
+  // 맞추기: 폭에 맞춤 ↔ 한 쪽이 화면에 다 보이게
+  const fit = $('[data-fit]', ui);
+  if (fit) fit.onclick = () => {
+    const fp = fitPageZ(box), z = box._z || 1;
+    const to = Math.abs(z - fp) < 0.02 ? 1 : fp;
+    const sc = $('.bk-scroll', box), pg = $('.pg', box);
+    const top = pg ? Math.floor(sc.scrollTop / (pg.getBoundingClientRect().height + 8)) : 0;
+    setZoom(box, to);
+    const pg2 = $$('.pg', box)[top]; if (pg2) sc.scrollTop = pg2.offsetTop - 8;
+    sc.scrollLeft = 0;
+    fit.innerHTML = ic(to < 1 ? 'expand' : 'shrink');
+  };
   pinchZoom(box);
   return ui;
 }
@@ -1514,15 +1534,25 @@ async function renderPage(doc, p, el) {
   el.innerHTML = '';
   el.appendChild(img);
 }
+// 한 쪽 전체가 화면 높이에 들어가는 배율 (폭 맞춤 = 1)
+function fitPageZ(box) {
+  const sc = $('.bk-scroll', box), pg = $('.pg', box);
+  if (!sc || !pg) return 1;
+  const h1 = pg.getBoundingClientRect().height / (box._z || 1);
+  const bottomPad = parseFloat(getComputedStyle($('.bk-pages', box)).paddingBottom) || 0;
+  return Math.max(0.3, Math.min(1, (sc.clientHeight - 16 - Math.min(bottomPad, 70)) / (h1 || 1)));
+}
 function setZoom(box, z, cx, cy) {
   const sc = $('.bk-scroll', box), pages = $('.bk-pages', box);
-  z = Math.max(1, Math.min(4, z));
+  z = Math.max(Math.min(1, fitPageZ(box)), Math.min(4, z));
   const old = box._z || 1;
   if (z === old) return;
   cx = cx == null ? sc.clientWidth / 2 : cx; cy = cy == null ? sc.clientHeight / 2 : cy;
   const px = (sc.scrollLeft + cx) / old, py = (sc.scrollTop + cy) / old;
   box._z = z;
   pages.style.width = (z * 100) + '%';
+  pages.classList.toggle('sm', z < 1);
+  const ft = $('[data-fit]', box); if (ft) ft.innerHTML = ic(z < 1 ? 'expand' : 'shrink');
   sc.scrollLeft = px * z - cx; sc.scrollTop = py * z - cy;
 }
 function pinchZoom(box) {
