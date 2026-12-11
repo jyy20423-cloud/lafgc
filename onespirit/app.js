@@ -3,7 +3,7 @@
 (() => {
 'use strict';
 
-const VERSION = '2026.12.10j';
+const VERSION = '2026.12.10k';
 const FB = 'https://www.gstatic.com/firebasejs/10.14.1/';
 const LS = { auth: 'os.auth', lang: 'os.lang', read: 'os.read', cache: 'os.cache', ptok: 'os.ptok' };
 const WD = { ko: ['주일', '월', '화', '수', '목', '금', '토'], en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] };
@@ -60,6 +60,7 @@ const IC = {
   expand: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
   shrink: '<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>',
   book: '<path d="M12 6.5C10 5 7 4.6 3.5 5v13.2c3.5-.4 6.5 0 8.5 1.5 2-1.5 5-1.9 8.5-1.5V5C17 4.6 14 5 12 6.5Z"/><path d="M12 6.5v13.2"/>',
+  moon: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z"/>',
   folder: '<path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2Z"/>',
   note: '<path d="M7 3.5h7l4.5 4.5v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-13.5a2 2 0 0 1 2-2Z"/><path d="M14 3.5V8h4.5M8.5 12.5h7M8.5 16h5"/>',
   pdf: '<path d="M7 3.5h7l4.5 4.5v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-13.5a2 2 0 0 1 2-2Z"/><path d="M14 3.5V8h4.5"/><path d="M8 16.5h8"/>',
@@ -320,6 +321,20 @@ function mergeMsgs(list) {
   dingFor(fresh);
   return touched.size > 0;
 }
+
+/* ───────── 화면 모드: 자동(폰 설정) · 밝게 · 어둡게 ───────── */
+const themeMode = () => { const t = store.get('os.theme', 'auto'); return t === 'light' || t === 'dark' ? t : 'auto'; };
+function applyTheme(t) {
+  t = t || themeMode();
+  const root = document.documentElement;
+  if (t === 'auto') root.removeAttribute('data-theme'); else root.setAttribute('data-theme', t);
+  const metas = document.querySelectorAll('meta[name=theme-color]');
+  metas.forEach((m, i) => {
+    if (t === 'auto') { m.setAttribute('media', i === 0 ? '(prefers-color-scheme: light)' : '(prefers-color-scheme: dark)'); m.setAttribute('content', i === 0 ? '#F4F5FA' : '#0D0F21'); }
+    else { m.removeAttribute('media'); m.setAttribute('content', t === 'dark' ? '#0D0F21' : '#F4F5FA'); }
+  });
+}
+function setTheme(t) { store.set('os.theme', t); applyTheme(t); }
 
 /* ───────── 앱을 보고 있을 때 알림 소리 ─────────
    앱을 닫아 두었을 때는 폰 알림(푸시)이 소리를 냅니다. 앱을 보고 있을 때는 푸시 대신 이 소리.
@@ -2073,6 +2088,7 @@ function vMore() {
     <div style="margin:8px 4px 0;font-size:13px;color:var(--mut)">${L('알림을 끈 방이라도 @이름으로 나를 부르면 알림이 와요. 앱을 보고 있을 때는 알림이 오지 않아요.', 'Mentions (@name) always notify you. No push while you are using the app.')}</div>
     <div class="sec-t">${L('앱', 'App')}</div>
     <div class="card">
+      <div class="li">${ic('moon')}<div class="tx">${L('화면 모드', 'Appearance')}</div><div class="seg" id="thm">${[['auto', L('자동', 'Auto')], ['light', L('밝게', 'Light')], ['dark', L('어둡게', 'Dark')]].map(([k, t]) => `<button data-t="${k}" class="${themeMode() === k ? 'on' : ''}">${t}</button>`).join('')}</div></div>
       <div class="li">${ic('lang')}<div class="tx">${L('언어', 'Language')}</div><div class="seg" id="lng"><button data-l="ko" class="${S.lang === 'ko' ? 'on' : ''}">한국어</button><button data-l="en" class="${S.lang === 'en' ? 'on' : ''}">English</button></div></div>
       <button class="li" data-install>${ic('addbox')}<div class="tx">${L('홈 화면에 추가하는 방법', 'Add to Home Screen')}<small>${L('다른 스텝에게 알려 줄 때도 보세요', 'Share with other staff')}</small></div></button>
       <button class="li" data-share>${ic('share')}<div class="tx">${L('앱 주소 보내기', 'Share app link')}</div></button>
@@ -2090,6 +2106,7 @@ function vMore() {
     catch (e) { toast(e.message, true); } finally { tb.disabled = false; }
   };
   $$('[data-mu]', v).forEach(i => i.onchange = () => toggleMute(i.dataset.mu, !i.checked));
+  $$('#thm button', v).forEach(b => b.onclick = () => { setTheme(b.dataset.t); $$('#thm button', v).forEach(x => x.classList.toggle('on', x === b)); });
   $('#sndOn', v).onchange = e => { store.set('os.snd', e.target.checked); if (e.target.checked) ding('msg', true); };
   $$('#sndSet button', v).forEach(b => b.onclick = () => {
     store.set('os.sndset', b.dataset.k);
@@ -2253,6 +2270,7 @@ function onVis() {
   }
 }
 function start() {
+  applyTheme();
   document.addEventListener('pointerdown', unlockSnd, true);
   document.addEventListener('keydown', unlockSnd, true);
   document.documentElement.lang = S.lang;
