@@ -883,7 +883,7 @@ function buildPdfAt_(m, L) {
         x0.getChild(0).asParagraph().setAttributes(P0); x0.getChild(0).asParagraph().setAlignment(H.CENTER);
         x0.editAsText().setAttributes(at({ FONT_SIZE: L.body - 1, BOLD: true, FOREGROUND_COLOR: '#8A5A00' }));
         for (var q = 0; q < x1.getNumChildren(); q++) x1.getChild(q).asParagraph().setAttributes(P0);
-        var tx2 = x1.editAsText(); tx2.setAttributes(at({ FONT_SIZE: L.body, FOREGROUND_COLOR: '#000000' }));
+        var tx2 = x1.editAsText(); tx2.setAttributes(at({ FONT_SIZE: L.body, FOREGROUND_COLOR: '#000000', BOLD: false }));
         var nl = r[1].indexOf('\n');
         if (nl > 0) tx2.setAttributes(0, nl - 1, at({ FONT_SIZE: L.body - 2, FOREGROUND_COLOR: '#7A6A3A' }));
       });
