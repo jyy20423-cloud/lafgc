@@ -698,3 +698,7 @@ html[data-theme=dark] .urc{color:#FFC93C}
 @media (prefers-color-scheme:dark){html:not([data-theme=light]) .urc{color:#FFC93C}}
 
 .trm-p{margin-top:10px!important}
+
+/* 안내책자 NEW */
+#tabs .bd.nw{background:var(--brand);font-size:9.5px;letter-spacing:.03em;padding:0 5px}
+.fchips button.nw::after{content:'NEW';display:inline-grid;place-items:center;height:16px;padding:0 5px;margin-left:5px;border-radius:8px;background:var(--danger);color:#fff;font-size:9.5px;font-weight:800;vertical-align:1px}

@@ -3,7 +3,7 @@
 (() => {
 'use strict';
 
-const VERSION = '2026.12.10s';
+const VERSION = '2026.12.10t';
 const FB = 'https://www.gstatic.com/firebasejs/10.14.1/';
 const LS = { auth: 'os.auth', lang: 'os.lang', read: 'os.read', cache: 'os.cache', ptok: 'os.ptok' };
 const WD = { ko: ['주일', '월', '화', '수', '목', '금', '토'], en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] };
@@ -305,7 +305,7 @@ function setOnline(on) {
 }
 function apply(r) {
   let metaCh = false, taskCh = false, msgCh = false, noteCh = false;
-  if (r.meta) { S.meta = r.meta; S.app = r.meta.app; metaCh = true; }
+  if (r.meta) { S.meta = r.meta; S.app = r.meta.app; metaCh = true; setTimeout(() => { const sig = JSON.stringify((S.app && S.app.books) || []); checkBooks(sig !== bookSig); bookSig = sig; }, 1500); }
   if (r.tasks) { S.tasks = r.tasks; taskCh = true; }
   if (r.notes) { S.notes = r.notes; noteCh = true; seenNotesInit(); }
   if (r.msgs && r.msgs.length) msgCh = mergeMsgs(r.msgs);
@@ -452,6 +452,7 @@ function updateBadges() {
   const due = myOpenTasks().length;   // 내가 맡은, 아직 안 끝난 할 일 개수
   const set = (tab, n) => { const b = $(`#tabs [data-tab="${tab}"] .bd`); if (b) { b.textContent = n > 99 ? '99+' : n; b.hidden = !n; } };
   set('chat', total); set('tasks', due); set('notes', newNotes().length);
+  const bb = $('#tabs [data-tab="book"] .bd'); if (bb) { const nb = newBooks(); bb.textContent = 'NEW'; bb.hidden = !nb; bb.classList.add('nw'); }
   try {
     if (navigator.setAppBadge) { total ? navigator.setAppBadge(total) : navigator.clearAppBadge(); }
   } catch (e) {}
@@ -1487,6 +1488,29 @@ async function fetchDoc(act, params, tag, prog) {
   return Object.assign({ buf: out.buffer }, info);
 }
 function getBook(i, prog) { return fetchDoc('book', { i }, 'b' + i, prog); }
+/* 안내책자 NEW: 새 판이 올라오면 한 번 열어 볼 때까지 탭에 NEW 표시 */
+const BKS = 'os.bookseen';
+let bookSeen = store.get(BKS, {}) || {}, bookNow = {}, bookChk = 0, bookSig = '';
+async function checkBooks(force) {
+  const books = (S.app && S.app.books) || [];
+  if (!S.auth || !books.length || (!force && Date.now() - bookChk < 10 * 60000)) return;
+  bookChk = Date.now();
+  for (let i = 0; i < books.length; i++) {
+    try {
+      const m = await api('book', { i, meta: true }, { timeout: 60000 });
+      bookNow[books[i].u] = m.ext ? 'ext' : m.id + '-' + m.mod;
+    } catch (e) {}
+  }
+  updateBadges();
+  if (S.tab === 'book' && $('#bk')) $$('#bk button').forEach(b => { const x = books[Number(b.dataset.i)]; b.classList.toggle('nw', !!x && bookNew(x.u)); });
+}
+function bookNew(u) { return !!bookNow[u] && bookSeen[u] !== bookNow[u]; }
+function newBooks() { return ((S.app && S.app.books) || []).filter(b => bookNew(b.u)).length; }
+function markBookSeen(u, key) {
+  bookNow[u] = key; bookSeen[u] = key; store.set(BKS, bookSeen);
+  updateBadges();
+  const x = $(`#bk button[data-i="${bookIdx}"]`); if (x) x.classList.remove('nw');
+}
 let bookIdx = 0, bookKey = '';
 function vBook(fresh) {
   header(L('안내책자', 'Guide'));
@@ -1503,7 +1527,7 @@ function vBook(fresh) {
   if (!fresh && bookKey === want && $('.bk-box', v)) return;
   bookKey = want;
   v.innerHTML = `<div class="bk">
-    ${books.length > 1 ? `<div class="fchips" id="bk">${books.map((x, i) => `<button data-i="${i}" class="${i === bookIdx ? 'on' : ''}">${esc(x.n)}</button>`).join('')}</div>` : ''}
+    ${books.length > 1 ? `<div class="fchips" id="bk">${books.map((x, i) => `<button data-i="${i}" class="${i === bookIdx ? 'on' : ''}${bookNew(x.u) ? ' nw' : ''}">${esc(x.n)}</button>`).join('')}</div>` : ''}
     <div class="bk-box"><div class="dv-h bk-top"><button data-close aria-label="${L('작게 보기', 'Exit full screen')}">${ic('x')}</button><b>${esc(b.n)}</b></div>
       <div class="bk-scroll"><div class="bk-pages"></div></div>
       <div class="bk-load"><span class="spin"></span><div class="bk-msg">${L('안내책자 여는 중…', 'Opening…')}</div><div class="bk-bar"><i></i></div></div>
@@ -1548,6 +1572,7 @@ async function openBook(box, i, want) {
   try {
     const r = await getBook(i, p => { msg.textContent = L(`안내책자 받는 중… ${Math.round(p * 100)}%`, `Downloading… ${Math.round(p * 100)}%`); bar.style.width = Math.round(p * 100) + '%'; });
     if (bookKey !== want || !box.isConnected) return;
+    markBookSeen(S.app.books[i].u, r.ext ? 'ext' : r.key);
     if (r.ext) {
       load.remove();
       const b = S.app.books[i];
@@ -2454,6 +2479,7 @@ function setupSW() {
 function onVis() {
   if (document.visibilityState === 'visible') {
     sync();
+    checkBooks();
     if (S.ch) { markRead(S.ch); closeNotis('c-' + S.ch); }
   } else {
     clearTimeout(syncT); S.soundReady = false;
