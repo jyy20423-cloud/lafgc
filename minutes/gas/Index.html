@@ -148,8 +148,7 @@ textarea.inp{height:auto;min-height:96px;padding:12px 14px;line-height:1.6;resiz
   display:flex;flex-wrap:nowrap;align-items:center;white-space:nowrap}
 .ql-toolbar.ql-snow .ql-formats{margin:0;padding:0 3px;display:flex;align-items:center;flex:none;border-right:1px solid #EEF1F5}
 .ql-toolbar.ql-snow .ql-formats:last-child{border-right:0}
-.ql-snow.ql-toolbar button{width:29px;height:29px;padding:5px;border-radius:8px}
-@media(max-width:600px){.ql-toolbar .ql-size,.ql-toolbar .ql-strike,.ql-toolbar .ql-italic,.ql-toolbar .ql-align,.ql-toolbar .ql-clean{display:none!important}}
+.ql-snow.ql-toolbar button{width:34px;height:32px;padding:5px 7px;border-radius:8px}
 .ql-snow.ql-toolbar button:hover,.ql-snow.ql-toolbar button.ql-active{background:var(--accs)}
 .ql-snow.ql-toolbar button.ql-active .ql-stroke{stroke:var(--acc)}
 .ql-snow.ql-toolbar button.ql-active .ql-fill{fill:var(--acc)}
@@ -569,8 +568,7 @@ function renderEdit(m) {
   E.dirty = restored;
   topbar({ back: leaveEdit, right: E.id ? [{ icon: 'trash', label: '지우기', onClick: delDraft }] : [] });
   page('<div class="card"><h2 class="h">' + ic('doc') + (E.id ? '회의록 고치기' : '새 회의록') + '</h2>' +
-    '<div class="row" style="gap:10px;flex-wrap:wrap"><label class="field grow" style="min-width:160px"><span>회의 날짜</span><input class="inp" type="date" id="fdate"></label>' +
-    '<label class="field grow" style="min-width:200px;flex:2"><span>회의 제목 (선택)</span><input class="inp" id="ftitle" maxlength="80" placeholder="예: 12월 제직기도회"></label></div></div>' +
+    '<label class="field" style="max-width:320px;margin:0"><span>회의 날짜</span><input class="inp" type="date" id="fdate"></label></div>' +
     '<div class="card"><div class="row" style="justify-content:space-between;margin-bottom:12px"><h2 class="h" style="margin:0">' + ic('users') + '출석</h2><div class="cnt"><span class="pa">참석 <b id="ca">0</b>명</span></div></div>' +
     '<div class="quick"><button class="chip" id="qa">모두 참석</button>' + (h.last ? '<button class="chip" id="ql">지난 회의와 같게</button>' : '') + '<button class="chip" id="qc">선택 지우기</button></div>' +
     '<div class="namegrid" id="ng"></div><p class="hint" style="margin:8px 0 0">이름을 누르면 참석, 다시 누르면 해제됩니다.</p>' +
@@ -580,9 +578,8 @@ function renderEdit(m) {
     '</div>' +
     '<div class="card"><h2 class="h">' + ic('check') + '서명</h2><div class="sigs">' + sigCard('sec', '서기') + sigCard('chief', '국장') + '</div>' +
     '<p class="hint">국장 이름은 다음 회의록에도 자동으로 들어갑니다. 서기와 국장이 다른 기기에서 각자 로그인해서 서명해도 됩니다. (임시저장 후)</p></div>');
-  $('#fdate').value = E.date; $('#ftitle').value = E.title || '';
+  $('#fdate').value = E.date;
   $('#fdate').onchange = function () { E.date = this.value; touch(); };
-  $('#ftitle').oninput = function () { E.title = this.value; touch(); };
   ['sec', 'chief'].forEach(function (k) {
     $('#n-' + k).value = E[k] || '';
     $('#n-' + k).oninput = function () { E[k] = this.value; touch(); };
@@ -606,10 +603,9 @@ function renderEdit(m) {
 
   var Delta = Quill.import('delta');
   Q = new Quill('#ed', {
-    theme: 'snow', placeholder: '회의 내용을 입력하세요…\n예) 1. 지난 회의록 낭독 및 승인', formats: ['header', 'size', 'bold', 'italic', 'underline', 'strike', 'color', 'background', 'list', 'indent', 'align'],
+    theme: 'snow', placeholder: '회의 내용을 입력하세요…\n예) 1. 지난 회의록 낭독 및 승인', formats: ['bold', 'underline', 'list', 'indent'],
     modules: {
-      toolbar: [[{ header: [1, 2, false] }, { size: ['small', false, 'large', 'huge'] }], ['bold', 'italic', 'underline', 'strike'], [{ color: [] }, { background: [] }],
-        [{ list: 'ordered' }, { list: 'bullet' }], [{ indent: '-1' }, { indent: '+1' }], [{ align: [] }], ['clean']],
+      toolbar: [['bold', 'underline'], [{ list: 'ordered' }, { list: 'bullet' }]],
       clipboard: { matchers: [['IMG', function () { return new Delta(); }], ['PICTURE', function () { return new Delta(); }]] }
     }
   });
