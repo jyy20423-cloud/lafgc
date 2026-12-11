@@ -51,6 +51,11 @@ h2.h .n{font-size:12px;font-weight:700;color:var(--mute);background:#F1F4F8;bord
 .field>span{display:block;font-size:13px;font-weight:700;color:var(--ink2);margin-bottom:6px}
 .inp{width:100%;height:48px;border-radius:13px;border:1.5px solid var(--line);background:#fff;padding:0 14px;outline:none;transition:border-color .15s,box-shadow .15s}
 .inp:focus{border-color:var(--acc);box-shadow:0 0 0 4px var(--accs)}
+/* iPad·iPhone 날짜 칸: 칸 밖으로 튀어나오지 않게, 글자는 왼쪽 정렬 */
+input[type=date].inp{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;text-align:left;line-height:44px}
+input[type=date].inp::-webkit-date-and-time-value{text-align:left;margin:0}
+input[type=date].inp::-webkit-datetime-edit{padding:0}
+.field{min-width:0}
 textarea.inp{height:auto;min-height:96px;padding:12px 14px;line-height:1.6;resize:vertical}
 .pill{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:800;padding:4px 10px;border-radius:99px;white-space:nowrap}
 .s-draft{background:#EEF1F6;color:#475569}
