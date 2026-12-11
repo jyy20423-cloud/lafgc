@@ -3,7 +3,7 @@
 (() => {
 'use strict';
 
-const VERSION = '2026.12.10l';
+const VERSION = '2026.12.10m';
 const FB = 'https://www.gstatic.com/firebasejs/10.14.1/';
 const LS = { auth: 'os.auth', lang: 'os.lang', read: 'os.read', cache: 'os.cache', ptok: 'os.ptok' };
 const WD = { ko: ['주일', '월', '화', '수', '목', '금', '토'], en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] };
@@ -154,7 +154,15 @@ function fmtDue(ms) {
   return `${d.getMonth() + 1}/${d.getDate()} (${WD[S.lang][d.getDay()]})${t}`;
 }
 function color(name) { let h = 0; for (const c of String(name)) h = (h * 31 + c.codePointAt(0)) >>> 0; return COLORS[h % COLORS.length]; }
-function initial(name) { const s = String(name || '?').trim(); return /^[A-Za-z]/.test(s) ? s[0].toUpperCase() : (s.length > 2 ? s.slice(-2) : s); }
+const TITLES = /(담임목사|부목사|목사님|목사|강도사|전도사님|전도사|간사님|간사|선교사|장로|권사|집사|사모님|사모|선생님|선생|교수님|교수|형제|자매|님)$/;
+function initial(name) {
+  const s = String(name || '?').trim();
+  if (/^[A-Za-z]/.test(s)) return s[0].toUpperCase();
+  let n = s.split(/\s+/)[0];
+  const t = n.replace(TITLES, '');
+  if (t.length >= 2) n = t;
+  return n.length > 2 ? n.slice(-2) : n;
+}
 function avatar(name, cls) { return `<div class="av${cls ? ' ' + cls : ''}" style="background:${color(name)}">${esc(initial(name))}</div>`; }
 function splitEmoji(n) {
   const m = String(n || '').match(/^(\p{Extended_Pictographic}(?:️|‍\p{Extended_Pictographic})*)\s*(.*)$/u);
