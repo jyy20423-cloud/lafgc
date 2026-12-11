@@ -296,7 +296,7 @@ textarea.inp{height:auto;min-height:96px;padding:12px 14px;line-height:1.6;resiz
 <body>
 <header id="top">
   <button class="ib back hidden" id="bk" aria-label="뒤로"></button>
-  <div class="brand"><img id="mk" alt="" src=""><span class="ttl">제직회의록</span><span class="who hidden" id="whoChip"></span></div>
+  <div class="brand"><img id="mk" alt="" src=""><span class="ttl">제직기도회 회의록</span><span class="who hidden" id="whoChip"></span></div>
   <div id="topR"></div>
 </header>
 <main id="main"><div class="skel"></div><div class="skel"></div><div class="skel"></div></main>
@@ -433,7 +433,7 @@ function renderLogin() {
   var tiles = (BOOT.depts || []).map(function (d) {
     return '<button class="tile" style="--tc:' + d.color + '" data-role="dept" data-dept="' + esc(d.name) + '"><span class="dot" style="background:' + d.color + '">' + esc(d.name.charAt(0)) + '</span><b>' + esc(d.name) + '</b></button>';
   }).join('');
-  page('<div class="login"><img class="logo" src="' + BOOT.gh + 'logo.svg" alt="' + esc(BOOT.church) + '"><h1>제직회의록</h1><p class="lead">국을 고르고 비밀번호를 넣어 주세요</p>' +
+  page('<div class="login"><img class="logo" src="' + BOOT.gh + 'logo.svg" alt="' + esc(BOOT.church) + '"><h1>제직기도회 회의록</h1><p class="lead">국을 고르고 비밀번호를 넣어 주세요</p>' +
     '<div class="tiles">' + tiles + '</div>' +
     '<div class="special"><button class="tile" style="--tc:#0F172A" data-role="pastor"><span class="dot" style="background:#0F172A">' + ic('grid').replace('class="i"', 'class="i" style="width:16px;height:16px"') + '</span><b>담임목사</b></button>' +
     '<button class="tile" style="--tc:#475569" data-role="admin"><span class="dot" style="background:#475569">' + ic('gear').replace('class="i"', 'class="i" style="width:16px;height:16px"') + '</span><b>관리자</b></button></div>' +
@@ -476,7 +476,7 @@ function renderDept(keepYear) {
     S.year = y0;
     var thisY = h.list.filter(function (m) { return m.date.slice(0, 4) === String(new Date().getFullYear()); });
     var pend = h.list.filter(function (m) { return m.status === '제출'; }).length;
-    var html = '<div class="hero"><div class="k">' + esc(BOOT.church) + '</div><div class="t">' + esc(h.dept.name) + ' 제직회의록</div>' +
+    var html = '<div class="hero"><div class="k">' + esc(BOOT.church) + '</div><div class="t">' + esc(h.dept.name) + ' 제직기도회 회의록</div>' +
       '<div class="row" style="justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:14px"><div class="stats"><div><b>' + thisY.length + '</b>올해 회의</div><div><b>' + pend + '</b>서명 대기</div><div><b>' + h.list.filter(function (m) { return m.cmt; }).length + '</b>코멘트</div></div>' +
       '<button class="btn" id="newBtn" style="background:#fff;color:var(--ink)">' + ic('plus') + '새 회의록</button></div></div>';
     if (h.defaultPw) html += '<div class="notice">' + ic('lock') + '<div>처음 비밀번호를 쓰고 있습니다. <button class="linkbtn" id="gopw">비밀번호 바꾸기</button></div></div>';
@@ -497,7 +497,7 @@ function renderDept(keepYear) {
   }).catch(fail);
 }
 function miHtml(m) {
-  var d = md(m.date), title = m.title || d.m + '월 제직회의';
+  var d = md(m.date), title = m.title || d.m + '월 제직기도회';
   return '<button class="mi" data-id="' + esc(m.id) + '" data-st="' + esc(m.status) + '"' + (m.dept && S.who.role !== 'dept' ? ' style="--acc:' + deptColor(m.dept) + ';--accs:' + hexA(deptColor(m.dept), .11) + '"' : '') + '>' +
     '<div class="dt"><b>' + d.d + '</b><span>' + d.m + '월</span></div>' +
     '<div class="grow"><div class="mt">' + (S.who.role !== 'dept' ? esc(m.dept) + ' · ' : '') + esc(title) + '</div><div class="ms">' + esc(mtDate(m.date)) + ' · 참석 ' + m.att.length + ' · 불참 ' + m.abs.length + '</div></div>' +
@@ -550,7 +550,7 @@ function renderEdit(m) {
   topbar({ back: leaveEdit, right: E.id ? [{ icon: 'trash', label: '지우기', onClick: delDraft }] : [] });
   page('<div class="card"><h2 class="h">' + ic('doc') + (E.id ? '회의록 고치기' : '새 회의록') + '</h2>' +
     '<div class="row" style="gap:10px;flex-wrap:wrap"><label class="field grow" style="min-width:160px"><span>회의 날짜</span><input class="inp" type="date" id="fdate"></label>' +
-    '<label class="field grow" style="min-width:200px;flex:2"><span>회의 제목 (선택)</span><input class="inp" id="ftitle" maxlength="80" placeholder="예: 12월 정기 제직회의"></label></div></div>' +
+    '<label class="field grow" style="min-width:200px;flex:2"><span>회의 제목 (선택)</span><input class="inp" id="ftitle" maxlength="80" placeholder="예: 12월 제직기도회"></label></div></div>' +
     '<div class="card"><h2 class="h">' + ic('users') + '출석</h2>' +
     '<div class="sumline"><div class="s a"><b id="ca">0</b>참석</div><div class="s x"><b id="cx">0</b>불참</div></div>' +
     '<div class="quick"><button class="chip" id="qa">모두 참석</button>' + (h.last ? '<button class="chip" id="ql">지난 회의와 같게</button>' : '') + '<button class="chip" id="qc">선택 지우기</button></div>' +
@@ -772,7 +772,7 @@ function docHtml(m, o) {
   var ps = m.pastorSig ? '<img src="' + m.pastorSig + '" alt="서명">' : (o.preview ? '<img class="ghost" src="' + o.preview + '" alt="">' : '<span class="wait">' + (m.status === '제출' ? '서명 대기' : '') + '</span>');
   return '<div class="paper' + (o.cmode ? ' cmode' : '') + '" id="paper"><div class="strip"></div><div class="pin">' +
     '<div class="phead"><img src="' + BOOT.gh + 'logo.svg" alt="' + esc(BOOT.church) + '"><div class="en">LA FULL GOSPEL CHURCH<br>MINUTES</div></div>' +
-    '<div class="pd">' + esc(m.dept) + '</div><h1 class="pt">제직회의록</h1><div class="ps">' + esc(mtDate(m.date)) + (m.title ? ' · ' + esc(m.title) : '') + '</div>' +
+    '<div class="pd">' + esc(m.dept) + '</div><h1 class="pt">제직기도회 회의록</h1><div class="ps">' + esc(mtDate(m.date)) + (m.title ? ' · ' + esc(m.title) : '') + '</div>' +
     '<table class="itbl"><tr><th>회의 일시</th><td>' + esc(mtDate(m.date)) + '</td></tr>' + (m.title ? '<tr><th>회의 제목</th><td>' + esc(m.title) + '</td></tr>' : '') +
     '<tr><th>참석 ' + m.att.length + '명</th><td><div ' + ck('att') + '>' + (m.att.map(esc).join(', ') || '—') + mark('att') + notes('att') + '</div></td></tr>' +
     '<tr><th>불참 ' + m.abs.length + '명</th><td><div ' + ck('abs') + '>' + (m.abs.map(esc).join(', ') || '—') + mark('abs') + notes('abs') + '</div></td></tr></table>' +

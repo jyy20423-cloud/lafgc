@@ -1,5 +1,5 @@
 /**
- * LA 나성순복음교회 · 각 국 제직회의록
+ * LA 나성순복음교회 · 각 국 제직기도회 회의록
  * Google Sheets + Apps Script 웹앱 (GitHub Pages: jyy20423-cloud.github.io/lafgc/minutes/)
  *
  * 시트
@@ -38,7 +38,7 @@ var SETTINGS = [
   ['관리자 비밀번호', BOSS_PW, '관리자 페이지 비밀번호'],
   ['담임목사 비밀번호', BOSS_PW, '담임목사 대시보드 비밀번호'],
   ['새 국 기본 비밀번호', DEPT_PW, '「국」 시트에 국을 추가하고 비밀번호를 비워 두면 이 번호로 들어갑니다'],
-  ['PDF 폴더 ID', '', '자동으로 채워집니다 (내 드라이브 › 제직회의록)']
+  ['PDF 폴더 ID', '', '자동으로 채워집니다 (내 드라이브 › 제직기도회 회의록)']
 ];
 
 /* ───────────────────────── 공통 화면 코드 (서버 · 브라우저 같이 씀) ───────────────────────── */
@@ -137,13 +137,13 @@ function doGet(e) {
     boot.pastor = s['담임목사 이름'] || '';
     boot.depts = depts_().filter(function (d) { return d.on; }).map(function (d) { return { name: d.name, color: d.color }; });
   } catch (err) {
-    boot.fatal = '스프레드시트 설치가 아직 안 되었습니다. 메뉴 「제직회의록 › 처음 설치」를 먼저 실행해 주세요. (' + err.message + ')';
+    boot.fatal = '스프레드시트 설치가 아직 안 되었습니다. 메뉴 「제직기도회 회의록 › 처음 설치」를 먼저 실행해 주세요. (' + err.message + ')';
   }
   var t = HtmlService.createTemplateFromFile('Index');
   t.boot = JSON.stringify(boot).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
   t.shared = SHARED_FNS.map(function (f) { return f.toString(); }).join('\n');
   return t.evaluate()
-    .setTitle('제직회의록 · LA 나성순복음교회')
+    .setTitle('제직기도회 회의록 · LA 나성순복음교회')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1, viewport-fit=cover')
     .setFaviconUrl(APP_GH + 'icon-64.png')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
@@ -481,7 +481,7 @@ var _S = null, _D = null;
 function ss_() { return SpreadsheetApp.getActive(); }
 function sheet_(name) {
   var sh = ss_().getSheetByName(name);
-  if (!sh) throw new Error('「' + name + '」 시트가 없습니다. 메뉴 「제직회의록 › 처음 설치」를 실행해 주세요.');
+  if (!sh) throw new Error('「' + name + '」 시트가 없습니다. 메뉴 「제직기도회 회의록 › 처음 설치」를 실행해 주세요.');
   return sh;
 }
 function settings_() {
@@ -678,11 +678,11 @@ function imgBlob_(dataUrl, name) {
   return m ? Utilities.newBlob(Utilities.base64Decode(m[2]), m[1], name) : null;
 }
 
-/* 드라이브 폴더: 내 드라이브 › 제직회의록 › (PDF/연도/국 · 서명) */
+/* 드라이브 폴더: 내 드라이브 › 제직기도회 회의록 › (PDF/연도/국 · 서명) */
 function rootFolder_() {
   var id = settings_()['PDF 폴더 ID'];
-  if (id) { try { var f = DriveApp.getFolderById(id); if (!f.isTrashed()) return f; } catch (e) { } }
-  var it = DriveApp.getFoldersByName('제직회의록'), f2 = it.hasNext() ? it.next() : DriveApp.createFolder('제직회의록');
+  if (id) { try { var f = DriveApp.getFolderById(id); if (!f.isTrashed()) { if (f.getName() !== '제직기도회 회의록') f.setName('제직기도회 회의록'); return f; } } catch (e) { } }
+  var it = DriveApp.getFoldersByName('제직기도회 회의록'), f2 = it.hasNext() ? it.next() : DriveApp.createFolder('제직기도회 회의록');
   setSetting_('PDF 폴더 ID', f2.getId());
   return f2;
 }
@@ -695,7 +695,7 @@ function folder_() {
   return f;
 }
 function fileId_(url) { var m = String(url).match(/[-\w]{25,}/); return m ? m[0] : ''; }
-function pdfName_(m) { return m.date + ' ' + m.dept + ' 제직회의록.pdf'; }
+function pdfName_(m) { return m.date + ' ' + m.dept + ' 제직기도회 회의록.pdf'; }
 
 /* ───────────────────────── PDF (Google 문서 → PDF, Noto Sans KR 글꼴 포함) ───────────────────────── */
 
@@ -801,13 +801,13 @@ function buildPdfAt_(m, L) {
     if (lb) { var sz = pngSize_(lb); c0.getChild(0).asParagraph().appendInlineImage(lb).setHeight(L.logo).setWidth(Math.round(L.logo * sz.w / sz.h)); }
     else c0.getChild(0).asParagraph().appendText(s['교회 이름'] || 'LA 나성순복음교회');
     var hp = c1.getChild(0).asParagraph(); hp.setAlignment(H.RIGHT);
-    hp.appendText('LA FULL GOSPEL CHURCH\n제직회의록 · Minutes').setAttributes(at({ FONT_SIZE: 7.5, FOREGROUND_COLOR: '#7A8494', BOLD: false }));
+    hp.appendText('LA FULL GOSPEL CHURCH\n제직기도회 회의록 · Minutes').setAttributes(at({ FONT_SIZE: 7.5, FOREGROUND_COLOR: '#7A8494', BOLD: false }));
 
     // ② 제목
     var first = body.getChild(0);
     var t1 = body.appendParagraph(m.dept); t1.setAttributes(P0); t1.setSpacingBefore(L.sec);
     t1.editAsText().setAttributes(at({ FONT_SIZE: L.dept, BOLD: true, FOREGROUND_COLOR: color }));
-    var t2 = body.appendParagraph('제직회의록'); t2.setAttributes(P0);
+    var t2 = body.appendParagraph('제직기도회 회의록'); t2.setAttributes(P0);
     t2.editAsText().setAttributes(at({ FONT_SIZE: L.title, BOLD: true, FOREGROUND_COLOR: '#000000' }));
     var t3 = body.appendParagraph(mtDate(m.date) + (m.title ? '   ·   ' + m.title : '')); t3.setAttributes(P0); t3.setSpacingAfter(6);
     t3.editAsText().setAttributes(at({ FONT_SIZE: L.body, FOREGROUND_COLOR: '#3D4757', BOLD: false }));
@@ -916,7 +916,7 @@ function buildPdfAt_(m, L) {
     // ⑦ 꼬리말
     var foot = doc.addFooter();
     var fp = foot.getChild(0).asParagraph();
-    fp.appendText((s['교회 이름'] || 'LA 나성순복음교회') + '  ·  ' + m.dept + ' 제직회의록  ·  ' + mtDate(m.date)).setAttributes(at({ FONT_SIZE: 7, FOREGROUND_COLOR: '#8A93A3' }));
+    fp.appendText((s['교회 이름'] || 'LA 나성순복음교회') + '  ·  ' + m.dept + ' 제직기도회 회의록  ·  ' + mtDate(m.date)).setAttributes(at({ FONT_SIZE: 7, FOREGROUND_COLOR: '#8A93A3' }));
     fp.setAlignment(H.CENTER);
 
     if (first && first.getType() === DocumentApp.ElementType.PARAGRAPH && !first.asParagraph().getText()) { try { first.removeFromParent(); } catch (e) { } }
@@ -1003,7 +1003,7 @@ function mailShell_(m, color, intro, btn, extra) {
     '<tr><td style="height:6px;background:' + color + '"></td></tr>' +
     '<tr><td style="padding:22px 26px 0"><img src="cid:logo" alt="' + mtEsc(s['교회 이름'] || '') + '" style="height:34px"></td></tr>' +
     '<tr><td style="padding:18px 26px 4px"><div style="font-size:14px;font-weight:700;color:' + color + '">' + mtEsc(m.dept) + '</div>' +
-    '<div style="font-size:26px;font-weight:800;color:#111;letter-spacing:-0.5px">제직회의록</div>' +
+    '<div style="font-size:26px;font-weight:800;color:#111;letter-spacing:-0.5px">제직기도회 회의록</div>' +
     '<div style="font-size:15px;color:#4A5566;margin-top:2px">' + mtEsc(mtDate(m.date)) + (m.title ? ' · ' + mtEsc(m.title) : '') + '</div></td></tr>' +
     '<tr><td style="padding:14px 26px 4px;font-size:15px;color:#333;line-height:1.6">' + intro + '</td></tr>' +
     (button ? '<tr><td style="padding:6px 26px 10px">' + button + '</td></tr>' : '') +
@@ -1019,7 +1019,7 @@ function mailShell_(m, color, intro, btn, extra) {
     sig('담임목사', s['담임목사 이름'], m.status === ST.DONE ? 'sigpastor' : '', m.signed ? m.signed.slice(0, 10) : '서명 대기') +
     '</tr></table></td></tr>' +
     (button ? '<tr><td style="padding:12px 26px 24px">' + button + '</td></tr>' : '<tr><td style="height:18px"></td></tr>') +
-    '</table><div style="max-width:660px;margin:10px auto 0;text-align:center;font-size:11px;color:#98A1AF">' + mtEsc(s['교회 이름'] || '') + ' · 제직회의록</div></div>';
+    '</table><div style="max-width:660px;margin:10px auto 0;text-align:center;font-size:11px;color:#98A1AF">' + mtEsc(s['교회 이름'] || '') + ' · 제직기도회 회의록</div></div>';
 }
 function mailImages_(m) {
   var o = {}, lb = logoBlob_();
@@ -1036,11 +1036,11 @@ function sendSubmitMail_(id) {
   var color = (dept_(m.dept) || {}).color || PALETTE[0];
   var href = link_(appUrl_(), 'page=sign&id=' + encodeURIComponent(m.id) + '&tk=' + m.tk);
   var html = mailShell_(m, color,
-    '<b>' + mtEsc(m.dept) + '</b> 제직회의록이 제출되었습니다.<br>내용을 확인하신 뒤 아래 버튼을 눌러 <b>확인 및 서명</b>해 주세요. 줄마다 코멘트도 남기실 수 있습니다.',
+    '<b>' + mtEsc(m.dept) + '</b> 제직기도회 회의록이 제출되었습니다.<br>내용을 확인하신 뒤 아래 버튼을 눌러 <b>확인 및 서명</b>해 주세요. 줄마다 코멘트도 남기실 수 있습니다.',
     { href: href, label: '확인 및 서명하기 →' });
-  var opt = { htmlBody: html, inlineImages: mailImages_(m), name: '제직회의록 · ' + (s['교회 이름'] || '') };
+  var opt = { htmlBody: html, inlineImages: mailImages_(m), name: '제직기도회 회의록 · ' + (s['교회 이름'] || '') };
   if (s['참조 이메일 (CC)']) opt.cc = s['참조 이메일 (CC)'];
-  MailApp.sendEmail(to, '[제직회의록] ' + m.dept + ' · ' + mtDate(m.date) + ' — 확인 및 서명 요청', '이메일을 HTML로 볼 수 없는 경우 아래 주소에서 확인해 주세요.\n' + href, opt);
+  MailApp.sendEmail(to, '[제직기도회 회의록] ' + m.dept + ' · ' + mtDate(m.date) + ' — 확인 및 서명 요청', '이메일을 HTML로 볼 수 없는 경우 아래 주소에서 확인해 주세요.\n' + href, opt);
 }
 function sendSignedMail_(m) {
   var s = settings_(), dp = dept_(m.dept) || {};
@@ -1052,13 +1052,13 @@ function sendSignedMail_(m) {
   var html = mailShell_(m, color, '담임목사님 <b>확인 및 서명</b>이 끝났습니다. 서명된 PDF를 첨부합니다.', { href: link_(appUrl_(), 'dept=' + encodeURIComponent(m.dept)), label: '회의록 열기' }, extra);
   var att = [];
   try { att.push(DriveApp.getFileById(fileId_(m.pdf)).getBlob()); } catch (e) { }
-  MailApp.sendEmail(to, '[제직회의록] ' + m.dept + ' · ' + mtDate(m.date) + ' — 서명 완료', '서명 완료', { htmlBody: html, inlineImages: mailImages_(m), attachments: att, name: '제직회의록 · ' + (s['교회 이름'] || '') });
+  MailApp.sendEmail(to, '[제직기도회 회의록] ' + m.dept + ' · ' + mtDate(m.date) + ' — 서명 완료', '서명 완료', { htmlBody: html, inlineImages: mailImages_(m), attachments: att, name: '제직기도회 회의록 · ' + (s['교회 이름'] || '') });
 }
 
 /* ───────────────────────── 설치 · 메뉴 ───────────────────────── */
 
 function onOpen() {
-  SpreadsheetApp.getUi().createMenu('제직회의록')
+  SpreadsheetApp.getUi().createMenu('제직기도회 회의록')
     .addItem('처음 설치 (시트 만들기)', 'setup')
     .addItem('주소 시트 새로고침', 'refreshUrls')
     .addItem('PDF 폴더 열기 주소 보기', 'showFolder')
@@ -1143,7 +1143,7 @@ function buildUrlSheet_() {
   var keep3 = sh.getLastRow() >= 3 ? String(sh.getRange('B3').getValue() || '') : '';
   var keep4 = sh.getLastRow() >= 4 ? String(sh.getRange('B4').getValue() || '') : '';
   sh.clear();
-  sh.getRange('A1').setValue('제직회의록 페이지 주소').setFontSize(15).setFontWeight('bold');
+  sh.getRange('A1').setValue('제직기도회 회의록 페이지 주소').setFontSize(15).setFontWeight('bold');
   sh.getRange('A2').setValue('노란 칸에 주소를 넣으면 아래에 모든 페이지 주소가 만들어집니다. 사람들에게는 GitHub 주소를 알려 주세요. (경고 띠 없음)').setFontColor('#6B7280');
   sh.getRange('A3:B4').setValues([['① Apps Script 배포 주소 (/exec)', keep3], ['② GitHub 주소', keep4 || APP_GH]]);
   sh.getRange('B3:B4').setBackground('#FFF3B0').setFontWeight('bold');
@@ -1175,7 +1175,7 @@ function refreshUrls() {
 
 function showFolder() {
   var f = rootFolder_();
-  SpreadsheetApp.getUi().alert('PDF 폴더: 내 드라이브 › 제직회의록\n' + f.getUrl());
+  SpreadsheetApp.getUi().alert('PDF 폴더: 내 드라이브 › 제직기도회 회의록\n' + f.getUrl());
 }
 
 /** 설치할 때 한 번: 권한 허용용 (드라이브 · 문서 · 메일 · 외부 주소) */

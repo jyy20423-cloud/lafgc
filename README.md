@@ -49,7 +49,7 @@ Apps Script `doGet`에서는 iframe 안에 뜰 수 있게
 |---|---|---|
 | `meal2027` | 2027 사랑의 교제식사 헌금 — 주일 신청 | [신청](https://jyy20423-cloud.github.io/lafgc/meal2027/) · [현황 이미지](https://jyy20423-cloud.github.io/lafgc/meal2027/?page=board) · [관리](https://jyy20423-cloud.github.io/lafgc/meal2027/?page=admin) |
 | `meeting2027` | 2027년을 위한 정기공동의회 — 출석 · 임직 투표 · 제직시무 서약서 | [출석](https://jyy20423-cloud.github.io/lafgc/meeting2027/) · [서약서](https://jyy20423-cloud.github.io/lafgc/meeting2027/?page=pledge) · [결과 화면](https://jyy20423-cloud.github.io/lafgc/meeting2027/?page=results) · [관리](https://jyy20423-cloud.github.io/lafgc/meeting2027/?page=admin) |
-| `minutes` | 각 국 제직회의록 — 작성 · 출석 · 서명 · 담임목사 확인/서명 · PDF (계속 쓰는 앱) | [각 국](https://jyy20423-cloud.github.io/lafgc/minutes/) · [담임목사](https://jyy20423-cloud.github.io/lafgc/minutes/?page=pastor) · [관리](https://jyy20423-cloud.github.io/lafgc/minutes/?page=admin) |
+| `minutes` | 각 국 제직기도회 회의록 — 작성 · 출석 · 서명 · 담임목사 확인/서명 · PDF (계속 쓰는 앱) | [각 국](https://jyy20423-cloud.github.io/lafgc/minutes/) · [담임목사](https://jyy20423-cloud.github.io/lafgc/minutes/?page=pastor) · [관리](https://jyy20423-cloud.github.io/lafgc/minutes/?page=admin) |
 | `onespirit` | 2026 청소년 연합수련회 ONE SPIRIT 2027 — 스텝 채팅 · 할 일 · 일정 (홈 화면 앱 · 푸시 알림) | [스텝 앱](https://jyy20423-cloud.github.io/lafgc/onespirit/) · [설치 안내](https://jyy20423-cloud.github.io/lafgc/onespirit/?page=install) |
 
 `onespirit` 은 Apps Script 화면을 띄우는 폴더가 아니라, 화면이 저장소 안에 있고 Apps Script와 데이터만 주고받는 앱입니다. (푸시 알림을 받으려면 화면이 이 주소에 있어야 합니다) 서버 주소는 `onespirit/config.js` 한 줄입니다.
@@ -64,4 +64,4 @@ Apps Script `doGet`에서는 iframe 안에 뜰 수 있게
 | `logo.svg` · `mark.svg` | 교회 로고 (전체 · 심볼만) |
 | `icons/` | 교회 로고 아이콘 (32 · 64 · 180 · 192 · 512) |
 
-`minutes/gas/` 에는 제직회의록 Apps Script 코드(`Code.gs` · `Index.html`)가 있습니다. 서명 이미지 · 비밀번호 · 회의 내용은 구글 시트에만 있고 이 저장소에는 없습니다.
+`minutes/gas/` 에는 제직기도회 회의록 Apps Script 코드(`Code.gs` · `Index.html`)가 있습니다. 서명 이미지 · 비밀번호 · 회의 내용은 구글 시트에만 있고 이 저장소에는 없습니다.
