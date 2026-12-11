@@ -741,7 +741,7 @@ function estHeight_(m, L) {
   var h = L.logo + 10;                                         // 머리
   h += lineH(L.dept) + lineH(L.title) + lineH(L.body) + 10 + 6; // 제목 + 색 띠
   var infoW = W - 70;
-  [mtDate(m.date), m.title, m.att.join(', '), m.abs.join(', ')].forEach(function (t, i) {
+  [mtDate(m.date), m.title, m.att.join(', ')].forEach(function (t, i) {
     if (i === 1 && !t) return;
     h += Math.max(1, Math.ceil(textW_(t || '—', L.info) / infoW)) * lineH(L.info) + L.pad * 2;
   });
@@ -818,7 +818,7 @@ function buildPdfAt_(m, L) {
     // ③ 회의 정보
     var info = [['회의 일시', mtDate(m.date)]];
     if (m.title) info.push(['회의 제목', m.title]);
-    info.push(['참석 ' + m.att.length + '명', m.att.join(', ') || '—'], ['불참 ' + m.abs.length + '명', m.abs.join(', ') || '—']);
+    info.push(['참석 ' + m.att.length + '명', m.att.join(', ') || '—']);
     var gp = body.appendParagraph(' '); gp.setAttributes(P0); gp.editAsText().setFontSize(Math.max(2, L.pad));
     var it = body.appendTable(info);
     it.setBorderColor('#D5DBE3').setBorderWidth(0.5).setColumnWidth(0, 70).setColumnWidth(1, W - 70);
@@ -829,7 +829,7 @@ function buildPdfAt_(m, L) {
       a.setBackgroundColor('#F2F4F7'); padC_(a, L.pad); padC_(b, L.pad);
       a.getChild(0).asParagraph().setAttributes(P0); b.getChild(0).asParagraph().setAttributes(P0);
       a.editAsText().setAttributes(LBL); b.editAsText().setAttributes(VAL);
-      var key = /^참석/.test(info[i][0]) ? 'att' : /^불참/.test(info[i][0]) ? 'abs' : '';
+      var key = /^참석/.test(info[i][0]) ? 'att' : '';
       if (key && cm[key]) supMark_(b.getChild(0).asParagraph(), cm[key].n);
     }
 
@@ -988,7 +988,7 @@ function mailShell_(m, color, intro, btn, extra) {
   var s = settings_();
   var info = [['회의 일시', mtDate(m.date)]];
   if (m.title) info.push(['회의 제목', m.title]);
-  info.push(['참석 ' + m.att.length + '명', m.att.join(', ') || '—'], ['불참 ' + m.abs.length + '명', m.abs.join(', ') || '—']);
+  info.push(['참석 ' + m.att.length + '명', m.att.join(', ') || '—']);
   var F = "font-family:'Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif;word-break:keep-all";
   var button = btn ? '<table cellpadding="0" cellspacing="0" style="margin:6px 0 2px"><tr><td style="background:#111827;border-radius:12px"><a href="' + btn.href + '" style="display:inline-block;padding:14px 26px;color:#ffffff;text-decoration:none;font-size:16px;font-weight:700;' + F + '">' + btn.label + '</a></td></tr></table>' : '';
   var sig = function (role, name, cid, date) {
