@@ -204,6 +204,7 @@ var API = {
     var last = list.filter(function (m) { return m.status !== ST.DRAFT; })[0] || list[0];
     return {
       dept: { name: dp.name, color: dp.color, chief: dp.chief, sec: dp.sec },
+      saved: { sec: savedSig_(u.dept, 'sec', true), chief: savedSig_(u.dept, 'chief', true) },
       list: list, roster: roster_(u.dept),
       last: last ? { att: last.att, abs: last.abs } : null,
       defaultPw: dp.pw === (settings_()['새 국 기본 비밀번호'] || DEPT_PW)
@@ -254,9 +255,9 @@ var API = {
       var delta = cleanDelta_(d.delta);
       var json = JSON.stringify(delta);
       if (json.length > 45000 * 4) throw new Error('회의 내용이 너무 깁니다. 조금 줄여 주세요.');
-      var secSig = d.secSig === null || d.secSig === undefined ? (old ? old[17] : '') : putImg_(d.secSig, 'sec');
-      var chiefSig = d.chiefSig === null || d.chiefSig === undefined ? (old ? old[18] : '') : putImg_(d.chiefSig, 'chief');
       var sec = clip_(d.sec, 30), chief = clip_(d.chief, 30), title = clip_(d.title, 80);
+      var secSig = sigIn_(dept, 'sec', d.secSig, sec, old ? old[17] : '', old ? old[7] : '');
+      var chiefSig = sigIn_(dept, 'chief', d.chiefSig, chief, old ? old[18] : '', old ? old[8] : '');
       if (d.submit) {
         var missing = [];
         if (!att.length) missing.push('참석자');
@@ -286,6 +287,9 @@ var API = {
       var dp = dept_(dept), dsh = sheet_(SH.DEPT);
       if (chief && chief !== dp.chief) dsh.getRange(dp.row, 5).setValue(chief);
       if (sec && sec !== dp.sec) dsh.getRange(dp.row, 6).setValue(sec);
+      // 새로 그린 서명은 그 이름과 함께 기억 (다음 회의록에서 「저장된 서명 넣기」)
+      if (sec && secSig && d.secSig && d.secSig !== 'saved') setSys_('sig.sec.' + dept, JSON.stringify({ n: sec, v: secSig }));
+      if (chief && chiefSig && d.chiefSig && d.chiefSig !== 'saved') setSys_('sig.chief.' + dept, JSON.stringify({ n: chief, v: chiefSig }));
       _D = null;
       return { id: id, status: r[4] };
     });
@@ -532,6 +536,22 @@ function setSys_(key, val) {
   var sh = sheet_(SH.SYS), v = sh.getDataRange().getValues();
   for (var i = 0; i < v.length; i++) if (v[i][0] === key) { sh.getRange(i + 1, 2).setValue(val); return; }
   sh.appendRow([key, val]);
+}
+/* 서기 · 국장 저장된 서명 — 시스템 시트 sig.sec.<국> / sig.chief.<국> = {"n":이름,"v":서명} */
+function savedSig_(dept, k, withImg) {
+  try { var o = JSON.parse(sys_('sig.' + k + '.' + dept) || 'null'); } catch (e) { o = null; }
+  if (!o || !o.n || !o.v) return null;
+  return withImg ? { name: o.n, img: getImg_(o.v) } : { name: o.n, v: o.v };
+}
+// 회의록에 들어갈 서명 정하기: null=그대로, ''=지우기, 'saved'=저장된 서명, data:…=새 서명
+function sigIn_(dept, k, inp, name, oldSig, oldName) {
+  if (inp === 'saved') {
+    var sv = savedSig_(dept, k, false);
+    if (!sv || sv.n !== name) throw new Error((k === 'sec' ? '서기' : '국장') + ' 이름이 저장된 서명과 다릅니다. 새로 서명해 주세요.');
+    return sv.v;
+  }
+  if (inp === null || inp === undefined) return oldName && oldName !== name ? '' : oldSig; // 이름이 바뀌면 예전 서명은 버림
+  return putImg_(inp, k);
 }
 function setPastorSig_(dataUrl) {
   if (!/^data:image\/(png|jpeg);base64,/.test(String(dataUrl || ''))) throw new Error('서명 이미지가 올바르지 않습니다.');

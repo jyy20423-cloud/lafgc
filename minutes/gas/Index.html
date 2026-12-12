@@ -194,6 +194,20 @@ textarea.inp{height:auto;min-height:96px;padding:12px 14px;line-height:1.6;resiz
 .sigbox.has{background:#fff;box-shadow:inset 0 0 0 1.5px var(--line)}
 .sigbox .ok{position:absolute;top:8px;right:8px;width:22px;height:22px;border-radius:50%;background:var(--ok);color:#fff;display:flex;align-items:center;justify-content:center}
 .sigbox .ok svg{width:14px;height:14px;stroke-width:3}
+.sigcard .lab span{display:flex;gap:10px}
+.sigbox.saved{background:#F4F9FE;box-shadow:inset 0 0 0 1.5px #B9D5EE}
+.sigbox.saved img{opacity:.35}
+.sigbox .use{position:absolute;inset:auto auto 50% 50%;transform:translate(-50%,50%);display:inline-flex;align-items:center;gap:6px;white-space:nowrap;background:var(--acc);color:#fff;font-size:15px;font-weight:800;padding:10px 16px;border-radius:12px;box-shadow:0 4px 14px rgba(42,111,168,.3)}
+.sigbox .use svg{width:16px;height:16px;stroke-width:3}
+.sigmsg{font-size:12.5px;color:var(--warn);margin-top:6px;line-height:1.45}
+.sigmsg:empty{display:none}
+.savedsigs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.savedsigs .ss{border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+.savedsigs .r{font-size:12px;font-weight:800;color:var(--mute)}
+.savedsigs b{font-size:16px}
+.savedsigs img{max-height:46px;max-width:100%}
+.savedsigs .t{font-size:12.5px;color:var(--mute)}
+.savedsigs .t.ok{color:var(--ok);font-weight:700}
 .linkbtn{font-size:12.5px;font-weight:700;color:var(--acc)}
 
 /* 회의록 문서 */
@@ -562,7 +576,11 @@ function renderDeptSettings() {
     '<button class="btn acc" id="pwgo" style="width:100%">바꾸기</button><p class="hint">바꾼 비밀번호는 같은 국 모든 분이 같이 씁니다. 잊어버리면 관리자에게 초기화를 요청해 주세요.</p></div>' +
     '<div class="card"><h2 class="h">' + ic('users') + '빠른 선택 명단 <span class="n">' + h.roster.length + '명</span></h2><p class="muted small" style="margin-top:-6px">회의록에 한 번 넣은 이름은 여기에 저장되어 다음에 눌러서 고를 수 있습니다. 더 이상 안 나오는 분은 지워 주세요.</p>' +
     '<div class="namegrid" id="rl">' + (h.roster.length ? h.roster.map(function (n) { return '<button class="nm" data-n="' + esc(n) + '">' + esc(n) + ic('x') + '</button>'; }).join('') : '<span class="muted">아직 저장된 이름이 없습니다.</span>') + '</div></div>' +
-    '<div class="card"><h2 class="h">기본 이름</h2><p class="muted small" style="margin:0">국장: <b style="color:var(--ink)">' + esc(h.dept.chief || '—') + '</b> · 서기: <b style="color:var(--ink)">' + esc(h.dept.sec || '—') + '</b><br>새 회의록에 자동으로 들어갑니다. 회의록에서 이름을 바꿔 저장하면 다음부터 바뀐 이름이 들어갑니다.</p></div>');
+    '<div class="card"><h2 class="h">기본 이름 · 저장된 서명</h2><div class="savedsigs">' + ['chief', 'sec'].map(function (k) {
+      var nm = h.dept[k], sv = h.saved && h.saved[k], ok = sv && sv.img && sv.name === nm;
+      return '<div class="ss"><div class="r">' + (k === 'chief' ? '국장' : '서기') + '</div><b>' + esc(nm || '—') + '</b>' +
+        (ok ? '<img src="' + sv.img + '" alt="저장된 서명"><span class="t ok">서명 저장됨</span>' : '<span class="t">' + (nm ? '다음 회의록에서 서명하면 저장됩니다' : '아직 없음') + '</span>') + '</div>';
+    }).join('') + '</div><p class="muted small" style="margin:10px 0 0">새 회의록에 이름이 자동으로 들어가고, 서명은 「저장된 서명 넣기」 한 번이면 됩니다. 회의록에서 이름을 바꿔 저장하면 다음부터 바뀐 이름이 들어가고, 새 이름으로 다시 서명해야 합니다.</p></div>');
   $('#pwgo').onclick = function () {
     var o = $('#o').value, a = $('#n1').value, b = $('#n2').value;
     if (a !== b) return toast('새 비밀번호가 서로 다릅니다.');
@@ -583,8 +601,8 @@ function renderDeptSettings() {
 var E = null, Q = null;
 function renderEdit(m) {
   var h = S.home;
-  E = m ? { id: m.id, date: m.date, title: m.title, st: {}, sec: m.sec, chief: m.chief, secSig: null, chiefSig: null, secView: m.secSig, chiefView: m.chiefSig, delta: m.delta, updated: m.updated }
-    : { id: '', date: today(), title: '', st: {}, sec: h.dept.sec, chief: h.dept.chief, secSig: null, chiefSig: null, secView: '', chiefView: '', delta: null, updated: '' };
+  E = m ? { id: m.id, date: m.date, title: m.title, st: {}, sec: m.sec, chief: m.chief, secSig: null, chiefSig: null, secView: m.secSig, chiefView: m.chiefSig, secSigName: m.secSig ? m.sec : '', chiefSigName: m.chiefSig ? m.chief : '', delta: m.delta, updated: m.updated }
+    : { id: '', date: today(), title: '', st: {}, sec: h.dept.sec, chief: h.dept.chief, secSig: null, chiefSig: null, secView: '', chiefView: '', secSigName: '', chiefSigName: '', delta: null, updated: '' };
   if (m) { m.att.forEach(function (n) { E.st[n] = 'a'; }); }
   var bk = lsGet('mt.d.' + (E.id || 'new.' + S.who.dept)), restored = false;
   if (bk) { try { var b = JSON.parse(bk); if (!E.updated || b.at > E.updated) { ['date', 'title', 'st', 'sec', 'chief', 'delta'].forEach(function (k) { if (b[k] != null) E[k] = b[k]; }); restored = true; } } catch (e) { } }
@@ -600,16 +618,25 @@ function renderEdit(m) {
     '<div class="card"><h2 class="h">' + ic('pen') + '회의 내용</h2><div id="edwrap"><div id="ed"></div></div>' +
     '</div>' +
     '<div class="card"><h2 class="h">' + ic('check') + '서명</h2><div class="sigs">' + sigCard('sec', '서기') + sigCard('chief', '국장') + '</div>' +
-    '<p class="hint">국장 이름은 다음 회의록에도 자동으로 들어갑니다. 서기와 국장이 다른 기기에서 각자 로그인해서 서명해도 됩니다. (임시저장 후)</p></div>');
+    '<p class="hint">서기 · 국장 이름은 바꿀 때까지 다음 회의록에도 그대로 들어갑니다. 한 번 한 서명은 기억해 두니 다음부터는 <b>「저장된 서명 넣기」</b>만 누르면 됩니다. 이름을 바꾸면 새로 서명해 주세요.</p></div>');
   $('#fdate').value = E.date;
   $('#fdate').onchange = function () { E.date = this.value; touch(); };
   ['sec', 'chief'].forEach(function (k) {
     $('#n-' + k).value = E[k] || '';
-    $('#n-' + k).oninput = function () { E[k] = this.value; touch(); };
+    $('#n-' + k).oninput = function () { E[k] = this.value; touch(); drawSig(k); };
+    $('#n-' + k).onchange = function () { sigNameCheck(k, true); };
+    function draw() {
+      sigPad((k === 'sec' ? '서기' : '국장') + ' 서명' + (E[k] ? ' — ' + E[k] : ''), function (url) { E[k + 'Sig'] = url; E[k + 'View'] = url; E[k + 'SigName'] = String(E[k] || '').trim(); touch(); drawSig(k); });
+    }
     $('#b-' + k).onclick = function () {
-      sigPad((k === 'sec' ? '서기' : '국장') + ' 서명' + (E[k] ? ' — ' + E[k] : ''), function (url) { E[k + 'Sig'] = url; E[k + 'View'] = url; touch(); drawSig(k); });
+      var sv = !E[k + 'View'] && savedSig(k);
+      if (!sv) return draw();
+      E[k + 'Sig'] = 'saved'; E[k + 'View'] = sv.img; E[k + 'SigName'] = sv.name; touch(); drawSig(k);
+      toast((k === 'sec' ? '서기' : '국장') + ' 서명을 넣었습니다.');
     };
-    $('#c-' + k).onclick = function () { E[k + 'Sig'] = ''; E[k + 'View'] = ''; touch(); drawSig(k); };
+    $('#r-' + k).onclick = draw;
+    $('#c-' + k).onclick = function () { E[k + 'Sig'] = ''; E[k + 'View'] = ''; E[k + 'SigName'] = ''; touch(); drawSig(k); };
+    sigNameCheck(k, false);
     drawSig(k);
   });
   drawNames();
@@ -644,14 +671,33 @@ function renderEdit(m) {
   ready();
 }
 function sigCard(k, role) {
-  return '<div class="sigcard"><div class="lab">' + role + '<button class="linkbtn" id="c-' + k + '">지우기</button></div><input class="inp" id="n-' + k + '" placeholder="' + role + ' 이름" maxlength="30">' +
-    '<button class="sigbox" id="b-' + k + '"></button></div>';
+  return '<div class="sigcard"><div class="lab">' + role + '<span><button class="linkbtn" id="r-' + k + '">새로 서명</button><button class="linkbtn" id="c-' + k + '">지우기</button></span></div><input class="inp" id="n-' + k + '" placeholder="' + role + ' 이름" maxlength="30">' +
+    '<button class="sigbox" id="b-' + k + '"></button><div class="sigmsg" id="m-' + k + '"></div></div>';
+}
+// 이 국에 기억된 서명 — 지금 적힌 이름과 같을 때만
+function savedSig(k) {
+  var sv = S.home && S.home.saved && S.home.saved[k];
+  return sv && sv.img && sv.name === String(E[k] || '').trim() ? sv : null;
+}
+// 서명한 뒤 이름이 바뀌면 그 서명은 지움 (새 이름으로 다시 서명)
+function sigNameCheck(k, say) {
+  var nm = String(E[k] || '').trim();
+  if (!E[k + 'View']) return;
+  if (!E[k + 'SigName']) { E[k + 'SigName'] = nm; return; }
+  if (E[k + 'SigName'] === nm) return;
+  E[k + 'Sig'] = ''; E[k + 'View'] = ''; E[k + 'SigName'] = ''; touch(); drawSig(k);
+  if (say) toast((k === 'sec' ? '서기' : '국장') + ' 이름이 바뀌어 서명을 지웠습니다. 새로 서명해 주세요.');
 }
 function drawSig(k) {
-  var b = $('#b-' + k), v = E[k + 'View'];
-  b.classList.toggle('has', !!v);
-  b.innerHTML = v ? '<img src="' + v + '" alt="서명"><span class="ok">' + ic('check') + '</span>' : ic('pen') + '눌러서 서명';
+  var b = $('#b-' + k), v = E[k + 'View'], sv = !v && savedSig(k), sw = S.home && S.home.saved && S.home.saved[k];
+  b.classList.toggle('has', !!v); b.classList.toggle('saved', !!sv);
+  b.innerHTML = v ? '<img src="' + v + '" alt="서명"><span class="ok">' + ic('check') + '</span>'
+    : sv ? '<img src="' + sv.img + '" alt=""><span class="use">' + ic('check') + '저장된 서명 넣기</span>'
+      : ic('pen') + '눌러서 서명';
   $('#c-' + k).classList.toggle('hidden', !v);
+  $('#r-' + k).classList.toggle('hidden', !sv);
+  var nm = String(E[k] || '').trim();
+  $('#m-' + k).textContent = !v && sw && sw.img && nm && sw.name !== nm ? '저장된 서명은 「' + sw.name + '」 이름입니다. 이름이 바뀌어 새로 서명해야 합니다.' : '';
 }
 function cleanName(n) {
   n = String(n || '').replace(/\s+/g, ' ').trim();
@@ -685,6 +731,7 @@ function touch() {
 }
 function nowStr() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2) + ' ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
 function collect(submit) {
+  ['sec', 'chief'].forEach(function (k) { sigNameCheck(k, true); });
   var names = allNames();
   return {
     id: E.id, date: E.date, title: E.title, sec: E.sec, chief: E.chief, secSig: E.secSig, chiefSig: E.chiefSig,
