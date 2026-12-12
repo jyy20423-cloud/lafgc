@@ -24,6 +24,9 @@ var MIN_COLS = ['ID', '국', '회의 날짜', '제목', '상태', '참석자', '
   '담임목사 서명일시', '코멘트 수', 'PDF', '토큰', '코멘트', '서기 서명', '국장 서명', '내용1', '내용2', '내용3', '내용4'];
 var META_N = 16;
 var ST = { DRAFT: '작성중', SUB: '제출', DONE: '서명완료', DEL: '삭제' };
+// 홈 화면 앱 — GitHub minutes/app/<영문 이름>/ 폴더 (국을 새로 만들면 GitHub에 앱 폴더도 하나 더 만들어야 함)
+var APP_SLUG = { '총무국': 'chongmu', '미디어국': 'media', '재정국': 'finance', '대외협력국': 'partners', '실버새가족국': 'silver', '교육국': 'edu', '예배국': 'worship', '선교국': 'mission' };
+var BRAND = '#2A6FA8'; // LA 나성순복음교회 로고 파랑 (진하게)
 var PALETTE = ['#2563EB', '#7C3AED', '#059669', '#64748B', '#EA580C', '#DB2777', '#0891B2', '#CA8A04', '#DC2626', '#0D9488', '#9333EA', '#B45309'];
 var DEFAULT_DEPTS = [
   ['총무국', 'O', '#2563EB'], ['미디어국', 'O', '#7C3AED'], ['재정국', 'O', '#059669'], ['교무국', 'X', '#64748B'],
@@ -130,7 +133,7 @@ var SHARED_FNS = [mtEsc, mtDate, mtLines, mtSeg, mtHtml];
 
 function doGet(e) {
   var p = (e && e.parameter) || {};
-  var boot = { page: p.page || '', id: p.id || '', tk: p.tk || '', dept: p.dept || '', gh: GH };
+  var boot = { page: p.page || '', id: p.id || '', tk: p.tk || '', dept: p.dept || '', app: p.app === '1', gh: GH };
   try {
     var s = settings_();
     boot.church = s['교회 이름'] || 'LA 나성순복음교회';
@@ -779,7 +782,7 @@ function buildPdf_(m) {
 }
 function buildPdfAt_(m, L) {
   var s = settings_(), A = DocumentApp.Attribute, H = DocumentApp.HorizontalAlignment;
-  var color = (dept_(m.dept) || {}).color || '#2563EB';
+  var color = BRAND; // 교회 로고 색
   var name = pdfName_(m).replace(/\.pdf$/, '');
   var doc = DocumentApp.create(name);
   var file = DriveApp.getFileById(doc.getId());
@@ -993,7 +996,7 @@ function mailShell_(m, color, intro, btn, extra) {
   // btn: { href, label } 또는 [{ href, label, ghost }] — 버튼 여러 개
   var btns = !btn ? [] : Array.isArray(btn) ? btn : [btn];
   var one = function (b) {
-    return '<td style="padding:0 8px 8px 0"><table cellpadding="0" cellspacing="0"><tr><td style="' + (b.ghost ? 'background:#ffffff;border:1.5px solid #CBD3DE' : 'background:#111827') + ';border-radius:12px"><a href="' + b.href + '" style="display:inline-block;padding:14px 24px;color:' + (b.ghost ? '#111827' : '#ffffff') + ';text-decoration:none;font-size:16px;font-weight:700;' + F + '">' + b.label + '</a></td></tr></table></td>';
+    return '<td style="padding:0 8px 8px 0"><table cellpadding="0" cellspacing="0"><tr><td style="' + (b.ghost ? 'background:#ffffff;border:1.5px solid #B9CFE3' : 'background:' + BRAND) + ';border-radius:12px"><a href="' + b.href + '" style="display:inline-block;padding:14px 24px;color:' + (b.ghost ? BRAND : '#ffffff') + ';text-decoration:none;font-size:16px;font-weight:700;' + F + '">' + b.label + '</a></td></tr></table></td>';
   };
   var button = btns.length ? '<table cellpadding="0" cellspacing="0" style="margin:6px 0 2px"><tr>' + btns.map(one).join('') + '</tr></table>' : '';
   var sig = function (role, name, cid, date) {
@@ -1005,7 +1008,7 @@ function mailShell_(m, color, intro, btn, extra) {
   };
   return '<div style="background:#EEF1F5;padding:22px 10px;' + F + '">' +
     '<table width="100%" cellpadding="0" cellspacing="0" style="max-width:660px;margin:0 auto;background:#ffffff;border-radius:16px;overflow:hidden">' +
-    '<tr><td style="height:6px;background:' + color + '"></td></tr>' +
+    '<tr><td style="height:6px;padding:0;font-size:0;line-height:0"><table width="100%" cellpadding="0" cellspacing="0"><tr><td width="50%" style="height:6px;background:#3A89C9"></td><td width="25%" style="height:6px;background:#95C93D"></td><td width="25%" style="height:6px;background:#FCB316"></td></tr></table></td></tr>' +
     '<tr><td style="padding:22px 26px 0"><img src="cid:logo" alt="' + mtEsc(s['교회 이름'] || '') + '" style="height:34px"></td></tr>' +
     '<tr><td style="padding:18px 26px 4px"><div style="font-size:14px;font-weight:700;color:' + color + '">' + mtEsc(m.dept) + '</div>' +
     '<div style="font-size:26px;font-weight:800;color:#111;letter-spacing:-0.5px">제직기도회 회의록</div>' +
@@ -1038,7 +1041,7 @@ function sendSubmitMail_(id) {
   var s = settings_(), m = minute_(id, true);
   var to = s['담임목사 이메일'];
   if (!to) throw new Error('「설정」 시트에 담임목사 이메일이 없습니다.');
-  var color = (dept_(m.dept) || {}).color || PALETTE[0];
+  var color = BRAND;
   var q = 'id=' + encodeURIComponent(m.id) + '&tk=' + m.tk;
   var href = link_(appUrl_(), 'page=quick&' + q);           // 누르면 바로 서명
   var href2 = link_(appUrl_(), 'page=sign&' + q);           // 코멘트 남기기 화면
@@ -1053,7 +1056,7 @@ function sendSignedMail_(m) {
   var s = settings_(), dp = dept_(m.dept) || {};
   var to = [dp.email, s['서명 완료 알림 이메일']].filter(String).join(',');
   if (!to) return;
-  var color = dp.color || PALETTE[0];
+  var color = BRAND;
   var extra = '';
   if (m.cmt) extra = '<tr><td style="padding:6px 26px"><div style="background:#FFF7DC;border:1px solid #F0DFA8;border-radius:12px;padding:12px 14px;font-size:14px;color:#5C4400">💬 담임목사님 코멘트가 ' + m.cmt + '개 있습니다. 첨부된 PDF 또는 회의록 화면에서 확인해 주세요.</div></td></tr>';
   var html = mailShell_(m, color, '담임목사님 <b>확인 및 서명</b>이 끝났습니다. 서명된 PDF를 첨부합니다.', { href: link_(appUrl_(), 'dept=' + encodeURIComponent(m.dept)), label: '회의록 열기' }, extra);
@@ -1166,6 +1169,13 @@ function buildUrlSheet_() {
     rows.push([d.name + ' 바로 로그인', '=IF($B$4="","",$B$4&"?dept="&ENCODEURL("' + d.name + '"))', '=IF($B$3="","",$B$3&"?dept="&ENCODEURL("' + d.name + '"))']);
   });
   rows.push(['담임목사 서명 링크', '(제출할 때마다 이메일로 자동 발송 — ?page=sign&id=…&tk=…)', '']);
+  rows.push(['', '', '']);
+  rows.push(['📱 홈 화면 앱 (모두 모아 보기)', '=IF($B$4="","",$B$4&"app/")', '핸드폰에서 이 주소를 열고 「홈 화면에 추가」하면 앱이 생깁니다']);
+  rows.push(['📱 담임목사 앱', '=IF($B$4="","",$B$4&"app/pastor/")', '']);
+  rows.push(['📱 관리자 앱', '=IF($B$4="","",$B$4&"app/admin/")', '']);
+  depts_().filter(function (d) { return d.on; }).forEach(function (d) {
+    rows.push(['📱 ' + d.name + ' 앱', APP_SLUG[d.name] ? '=IF($B$4="","",$B$4&"app/' + APP_SLUG[d.name] + '/")' : '(앱 폴더 없음 — GitHub에 만들어야 함)', '']);
+  });
   sh.getRange(7, 1, rows.length, 3).setValues(rows);
   sh.setColumnWidth(1, 230).setColumnWidth(2, 520).setColumnWidth(3, 620);
   sh.getRange(7, 1, rows.length, 1).setFontWeight('bold');

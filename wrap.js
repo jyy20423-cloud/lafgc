@@ -46,7 +46,7 @@
     ttl.textContent = t;
     ttl.hidden = false;
     var a = document.querySelector('meta[name="apple-mobile-web-app-title"]');
-    if (a) a.setAttribute('content', t);
+    if (a && !C.appTitle) a.setAttribute('content', t);   // 홈 화면 앱 폴더는 짧은 앱 이름을 그대로 둠
   }
 
   var seq = 0, ready = false;
@@ -71,6 +71,9 @@
 
     var q = [];
     if (C.page) q.push('page=' + encodeURIComponent(C.page));
+    // 앱 폴더에 고정해 둔 값 (예: { dept: '미디어국', app: '1' }) — 주소에 같은 이름이 있으면 주소 값을 씀
+    var FIX = C.params || {};
+    Object.keys(FIX).forEach(function (k) { if (!(k in p)) q.push(encodeURIComponent(k) + '=' + encodeURIComponent(FIX[k])); });
     // 구글 웹앱은 「c」 같은 일부 이름의 값을 받으면 400 오류(「Sorry, unable to open the file」)를 냄
     // → 행사 폴더 설정 rename 으로 이름을 바꿔서 넘김 (예: { c: 'card' })
     var REN = C.rename || {};

@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<script>
+  (function () { var p = location.pathname, q = p.replace(/\/{2,}/g, '/'); if (!/\/$/.test(q) && !/\.html$/.test(q)) q += '/'; if (q !== p) location.replace(q + location.search + location.hash); })();
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#FFFFFF">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="실버새가족">
+<title>실버새가족국 · 제직기도회 회의록</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://script.google.com">
+<link rel="preconnect" href="https://script.googleusercontent.com">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="icon" type="image/png" sizes="64x64" href="icon-64.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="stylesheet" href="/lafgc/wrap.css">
+<style>
+  /* PDF 받기 · 인쇄 창 */
+  #pdfs{position:fixed;inset:0;z-index:9;display:none;align-items:flex-end;justify-content:center;background:rgba(15,23,42,.45);
+    font-family:'Pretendard Variable',Pretendard,-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Noto Sans KR',sans-serif;word-break:keep-all;-webkit-font-smoothing:antialiased}
+  #pdfs.on{display:flex}
+  #pdfs .box{width:100%;max-width:460px;background:#fff;border-radius:22px 22px 0 0;padding:22px 18px calc(18px + env(safe-area-inset-bottom,0px));box-shadow:0 -10px 40px rgba(0,0,0,.2)}
+  @media(min-width:600px){#pdfs{align-items:center}#pdfs .box{border-radius:22px}}
+  #pdfs .f{display:flex;gap:12px;align-items:center;margin-bottom:16px}
+  #pdfs .f i{width:46px;height:54px;border-radius:10px;background:#FEE2E2;color:#B91C1C;font-style:normal;font-weight:800;font-size:12px;display:flex;align-items:center;justify-content:center;flex:none}
+  #pdfs .f b{display:block;font-size:17px;color:#0F172A;letter-spacing:-.02em}
+  #pdfs .f span{font-size:13.5px;color:#64748B;word-break:break-all}
+  #pdfs .r{display:flex;gap:8px}
+  #pdfs a,#pdfs button{flex:1;height:50px;border-radius:14px;border:0;font:inherit;font-weight:700;font-size:15.5px;display:flex;align-items:center;justify-content:center;text-decoration:none;cursor:pointer}
+  #pdfs .p{background:#0F172A;color:#fff}
+  #pdfs .g{background:#EEF1F6;color:#0F172A}
+  #pdfs .x{flex:none;width:100%;margin-top:8px;background:none;color:#64748B;height:40px}
+</style>
+</head>
+<body>
+<div id="splash"><img src="/lafgc/logo.svg" alt="나성순복음교회 LA Full Gospel Church"><div id="ttl" hidden></div><div class="bar" id="bar"></div><div class="msg" id="msg"></div></div>
+<iframe id="app" title="실버새가족국 제직기도회 회의록" allow="clipboard-read; clipboard-write; web-share; fullscreen" allowfullscreen referrerpolicy="no-referrer"></iframe>
+<div id="pdfs"><div class="box"><div class="f"><i>PDF</i><div><b>PDF가 준비되었습니다</b><span id="pdfn"></span></div></div>
+  <div class="r"><a class="g" id="pdfd" download>다운로드</a><a class="p" id="pdfo" target="_blank" rel="noopener">열기 · 인쇄</a></div>
+  <button class="x" id="pdfx">닫기</button></div></div>
+<script>
+/* LA 나성순복음교회 · 각 국 제직기도회 회의록
+   각 국 로그인       …/lafgc/minutes/
+   국 바로 로그인     …/lafgc/minutes/?dept=미디어국
+   담임목사 대시보드  …/lafgc/minutes/?page=pastor
+   관리자            …/lafgc/minutes/?page=admin
+   담임목사 서명 링크 …/lafgc/minutes/?page=sign&id=…&tk=…  (제출할 때 이메일로 자동 발송)
+   전체 주소는 구글 시트 「주소」 시트에 나옵니다.
+   웹앱을 「새 배포」로 다시 만들어 주소가 바뀌면 아래 exec 한 줄만 바꾸면 됩니다. */
+var LAFGC = {
+  exec: 'https://script.google.com/a/macros/lafgc.com/s/AKfycbxjHBAJnd515s2dk9mX9PtpVlhTB34nQOnbOfjVAfqyHM8y79ZYq2QXj6dg1e9Ri1U4/exec',
+  title: '실버새가족국 제직기도회 회의록',
+  appTitle: true
+};
+(function (c) { LAFGC.page = c.page; LAFGC.params = c.params; })({"page": "", "params": {"dept": "실버새가족국", "app": "1"}});
+
+/* 웹앱이 보낸 PDF를 받아서 저장 · 인쇄 (구글 화면 안에서는 다운로드가 막히는 기기가 있어서 바깥 창에서 처리) */
+(function () {
+  var box = document.getElementById('pdfs'), url = '';
+  function close() { box.classList.remove('on'); }
+  document.getElementById('pdfx').onclick = close;
+  box.onclick = function (e) { if (e.target === box) close(); };
+  addEventListener('message', function (e) {
+    var host = String(e.origin).replace(/^https:\/\//, '');
+    if (!/(^|\.)googleusercontent\.com$|^script\.google\.com$/.test(host)) return;
+    var d = e.data;
+    if (!d || d.lafgc !== 'pdf' || !d.b64) return;
+    try { e.source.postMessage({ lafgc: 'pdf-ok' }, '*'); } catch (x) { }
+    var bin = atob(d.b64), u = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    if (url) URL.revokeObjectURL(url);
+    url = URL.createObjectURL(new Blob([u], { type: 'application/pdf' }));
+    var name = d.name || '제직기도회 회의록.pdf';
+    document.getElementById('pdfn').textContent = name;
+    var dl = document.getElementById('pdfd'), op = document.getElementById('pdfo');
+    dl.href = url; dl.setAttribute('download', name); op.href = url;
+    var touch = matchMedia('(pointer:coarse)').matches;
+    if (!touch && d.mode === 'download') { dl.click(); return; }
+    if (!touch && d.mode === 'print') {
+      var f = document.createElement('iframe');
+      f.style.cssText = 'position:fixed;width:1px;height:1px;opacity:0;border:0;right:0;bottom:0';
+      f.src = url;
+      f.onload = function () { setTimeout(function () { try { f.contentWindow.focus(); f.contentWindow.print(); } catch (x) { box.classList.add('on'); } }, 300); setTimeout(function () { f.remove(); }, 60000); };
+      document.body.appendChild(f);
+      return;
+    }
+    box.classList.add('on');
+  });
+})();
+</script>
+<script src="/lafgc/wrap.js"></script>
+<!-- 홈 화면에 추가 안내 (핸드폰 · 아직 설치 안 했을 때만) -->
+<div id="ins" hidden>
+  <div class="ib">
+    <img src="icon-180.png" alt="">
+    <div class="tx"><b>실버새가족 앱으로 설치하기</b><span id="insT"></span></div>
+    <button id="insX" aria-label="닫기"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+  <div class="steps" id="insS"></div>
+  <div class="r"><button class="g" id="insL">나중에</button><button class="p" id="insB" hidden>앱 설치</button></div>
+</div>
+<style>
+  #ins{position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:8;max-width:460px;margin:0 auto;background:#fff;border-radius:20px;
+    box-shadow:0 12px 40px rgba(15,23,42,.28);padding:16px;font-family:'Pretendard Variable',Pretendard,-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Noto Sans KR',sans-serif;
+    color:#1C2B39;word-break:keep-all;-webkit-font-smoothing:antialiased;animation:insUp .3s ease}
+  #ins[hidden]{display:none}
+  @keyframes insUp{from{transform:translateY(30px);opacity:0}to{transform:none;opacity:1}}
+  #ins .ib{display:flex;gap:12px;align-items:center}
+  #ins .ib img{width:52px;height:52px;border-radius:13px;flex:none}
+  #ins .tx{flex:1;min-width:0}
+  #ins .tx b{display:block;font-size:16.5px;letter-spacing:-.02em}
+  #ins .tx span{font-size:13.5px;color:#5B6B7A}
+  #ins #insX{border:0;background:#F1F4F8;width:34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;color:#5B6B7A;flex:none;cursor:pointer}
+  #ins .steps{margin:12px 0 0;font-size:14.5px;line-height:1.6;color:#34475A}
+  #ins .steps ol{margin:0;padding-left:20px}
+  #ins .steps li+li{margin-top:4px}
+  #ins .k{display:inline-flex;vertical-align:-4px;width:22px;height:22px;border-radius:6px;background:#EAF3FB;color:#2A6FA8;align-items:center;justify-content:center}
+  #ins .r{display:flex;gap:8px;margin-top:14px}
+  #ins .r button{flex:1;height:46px;border:0;border-radius:13px;font:inherit;font-weight:700;font-size:15px;cursor:pointer}
+  #ins .g{background:#EEF1F6;color:#34475A}
+  #ins .p{background:#2A6FA8;color:#fff}
+</style>
+<script>
+/* 홈 화면 앱: 서비스 워커 등록 + 설치 안내 */
+(function () {
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () { });
+  var standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  if (standalone) return;
+  var ua = navigator.userAgent, touch = matchMedia('(pointer:coarse)').matches;
+  if (!touch) return;
+  var K = 'mt.ins.' + location.pathname;
+  try { if (Date.now() - (+localStorage.getItem(K) || 0) < 3 * 864e5) return; } catch (e) { }
+  var ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  var kakao = /KAKAOTALK/i.test(ua), inapp = kakao || /Instagram|FBAN|FBAV|Line\/|NAVER|Daum|Band/i.test(ua);
+  var box = document.getElementById('ins'), T = document.getElementById('insT'), S = document.getElementById('insS'), B = document.getElementById('insB');
+  var share = '<span class="k"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg></span>';
+  var plus = '<span class="k"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/></svg></span>';
+  var deferred = null;
+  function hide(save) { box.hidden = true; if (save) try { localStorage.setItem(K, String(Date.now())); } catch (e) { } }
+  document.getElementById('insX').onclick = function () { hide(true); };
+  document.getElementById('insL').onclick = function () { hide(true); };
+  if (inapp) {
+    T.textContent = '이 화면에서는 설치가 안 돼요';
+    S.innerHTML = ios ? '오른쪽 아래(또는 위) <b>⋯</b> 를 눌러 <b>Safari로 열기</b>를 고른 뒤 설치해 주세요.' : '오른쪽 위 <b>⋮</b> 를 눌러 <b>다른 브라우저로 열기</b>(Chrome)를 고른 뒤 설치해 주세요.';
+    if (kakao) { B.hidden = false; B.textContent = ios ? 'Safari로 열기' : 'Chrome으로 열기'; B.onclick = function () { location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(location.href); }; }
+  } else if (ios) {
+    T.textContent = '홈 화면에 추가하면 앱처럼 열려요';
+    S.innerHTML = '<ol><li>아래(또는 위)의 공유 버튼 ' + share + ' 을 누릅니다.</li><li>목록을 올려 ' + plus + ' <b>홈 화면에 추가</b> → <b>추가</b>.</li><li>홈 화면의 <b>실버새가족</b> 아이콘으로 엽니다.</li></ol>';
+  } else {
+    T.textContent = '홈 화면에 앱이 생겨요';
+    S.innerHTML = '<ol><li>오른쪽 위 <b>⋮</b> 를 누릅니다.</li><li><b>앱 설치</b> 또는 <b>홈 화면에 추가</b> → <b>설치</b>.</li></ol>';
+  }
+  addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault(); deferred = e;
+    if (inapp) return;
+    S.innerHTML = '아래 버튼 한 번이면 홈 화면에 <b>실버새가족</b> 앱이 생겨요.';
+    B.hidden = false; B.textContent = '앱 설치';
+    B.onclick = function () { deferred.prompt(); deferred.userChoice.then(function (r) { if (r.outcome === 'accepted') hide(true); }); };
+  });
+  addEventListener('appinstalled', function () { hide(true); });
+  setTimeout(function () { box.hidden = false; }, 2500);
+})();
+</script>
+</body>
+</html>
