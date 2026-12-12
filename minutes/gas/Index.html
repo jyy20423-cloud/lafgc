@@ -574,7 +574,7 @@ function renderDeptSettings() {
     '<label class="field"><span>새 비밀번호 (4자 이상)</span><input class="inp" id="n1" type="password"></label>' +
     '<label class="field"><span>새 비밀번호 한 번 더</span><input class="inp" id="n2" type="password"></label>' +
     '<button class="btn acc" id="pwgo" style="width:100%">바꾸기</button><p class="hint">바꾼 비밀번호는 같은 국 모든 분이 같이 씁니다. 잊어버리면 관리자에게 초기화를 요청해 주세요.</p></div>' +
-    '<div class="card"><h2 class="h">' + ic('users') + '빠른 선택 명단 <span class="n">' + h.roster.length + '명</span></h2><p class="muted small" style="margin-top:-6px">회의록에 한 번 넣은 이름은 여기에 저장되어 다음에 눌러서 고를 수 있습니다. 더 이상 안 나오는 분은 지워 주세요.</p>' +
+    '<div class="card"><h2 class="h">' + ic('users') + '빠른 선택 명단 <span class="n">' + h.roster.length + '명</span></h2><p class="muted small" style="margin-top:-6px">회의록에 한 번 넣은 이름은 여기에 저장되어 다음에 눌러서 고를 수 있습니다. <b>3개월 넘게 참석하지 않은 이름은 자동으로 빠지고</b>, 회의록에 다시 넣으면 다시 나옵니다.</p>' +
     '<div class="namegrid" id="rl">' + (h.roster.length ? h.roster.map(function (n) { return '<button class="nm" data-n="' + esc(n) + '">' + esc(n) + ic('x') + '</button>'; }).join('') : '<span class="muted">아직 저장된 이름이 없습니다.</span>') + '</div></div>' +
     '<div class="card"><h2 class="h">기본 이름 · 저장된 서명</h2><div class="savedsigs">' + ['chief', 'sec'].map(function (k) {
       var nm = h.dept[k], sv = h.saved && h.saved[k], ok = sv && sv.img && sv.name === nm;
@@ -614,11 +614,11 @@ function renderEdit(m) {
     '<div class="quick"><button class="chip" id="qa">모두 참석</button>' + (h.last ? '<button class="chip" id="ql">지난 회의와 같게</button>' : '') + '<button class="chip" id="qc">선택 지우기</button></div>' +
     '<div class="namegrid" id="ng"></div><p class="hint" style="margin:8px 0 0">이름을 누르면 참석, 다시 누르면 해제됩니다.</p>' +
     '<div class="addrow"><input class="inp" id="nn" placeholder="이름 직분 (예: 홍길동 집사)" enterkeyhint="done"><button class="btn sm" id="adda" style="background:var(--okbg);color:var(--ok)">+ 참석자 추가</button></div>' +
-    '<p class="hint" style="margin-top:6px">이름과 직분을 함께 적어 주세요 (예: 홍길동 집사, 김영희 권사). 여러 명은 쉼표로 나눠 넣을 수 있습니다. 한 번 넣은 이름은 다음 회의록에도 나옵니다.</p></div>' +
+    '<p class="hint" style="margin-top:6px">이름과 직분을 함께 적어 주세요 (예: 홍길동 집사, 김영희 권사). 여러 명은 쉼표로 나눠 넣을 수 있습니다. 3개월 넘게 참석하지 않은 이름은 명단에서 자동으로 빠집니다 — 다시 오시면 여기에 넣어 주세요. 한 번 넣은 이름은 다음 회의록에도 나옵니다.</p></div>' +
     '<div class="card"><h2 class="h">' + ic('pen') + '회의 내용</h2><div id="edwrap"><div id="ed"></div></div>' +
     '</div>' +
     '<div class="card"><h2 class="h">' + ic('check') + '서명</h2><div class="sigs">' + sigCard('sec', '서기') + sigCard('chief', '국장') + '</div>' +
-    '<p class="hint">서기 · 국장도 <b>이름과 직분</b>을 함께 적어 주세요. 바꿀 때까지 다음 회의록에도 그대로 들어갑니다. 한 번 한 서명은 기억해 두니 다음부터는 <b>「저장된 서명 넣기」</b>만 누르면 됩니다. 이름을 바꾸면 새로 서명해 주세요.</p></div>');
+    '<p class="hint"><b>국장 서명은 없어도 제출할 수 있습니다.</b> 서기 · 국장도 <b>이름과 직분</b>을 함께 적어 주세요. 바꿀 때까지 다음 회의록에도 그대로 들어갑니다. 한 번 한 서명은 기억해 두니 다음부터는 <b>「저장된 서명 넣기」</b>만 누르면 됩니다. 이름을 바꾸면 새로 서명해 주세요.</p></div>');
   $('#fdate').value = E.date;
   $('#fdate').onchange = function () { E.date = this.value; touch(); };
   ['sec', 'chief'].forEach(function (k) {
@@ -748,9 +748,8 @@ function save(submit) {
     if (!String(d.sec || '').trim()) miss.push('서기 이름');
     if (!E.secView) miss.push('서기 서명');
     if (!String(d.chief || '').trim()) miss.push('국장 이름');
-    if (!E.chiefView) miss.push('국장 서명');
     if (miss.length) return modal({ title: '아직 빠진 것이 있어요', body: '제출하려면 아래 항목을 채워 주세요.<br><b>' + miss.join(' · ') + '</b><br><span class="muted small">서명이 아직이면 「임시저장」 후 국장님이 로그인해서 서명할 수도 있습니다.</span>', buttons: [{ label: '확인', cls: 'primary' }] });
-    confirmBox('제출할까요?', '제출하면 <b>담임목사님께 이메일</b>이 가고, 더 이상 고칠 수 없습니다.<br><span class="muted small">' + esc(mtDate(d.date)) + ' · 참석 ' + d.att.length + '명</span>', '제출하기', 'acc').then(function (ok) { if (ok) doSave(d); });
+    confirmBox('제출할까요?', '제출하면 <b>담임목사님께 이메일</b>이 가고, 더 이상 고칠 수 없습니다.<br>' + (E.chiefView ? '' : '<span style="color:var(--warn);font-weight:700">국장 서명 없이 제출합니다.</span><br>') + '<span class="muted small">' + esc(mtDate(d.date)) + ' · 참석 ' + d.att.length + '명</span>', '제출하기', 'acc').then(function (ok) { if (ok) doSave(d); });
   } else doSave(d);
 }
 function doSave(d) {

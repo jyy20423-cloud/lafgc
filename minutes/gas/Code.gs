@@ -264,8 +264,7 @@ var API = {
         if (!mtLines(delta).some(function (L) { return L.segs.length; })) missing.push('회의 내용');
         if (!sec) missing.push('서기 이름');
         if (!secSig) missing.push('서기 서명');
-        if (!chief) missing.push('국장 이름');
-        if (!chiefSig) missing.push('국장 서명');
+        if (!chief) missing.push('국장 이름'); // 국장 서명은 없어도 제출 가능
         if (missing.length) throw new Error('제출하려면 ' + missing.join(', ') + '이(가) 필요합니다.');
       }
       var id = row ? old[0] : newId_(date);
@@ -623,23 +622,46 @@ function cleanNames_(arr) {
   });
   return out.slice(0, 300);
 }
+/* 빠른 선택 명단 — 명단 시트: 국 · 이름 · 사용 횟수 · 최근 사용(회의 날짜) · 최근 넣은 날
+   3개월 넘게 회의록에 들어가지 않은 이름은 명단에서 숨김 (시트에는 남음). 회의록에 다시 넣으면 다시 나옴. */
+var ROSTER_MONTHS = 3;
+function ymd_(v) {
+  if (v instanceof Date) return Utilities.formatDate(v, TZ, 'yyyy-MM-dd');
+  return String(v || '').slice(0, 10);
+}
+function rosterCut_() { var d = new Date(); d.setMonth(d.getMonth() - ROSTER_MONTHS); return ymd_(d); }
 function roster_(dept) {
   var sh = ss_().getSheetByName(SH.ROSTER); if (!sh) return [];
-  var v = sh.getDataRange().getValues(); v.shift();
-  return v.filter(function (r) { return r[0] === dept && r[1]; })
-    .sort(function (a, b) { return (Number(b[2]) || 0) - (Number(a[2]) || 0) || String(a[1]).localeCompare(String(b[1]), 'ko'); })
+  var v = sh.getDataRange().getValues(), cut = rosterCut_(), today = ymd_(new Date()), fix = [];
+  var out = [];
+  for (var i = 1; i < v.length; i++) {
+    var r = v[i]; if (r[0] !== dept || !r[1]) continue;
+    var a = ymd_(r[3]), b = ymd_(r[4]);
+    if (!a && !b) { b = today; fix.push(i + 1); } // 날짜 기록이 없던 예전 이름: 오늘부터 3개월 셈
+    var last = a > b ? a : b;
+    if (last >= cut) out.push(r);
+  }
+  if (fix.length) try { fix.forEach(function (row) { sh.getRange(row, 5).setNumberFormat('@').setValue(today); }); rosterHdr_(sh); } catch (e) { }
+  return out.sort(function (a, b) { return (Number(b[2]) || 0) - (Number(a[2]) || 0) || String(a[1]).localeCompare(String(b[1]), 'ko'); })
     .map(function (r) { return String(r[1]); });
+}
+function rosterHdr_(sh) {
+  if (String(sh.getRange(1, 5).getValue()) === '') sh.getRange(1, 5).setValue('최근 넣은 날 (3개월 지나면 명단에서 숨김)').setFontWeight('bold');
 }
 function touchRoster_(dept, names, date) {
   if (!names.length) return;
-  var sh = sheet_(SH.ROSTER), v = sh.getDataRange().getValues(), idx = {};
+  var sh = sheet_(SH.ROSTER), v = sh.getDataRange().getValues(), idx = {}, today = ymd_(new Date());
   for (var i = 1; i < v.length; i++) if (v[i][0] === dept) idx[v[i][1]] = i + 1;
   var add = [];
   names.forEach(function (n) {
-    if (idx[n]) { if (date) { var c = sh.getRange(idx[n], 3); c.setValue((Number(c.getValue()) || 0) + 1); sh.getRange(idx[n], 4).setValue(date); } }
-    else add.push([dept, n, date ? 1 : 0, date || '']);
+    if (idx[n]) {
+      if (date) { var c = sh.getRange(idx[n], 3); c.setValue((Number(c.getValue()) || 0) + 1); sh.getRange(idx[n], 4).setValue(date); }
+      sh.getRange(idx[n], 5).setNumberFormat('@').setValue(today);
+    }
+    else add.push([dept, n, date ? 1 : 0, date || '', today]);
   });
-  if (add.length) sh.getRange(sh.getLastRow() + 1, 1, add.length, 4).setNumberFormat('@').setValues(add);
+  if (add.length) sh.getRange(sh.getLastRow() + 1, 1, add.length, 5).setNumberFormat('@').setValues(add);
+  rosterHdr_(sh);
 }
 
 /* 내용 · 코멘트 검사 */
@@ -1144,9 +1166,9 @@ function setup() {
   // 명단
   var ros = ss.getSheetByName(SH.ROSTER) || ss.insertSheet(SH.ROSTER, 3);
   if (ros.getLastRow() < 1) {
-    ros.getRange(1, 1, 1, 4).setValues([['국', '이름', '사용 횟수', '최근 사용']]);
-    hdr(ros, 1, 4);
-    ros.getRange(2, 1, 2000, 4).setNumberFormat('@');
+    ros.getRange(1, 1, 1, 5).setValues([['국', '이름', '사용 횟수', '최근 사용', '최근 넣은 날 (3개월 지나면 명단에서 숨김)']]);
+    hdr(ros, 1, 5);
+    ros.getRange(2, 1, 2000, 5).setNumberFormat('@');
     ros.setColumnWidth(1, 120).setColumnWidth(2, 140);
   }
 
