@@ -336,7 +336,9 @@ var BOOT = <?!= boot ?>;
 <?!= shared ?>
 
 /* ───────── 기본 ───────── */
-var S = { tok: lsGet('mt.tok'), who: null, home: null, view: null, back: null };
+// 홈 화면 앱마다 로그인을 따로 기억 (한 핸드폰에 여러 앱을 깔아도 서로 로그아웃되지 않게)
+var TOKK = 'mt.tok' + (BOOT.app ? '.' + (BOOT.page || BOOT.dept) : '');
+var S = { tok: lsGet(TOKK), who: null, home: null, view: null, back: null };
 var $ = function (s, r) { return (r || document).querySelector(s); };
 var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
 var esc = mtEsc;
@@ -422,7 +424,7 @@ function bar(btns) {
 function page(html) { var m = $('#main'); m.innerHTML = html; window.scrollTo(0, 0); return m; }
 function skel() { page('<div class="skel"></div><div class="skel"></div><div class="skel"></div>'); bar(null); }
 function ready() { try { window.top.postMessage({ lafgc: 'ready' }, '*'); } catch (e) { } }
-function logout(silent) { S.tok = ''; S.who = null; lsSet('mt.tok', ''); if (!silent) renderLogin(); }
+function logout(silent) { S.tok = ''; S.who = null; lsSet(TOKK, ''); if (!silent) renderLogin(); }
 function statusPill(st) {
   if (st === '작성중') return '<span class="pill s-draft">작성중</span>';
   if (st === '제출') return '<span class="pill s-sub">서명 대기</span>';
@@ -484,7 +486,7 @@ function renderLogin() {
     var pw = $('#pw').value.trim(); if (!pw) return $('#pw').focus();
     busy('확인 중…');
     call('login', { role: sel.role, dept: sel.dept, pw: pw }).then(function (r) {
-      idle(); S.tok = r.token; S.who = r.who; lsSet('mt.tok', r.token); home();
+      idle(); S.tok = r.token; S.who = r.who; lsSet(TOKK, r.token); home();
     }).catch(fail);
   };
   if (pre) {
@@ -565,7 +567,7 @@ function renderDeptSettings() {
     var o = $('#o').value, a = $('#n1').value, b = $('#n2').value;
     if (a !== b) return toast('새 비밀번호가 서로 다릅니다.');
     busy('바꾸는 중…');
-    call('changePw', { old: o, nw: a }).then(function (r) { idle(); S.tok = r.token; lsSet('mt.tok', r.token); S.home.defaultPw = false; toast('비밀번호를 바꿨습니다.'); renderDept(); }).catch(fail);
+    call('changePw', { old: o, nw: a }).then(function (r) { idle(); S.tok = r.token; lsSet(TOKK, r.token); S.home.defaultPw = false; toast('비밀번호를 바꿨습니다.'); renderDept(); }).catch(fail);
   };
   $$('#rl .nm').forEach(function (b) {
     b.onclick = function () {
@@ -1074,7 +1076,7 @@ function pwSettings() {
     var o = $('#o').value, a = $('#n1').value, b = $('#n2').value;
     if (a !== b) return toast('새 비밀번호가 서로 다릅니다.');
     busy('바꾸는 중…');
-    call('changePw', { old: o, nw: a }).then(function (r) { idle(); S.tok = r.token; lsSet('mt.tok', r.token); toast('비밀번호를 바꿨습니다.'); $('#o').value = $('#n1').value = $('#n2').value = ''; }).catch(fail);
+    call('changePw', { old: o, nw: a }).then(function (r) { idle(); S.tok = r.token; lsSet(TOKK, r.token); toast('비밀번호를 바꿨습니다.'); $('#o').value = $('#n1').value = $('#n2').value = ''; }).catch(fail);
   };
 }
 
