@@ -747,7 +747,7 @@ html[data-theme=dark] .mem-r .rd:not(.ok){background:rgba(255,201,60,.16);color:
 @media (prefers-color-scheme:dark){html:not([data-theme=light]) .mem-r .rd:not(.ok){background:rgba(255,201,60,.16);color:#FFC93C}}
 
 /* 안 읽은 사람 이름 */
-.urn{display:block;margin:3px 0 0;padding:2px 2px;background:none;border:0;font-size:11.5px;font-weight:600;color:#B07D00;text-align:left;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
+.urn{display:block;margin:2px 0 0;padding:1px 2px;background:none;border:0;font-size:11px;font-weight:600;color:#B07D00;text-align:left;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
 .m.me .urn{margin-left:auto;text-align:right}
 html[data-theme=dark] .urn{color:#FFC93C}
 @media (prefers-color-scheme:dark){html:not([data-theme=light]) .urn{color:#FFC93C}}

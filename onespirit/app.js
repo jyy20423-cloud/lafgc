@@ -3,7 +3,7 @@
 (() => {
 'use strict';
 
-const VERSION = '2026.12.11b';
+const VERSION = '2026.12.11c';
 const FB = 'https://www.gstatic.com/firebasejs/10.14.1/';
 const LS = { auth: 'os.auth', lang: 'os.lang', read: 'os.read', cache: 'os.cache', ptok: 'os.ptok' };
 const WD = { ko: ['주일', '월', '화', '수', '목', '금', '토'], en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] };
@@ -1000,7 +1000,6 @@ function renderMsgs(forceBottom) {
   if (real.length >= 20 && S.older[S.ch] !== false) h += `<button class="more-old" data-old>${L('이전 메시지 보기', 'Load earlier messages')}</button>`;
   if (!list.length) h += `<div class="empty">${ic('chat')}<div>${L('첫 메시지를 남겨 보세요', 'Say hello to the team')}</div></div>`;
   let prev = null;
-  const lastReal = real.filter(m => !m.d).slice(-1)[0];
   list.forEach((m, i) => {
     const next = list[i + 1];
     const dk = dkey(new Date(m.t));
@@ -1019,8 +1018,8 @@ function renderMsgs(forceBottom) {
     }
     const ur = m.state ? 0 : unreadBy(S.ch, m);
     const st = m.state === 'fail' ? `<span class="st">!</span>` : m.state === 'send' ? `<span class="tm">…</span>` : (lastInRun || ur ? `<span class="mm">${ur ? `<b class="urc" data-ur="${m.id}">${ur}</b>` : ''}${lastInRun ? `<span class="tm">${fmtTime(m.t)}</span>` : ''}</span>` : '');
-    // 가장 최근 메시지 밑에는 안 읽은 사람 이름
-    const urn = ur && lastReal && m.id === lastReal.id ? `<button class="urn" data-ur="${m.id}">${L('안 읽음', 'Unread')} · ${esc(shortNames(unreadNames(S.ch, m), 4))}</button>` : '';
+    // 메시지마다 밑에 안 읽은 사람 이름
+    const urn = ur ? `<button class="urn" data-ur="${m.id}">${L('안 읽음', 'Unread')} · ${esc(shortNames(unreadNames(S.ch, m), 4))}</button>` : '';
     h += `<div class="m${mine ? ' me' : ''}${first ? ' first' : ''}${m.d ? ' del' : ''}${m.state === 'send' ? ' pend' : ''}${m.state === 'fail' ? ' fail' : ''}" data-id="${m.id}">
       ${mine ? '' : (first ? avatar(m.u) : '<div class="sp"></div>')}
       <div class="col">${!mine && first ? `<div class="who">${esc(m.u)}${p && p.tm ? `<em>${esc(p.tm)}</em>` : ''}</div>` : ''}
