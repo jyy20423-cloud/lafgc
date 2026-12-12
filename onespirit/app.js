@@ -3,7 +3,7 @@
 (() => {
 'use strict';
 
-const VERSION = '2026.12.11a';
+const VERSION = '2026.12.11b';
 const FB = 'https://www.gstatic.com/firebasejs/10.14.1/';
 const LS = { auth: 'os.auth', lang: 'os.lang', read: 'os.read', cache: 'os.cache', ptok: 'os.ptok' };
 const WD = { ko: ['주일', '월', '화', '수', '목', '금', '토'], en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] };
@@ -445,11 +445,24 @@ function applyRd(rd) {
   if (mine) { store.set(LS.read, S.read); updateBadges(); }
   return mine || old !== JSON.stringify(S.rd);
 }
-// 이 메시지를 아직 안 읽은 사람 수 (그 방 사람 기준, 보낸 사람 빼고)
-function unreadBy(c, m) {
-  const ch = chObj(c); if (!ch || !ch.mb || !m.id || m.d) return 0;
+// 이 메시지를 아직 안 읽은 사람 (그 방 사람 기준, 보낸 사람 빼고)
+function unreadNames(c, m) {
+  const ch = chObj(c); if (!ch || !ch.mb || !m.id || m.d) return [];
   const rd = (S.rd || {})[c] || {};
-  return ch.mb.filter(n => n !== m.u && Math.max(rd[n] || 0, n === me() ? (S.read[c] || 0) : 0) < m.id).length;
+  return ch.mb.filter(n => n !== m.u && Math.max(rd[n] || 0, n === me() ? (S.read[c] || 0) : 0) < m.id);
+}
+function unreadBy(c, m) { return unreadNames(c, m).length; }
+function shortNames(list, max) {
+  const nm = n => n.split(/\s+/)[0];
+  return list.length <= max ? list.map(nm).join(', ') : list.slice(0, max).map(nm).join(', ') + L(` 외 ${list.length - max}명`, ` +${list.length - max}`);
+}
+function openUnread(m) {
+  const list = unreadNames(S.ch, m);
+  if (!list.length) return;
+  openSheet({
+    title: L(`안 읽은 사람 ${list.length}명`, `${list.length} haven't read`),
+    body: `<p class="mem-t">${esc((m.x || (m.i ? '📷 ' + L('사진', 'Photo') : '')).slice(0, 80))}</p><div class="mem">${list.map(n => `<div class="mem-r">${avatar(n)}<div class="tx"><b>${esc(n)}</b></div><span class="rd">${L('안 읽음', 'Unread')}</span></div>`).join('')}</div>`
+  });
 }
 function myOpenTasks() {
   const n = me();
@@ -987,6 +1000,7 @@ function renderMsgs(forceBottom) {
   if (real.length >= 20 && S.older[S.ch] !== false) h += `<button class="more-old" data-old>${L('이전 메시지 보기', 'Load earlier messages')}</button>`;
   if (!list.length) h += `<div class="empty">${ic('chat')}<div>${L('첫 메시지를 남겨 보세요', 'Say hello to the team')}</div></div>`;
   let prev = null;
+  const lastReal = real.filter(m => !m.d).slice(-1)[0];
   list.forEach((m, i) => {
     const next = list[i + 1];
     const dk = dkey(new Date(m.t));
@@ -1004,11 +1018,13 @@ function renderMsgs(forceBottom) {
       else inner = `<div class="bb">${rq}${mine ? fmtText(m.x) : trHtml(m.x)}</div>`;
     }
     const ur = m.state ? 0 : unreadBy(S.ch, m);
-    const st = m.state === 'fail' ? `<span class="st">!</span>` : m.state === 'send' ? `<span class="tm">…</span>` : (lastInRun || ur ? `<span class="mm">${ur ? `<b class="urc">${ur}</b>` : ''}${lastInRun ? `<span class="tm">${fmtTime(m.t)}</span>` : ''}</span>` : '');
+    const st = m.state === 'fail' ? `<span class="st">!</span>` : m.state === 'send' ? `<span class="tm">…</span>` : (lastInRun || ur ? `<span class="mm">${ur ? `<b class="urc" data-ur="${m.id}">${ur}</b>` : ''}${lastInRun ? `<span class="tm">${fmtTime(m.t)}</span>` : ''}</span>` : '');
+    // 가장 최근 메시지 밑에는 안 읽은 사람 이름
+    const urn = ur && lastReal && m.id === lastReal.id ? `<button class="urn" data-ur="${m.id}">${L('안 읽음', 'Unread')} · ${esc(shortNames(unreadNames(S.ch, m), 4))}</button>` : '';
     h += `<div class="m${mine ? ' me' : ''}${first ? ' first' : ''}${m.d ? ' del' : ''}${m.state === 'send' ? ' pend' : ''}${m.state === 'fail' ? ' fail' : ''}" data-id="${m.id}">
       ${mine ? '' : (first ? avatar(m.u) : '<div class="sp"></div>')}
       <div class="col">${!mine && first ? `<div class="who">${esc(m.u)}${p && p.tm ? `<em>${esc(p.tm)}</em>` : ''}</div>` : ''}
-      <div class="row">${inner}${st}</div></div></div>`;
+      <div class="row">${inner}${st}</div>${urn}</div></div>`;
     prev = m;
   });
   l.innerHTML = h;
@@ -1020,6 +1036,7 @@ function renderMsgs(forceBottom) {
 }
 function wireMsgs(l) {
   const ob = $('[data-old]', l); if (ob) ob.onclick = () => loadOlder(ob);
+  $$('[data-ur]', l).forEach(b => b.onclick = e => { e.stopPropagation(); const m = (S.msgs[S.ch] || []).find(x => String(x.id) === b.dataset.ur); if (m) openUnread(m); });
   l.onscroll = () => { if (nearBottom()) markRead(S.ch); };
   $$('.m', l).forEach(el => {
     const bb = $('.bb', el); if (!bb) return;
@@ -1136,11 +1153,13 @@ async function squareImg(file, side) {
     return cv.toDataURL('image/jpeg', 0.85);
   } finally { URL.revokeObjectURL(url); }
 }
-function openAvatar() {
-  const has = !!photoOf(me());
+function openAvatar(who) {
+  who = typeof who === 'string' && who ? who : me();
+  const other = who !== me(), extra = other ? { who } : {};
+  const has = !!photoOf(who);
   const pn = openSheet({
-    title: L('프로필 사진', 'Profile photo'),
-    body: `<div class="avp">${avatar(me(), 'xl')}</div><p class="avp-t">${L('채팅 · 스텝 목록에서 내 이름 앞 네모에 보여요.', 'Shown next to your name in chats and the staff list.')}</p>
+    title: other ? L(`${who} · 프로필 사진`, `${who} · Profile photo`) : L('프로필 사진', 'Profile photo'),
+    body: `<div class="avp">${avatar(who, 'xl')}</div><p class="avp-t">${other ? L('관리자로서 이 스텝의 사진을 바꿔요. 채팅 · 스텝 목록에 보여요.', 'As a coordinator you are changing this person\'s photo.') : L('채팅 · 스텝 목록에서 내 이름 앞 네모에 보여요.', 'Shown next to your name in chats and the staff list.')}</p>
       <input type="file" accept="image/*" id="avF" hidden>`,
     foot: `${has ? `<button class="btn danger" data-rm style="flex:0 0 auto;padding:0 16px">${L('지우기', 'Remove')}</button>` : ''}<button class="btn pri" data-pick>${ic('img')} ${has ? L('사진 바꾸기', 'Change photo') : L('사진 고르기', 'Choose photo')}</button>`
   });
@@ -1150,13 +1169,13 @@ function openAvatar() {
   f.onchange = async () => {
     const file = f.files && f.files[0]; if (!file) return;
     pick.disabled = true; pick.innerHTML = '<span class="spin"></span>';
-    try { done(await api('avatar', { img: await squareImg(file, 400) }, { timeout: 60000 })); toast(L('프로필 사진을 바꿨어요', 'Profile photo updated')); }
+    try { done(await api('avatar', Object.assign({ img: await squareImg(file, 400) }, extra), { timeout: 60000 })); toast(L('프로필 사진을 바꿨어요', 'Profile photo updated')); }
     catch (e) { toast(e.message, true); pick.disabled = false; pick.innerHTML = `${ic('img')} ${L('사진 고르기', 'Choose photo')}`; }
   };
   const rm = $('[data-rm]', pn);
   if (rm) rm.onclick = async () => {
     rm.disabled = true;
-    try { done(await api('avatar', { del: 1 })); toast(L('사진을 지웠어요', 'Photo removed')); } catch (e) { toast(e.message, true); rm.disabled = false; }
+    try { done(await api('avatar', Object.assign({ del: 1 }, extra))); toast(L('사진을 지웠어요', 'Photo removed')); } catch (e) { toast(e.message, true); rm.disabled = false; }
   };
 }
 async function resize(file, maxSide) {
@@ -2376,6 +2395,7 @@ function openPerson(name) {
   if (name && !p) return;
   const adm = isAdmin();
   const body = `
+    ${adm && p ? `<div class="pav">${avatar(p.n)}<button class="btn sec sm" data-av>${ic('img')} ${L('프로필 사진', 'Profile photo')}</button></div>` : ''}
     ${!adm ? `<p style="margin:0 0 6px;color:var(--ink2);font-size:14px;line-height:1.6">${L('<b>교사</b> 팀으로 들어가요. 들어올 때는 <b>교사 입장 코드</b>를 알려 주세요.', 'Added to the <b>교사</b> team. Share the teacher code with them.')}</p>` : ''}
     <label class="lbl">${L('이름', 'Name')}</label>
     <input class="inp" id="pN" maxlength="40" placeholder="${L('예: 김민수', 'e.g. Minsu Kim')}" value="${esc(p ? p.n : '')}">
@@ -2388,6 +2408,7 @@ function openPerson(name) {
     <input class="inp" id="pP" type="tel" inputmode="tel" maxlength="30" placeholder="213-000-0000" value="${esc(p ? p.p : '')}">
     ${p ? `<button class="btn danger wide" data-off style="margin-top:22px">${ic('out')} ${L('스텝에서 빼기 (로그인 · 알림 막기)', 'Remove from staff')}</button>` : ''}`;
   const pn = openSheet({ title: p ? L('스텝 정보', 'Staff info') : (adm ? L('스텝 추가', 'Add staff') : L('교사 추가', 'Add teacher')), body, foot: `<button class="btn pri" data-save>${p ? L('저장', 'Save') : L('추가', 'Add')}</button>` });
+  const avb = $('[data-av]', pn); if (avb) avb.onclick = () => { closeSheet(); setTimeout(() => openAvatar(p.n), 300); };
   $$('[data-t]', pn).forEach(b => b.onclick = () => {
     const inp = $('#pT', pn), list = tok(inp.value), t = b.dataset.t;
     inp.value = (list.includes(t) ? list.filter(x => x !== t) : list.concat(t)).join(', ');
