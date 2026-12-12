@@ -720,7 +720,7 @@ function cleanName(n) {
 function allNames() {
   var a = S.home.roster.slice();
   Object.keys(E.st).forEach(function (n) { if (a.indexOf(n) < 0) a.push(n); });
-  return a;
+  return mtSortNames(a); // 직분 순 → 가나다순
 }
 function drawNames() {
   var names = allNames();

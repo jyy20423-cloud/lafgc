@@ -127,7 +127,20 @@ function mtHtml(src, opt) {
   }).join('');
 }
 
-var SHARED_FNS = [mtEsc, mtDate, mtLines, mtSeg, mtHtml];
+// 참석자 순서: 직분 (목사 → 전도사 → 장로 → 안수집사 → 권사 → 집사 → 성도 → 직분 없음), 같은 직분은 가나다순
+function mtRank(n) {
+  var m = String(n || '').trim().match(/\s(\S+?)님?$/), t = m ? m[1] : '';
+  var R = { '담임목사': 0, '목사': 0, '강도사': 1, '전도사': 1, '장로': 2, '안수집사': 3, '권사': 4, '집사': 5, '서리집사': 5, '성도': 6, '형제': 6, '자매': 6 };
+  return t in R ? R[t] : 7;
+}
+function mtSortNames(arr) {
+  return (arr || []).slice().sort(function (a, b) {
+    var d = mtRank(a) - mtRank(b); if (d) return d;
+    return String(a).localeCompare(String(b), 'ko');
+  });
+}
+
+var SHARED_FNS = [mtEsc, mtDate, mtLines, mtSeg, mtHtml, mtRank, mtSortNames];
 
 /* ───────────────────────── 웹앱 ───────────────────────── */
 
@@ -251,7 +264,7 @@ var API = {
       if (!dept_(dept)) throw new Error('국을 찾을 수 없습니다.');
       var date = String(d.date || '');
       if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('회의 날짜를 넣어 주세요.');
-      var att = cleanNames_(d.att), abs = cleanNames_(d.abs).filter(function (n) { return att.indexOf(n) < 0; });
+      var att = mtSortNames(cleanNames_(d.att)), abs = cleanNames_(d.abs).filter(function (n) { return att.indexOf(n) < 0; });
       var delta = cleanDelta_(d.delta);
       var json = JSON.stringify(delta);
       if (json.length > 45000 * 4) throw new Error('회의 내용이 너무 깁니다. 조금 줄여 주세요.');
@@ -585,7 +598,7 @@ function clip_(s, n) { return String(s == null ? '' : s).replace(/\s+/g, ' ').tr
 function rowToMin_(r, full) {
   var m = {
     id: String(r[0]), dept: String(r[1]), date: ymd_(r[2]), title: String(r[3] || ''), status: String(r[4] || ''),
-    att: names_(r[5]), abs: names_(r[6]), sec: String(r[7] || ''), chief: String(r[8] || ''),
+    att: mtSortNames(names_(r[5])), abs: names_(r[6]), sec: String(r[7] || ''), chief: String(r[8] || ''),
     created: ts_(r[9]), updated: ts_(r[10]), submitted: ts_(r[11]), signed: ts_(r[12]),
     cmt: Number(r[13]) || 0, pdf: String(r[14] || '')
   };
@@ -642,8 +655,7 @@ function roster_(dept) {
     if (last >= cut) out.push(r);
   }
   if (fix.length) try { fix.forEach(function (row) { sh.getRange(row, 5).setNumberFormat('@').setValue(today); }); rosterHdr_(sh); } catch (e) { }
-  return out.sort(function (a, b) { return (Number(b[2]) || 0) - (Number(a[2]) || 0) || String(a[1]).localeCompare(String(b[1]), 'ko'); })
-    .map(function (r) { return String(r[1]); });
+  return mtSortNames(out.map(function (r) { return String(r[1]); }));
 }
 function rosterHdr_(sh) {
   if (String(sh.getRange(1, 5).getValue()) === '') sh.getRange(1, 5).setValue('최근 넣은 날 (3개월 지나면 명단에서 숨김)').setFontWeight('bold');
