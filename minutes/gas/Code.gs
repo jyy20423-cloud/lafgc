@@ -614,13 +614,11 @@ function minute_(id, full) {
 function parseJson_(s, dflt) { try { return s ? JSON.parse(s) : dflt; } catch (e) { return dflt; } }
 
 /* 명단 */
-var TITLES = /\s+(목사|전도사|강도사|장로|권사|안수집사|서리집사|집사|성도|형제|자매|국장|부장|선생|사모)님?$/;
 function cleanNames_(arr) {
   var out = [];
   (Array.isArray(arr) ? arr : []).forEach(function (n) {
     n = clip_(n, 30).replace(/[,·]/g, ' ').trim();
-    var x = n.replace(TITLES, '').replace(/^(\S{2,})님$/, '$1').trim();
-    if (x) n = x;
+    n = n.replace(/\s+/g, ' ').replace(/^(.{2,})님$/, '$1').trim(); // 직분은 그대로 두고 끝의 「님」만 뗌 (홍길동 집사님 → 홍길동 집사)
     if (n && out.indexOf(n) < 0) out.push(n);
   });
   return out.slice(0, 300);

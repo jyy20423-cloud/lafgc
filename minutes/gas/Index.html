@@ -580,7 +580,7 @@ function renderDeptSettings() {
       var nm = h.dept[k], sv = h.saved && h.saved[k], ok = sv && sv.img && sv.name === nm;
       return '<div class="ss"><div class="r">' + (k === 'chief' ? '국장' : '서기') + '</div><b>' + esc(nm || '—') + '</b>' +
         (ok ? '<img src="' + sv.img + '" alt="저장된 서명"><span class="t ok">서명 저장됨</span>' : '<span class="t">' + (nm ? '다음 회의록에서 서명하면 저장됩니다' : '아직 없음') + '</span>') + '</div>';
-    }).join('') + '</div><p class="muted small" style="margin:10px 0 0">새 회의록에 이름이 자동으로 들어가고, 서명은 「저장된 서명 넣기」 한 번이면 됩니다. 회의록에서 이름을 바꿔 저장하면 다음부터 바뀐 이름이 들어가고, 새 이름으로 다시 서명해야 합니다.</p></div>');
+    }).join('') + '</div><p class="muted small" style="margin:10px 0 0">국장 · 서기는 이름과 직분을 함께 씁니다. 새 회의록에 자동으로 들어가고, 서명은 「저장된 서명 넣기」 한 번이면 됩니다. 회의록에서 이름을 바꿔 저장하면 다음부터 바뀐 이름이 들어가고, 새 이름으로 다시 서명해야 합니다.</p></div>');
   $('#pwgo').onclick = function () {
     var o = $('#o').value, a = $('#n1').value, b = $('#n2').value;
     if (a !== b) return toast('새 비밀번호가 서로 다릅니다.');
@@ -613,12 +613,12 @@ function renderEdit(m) {
     '<div class="card"><div class="row" style="justify-content:space-between;margin-bottom:12px"><h2 class="h" style="margin:0">' + ic('users') + '출석</h2><div class="cnt"><span class="pa">참석 <b id="ca">0</b>명</span></div></div>' +
     '<div class="quick"><button class="chip" id="qa">모두 참석</button>' + (h.last ? '<button class="chip" id="ql">지난 회의와 같게</button>' : '') + '<button class="chip" id="qc">선택 지우기</button></div>' +
     '<div class="namegrid" id="ng"></div><p class="hint" style="margin:8px 0 0">이름을 누르면 참석, 다시 누르면 해제됩니다.</p>' +
-    '<div class="addrow"><input class="inp" id="nn" placeholder="새 이름 (직분 없이 이름만)" enterkeyhint="done"><button class="btn sm" id="adda" style="background:var(--okbg);color:var(--ok)">+ 참석자 추가</button></div>' +
-    '<p class="hint" style="margin-top:6px">여러 명은 쉼표로 나눠 넣을 수 있고, 직분(집사·권사 등)은 자동으로 빠집니다. 한 번 넣은 이름은 다음 회의록에도 나옵니다.</p></div>' +
+    '<div class="addrow"><input class="inp" id="nn" placeholder="이름 직분 (예: 홍길동 집사)" enterkeyhint="done"><button class="btn sm" id="adda" style="background:var(--okbg);color:var(--ok)">+ 참석자 추가</button></div>' +
+    '<p class="hint" style="margin-top:6px">이름과 직분을 함께 적어 주세요 (예: 홍길동 집사, 김영희 권사). 여러 명은 쉼표로 나눠 넣을 수 있습니다. 한 번 넣은 이름은 다음 회의록에도 나옵니다.</p></div>' +
     '<div class="card"><h2 class="h">' + ic('pen') + '회의 내용</h2><div id="edwrap"><div id="ed"></div></div>' +
     '</div>' +
     '<div class="card"><h2 class="h">' + ic('check') + '서명</h2><div class="sigs">' + sigCard('sec', '서기') + sigCard('chief', '국장') + '</div>' +
-    '<p class="hint">서기 · 국장 이름은 바꿀 때까지 다음 회의록에도 그대로 들어갑니다. 한 번 한 서명은 기억해 두니 다음부터는 <b>「저장된 서명 넣기」</b>만 누르면 됩니다. 이름을 바꾸면 새로 서명해 주세요.</p></div>');
+    '<p class="hint">서기 · 국장도 <b>이름과 직분</b>을 함께 적어 주세요. 바꿀 때까지 다음 회의록에도 그대로 들어갑니다. 한 번 한 서명은 기억해 두니 다음부터는 <b>「저장된 서명 넣기」</b>만 누르면 됩니다. 이름을 바꾸면 새로 서명해 주세요.</p></div>');
   $('#fdate').value = E.date;
   $('#fdate').onchange = function () { E.date = this.value; touch(); };
   ['sec', 'chief'].forEach(function (k) {
@@ -671,7 +671,7 @@ function renderEdit(m) {
   ready();
 }
 function sigCard(k, role) {
-  return '<div class="sigcard"><div class="lab">' + role + '<span><button class="linkbtn" id="r-' + k + '">새로 서명</button><button class="linkbtn" id="c-' + k + '">지우기</button></span></div><input class="inp" id="n-' + k + '" placeholder="' + role + ' 이름" maxlength="30">' +
+  return '<div class="sigcard"><div class="lab">' + role + '<span><button class="linkbtn" id="r-' + k + '">새로 서명</button><button class="linkbtn" id="c-' + k + '">지우기</button></span></div><input class="inp" id="n-' + k + '" placeholder="이름 직분 (예: 홍길동 안수집사)" maxlength="30">' +
     '<button class="sigbox" id="b-' + k + '"></button><div class="sigmsg" id="m-' + k + '"></div></div>';
 }
 // 이 국에 기억된 서명 — 지금 적힌 이름과 같을 때만
@@ -701,8 +701,7 @@ function drawSig(k) {
 }
 function cleanName(n) {
   n = String(n || '').replace(/\s+/g, ' ').trim();
-  var x = n.replace(/\s+(목사|전도사|강도사|장로|권사|안수집사|서리집사|집사|성도|형제|자매|국장|부장|선생|사모)님?$/, '').replace(/^(\S{2,})님$/, '$1').trim();
-  return (x || n).slice(0, 30);
+  return n.replace(/^(.{2,})님$/, '$1').trim().slice(0, 30); // 직분은 그대로, 끝의 「님」만 뗌
 }
 function allNames() {
   var a = S.home.roster.slice();
