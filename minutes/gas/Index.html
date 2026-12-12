@@ -176,6 +176,20 @@ textarea.inp{height:auto;min-height:96px;padding:12px 14px;line-height:1.6;resiz
 #ed .ql-editor.ql-blank::before{left:16px;font-style:normal;color:var(--faint)}
 #ed .ql-editor h1{font-size:21px;font-weight:800;margin:10px 0 4px}
 #ed .ql-editor h2{font-size:17.5px;font-weight:800;margin:8px 0 2px}
+/* 목록: 번호가 왼쪽 끝에서 바로 시작 (기본 Quill의 넓은 들여쓰기 없앰) — 회의록 보기 화면과 같은 간격 */
+#ed .ql-editor ol{padding-left:0}
+#ed .ql-editor li[data-list]{padding-left:1.5em}
+#ed .ql-editor li[data-list]>.ql-ui:before{margin-left:-1.5em;margin-right:0;min-width:1.5em;width:auto;padding-right:.2em;box-sizing:border-box;text-align:left;font-weight:600}
+#ed .ql-editor li[data-list].ql-indent-1{padding-left:3.00em}
+#ed .ql-editor p.ql-indent-1{padding-left:1.50em}
+#ed .ql-editor li[data-list].ql-indent-2{padding-left:4.50em}
+#ed .ql-editor p.ql-indent-2{padding-left:3.00em}
+#ed .ql-editor li[data-list].ql-indent-3{padding-left:6.00em}
+#ed .ql-editor p.ql-indent-3{padding-left:4.50em}
+#ed .ql-editor li[data-list].ql-indent-4{padding-left:7.50em}
+#ed .ql-editor p.ql-indent-4{padding-left:6.00em}
+#ed .ql-editor li[data-list].ql-indent-5{padding-left:9.00em}
+#ed .ql-editor p.ql-indent-5{padding-left:7.50em}
 #ed .ql-editor li[data-list=ordered].ql-indent-1>.ql-ui:before{content:counter(list-1,hangul) '. '}
 #ed .ql-editor li[data-list=ordered].ql-indent-2>.ql-ui:before{content:counter(list-2,decimal) ') '}
 #ed .ql-editor li[data-list=ordered].ql-indent-3>.ql-ui:before{content:counter(list-3,hangul) ') '}
