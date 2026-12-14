@@ -1,0 +1,362 @@
+/* 리프트 마피아 · 세 화면(플레이어·진행자·대시보드)이 함께 쓰는 코드 */
+(function () {
+  'use strict';
+
+  var CFG = window.MAFIA_CONFIG || {};
+
+  var LS = {
+    get: function (k) { try { return localStorage.getItem('mafia.' + k); } catch (e) { return null; } },
+    set: function (k, v) { try { if (v == null) localStorage.removeItem('mafia.' + k); else localStorage.setItem('mafia.' + k, v); } catch (e) {} }
+  };
+
+  /* ── 한국어 / English ── */
+  var STR = {
+    ko: {
+      title: '리프트 마피아', hostTag: '진행자', langBtn: 'EN',
+      'tale.lobby': '곧 밤이 찾아옵니다.', 'tale.night': '밤이 되었습니다.', 'tale.day': '아침이 밝았습니다.',
+      'tale.end.citizen': '시민이 이겼습니다.', 'tale.end.mafia': '마피아가 이겼습니다.', 'tale.end.lover': '러버가 이겼습니다.', 'tale.end.': '게임이 끝났습니다.',
+      'when.lobby': '대기실', 'when.night': '{n}번째 밤', 'when.day': '{n}번째 낮', 'when.end': '게임 종료',
+      'sub.lobby': '게임이 시작되면 이 화면에 내 역할이 나타납니다.',
+      'sub.night.host': '모두 눈을 감고 진행자의 안내를 기다려 주세요.',
+      'sub.day.host': '이야기를 나누고 마피아를 찾아내세요.',
+      'sub.night.auto': '각자 밤의 선택을 마치고 동의를 눌러 주세요.',
+      'sub.day.auto': '이야기를 나누고 투표하세요. 모두 동의하면 밤이 됩니다.',
+      'sub.end': '모든 역할이 공개되었습니다.',
+      'news.night': '지난밤 {names} 님이 사망했습니다.', 'news.night.none': '지난밤에는 아무도 죽지 않았습니다.',
+      'news.day': '낮 투표로 {names} 님이 처형되었습니다.', 'news.day.none': '낮에는 아무도 처형되지 않았습니다.',
+      'you.dead': '당신은 사망했습니다. 남은 게임은 조용히 지켜봐 주세요.',
+      'role.mafia': '마피아', 'role.police': '경찰', 'role.doctor': '의사', 'role.vigilante': '비질란테', 'role.lover': '러버', 'role.citizen': '시민',
+      'desc.mafia': '밤마다 한 명을 골라 제거합니다. 정체를 들키지 마세요.',
+      'desc.police': '밤마다 한 명을 조사해 마피아인지 알아냅니다.',
+      'desc.doctor': '밤마다 한 명을 골라 공격에서 살립니다.',
+      'desc.vigilante': '게임 중 한 번, 밤에 의심되는 사람을 처단할 수 있습니다.',
+      'desc.lover': '당신에게는 짝이 있습니다. 서로를 지키며 끝까지 살아남으세요.',
+      'desc.citizen': '특별한 능력은 없습니다. 토론과 투표로 마피아를 찾아내세요.',
+      'card.hint': '꾹 누르고 있으면 내 역할이 보입니다', 'card.wait': '게임이 시작되면 역할 카드가 도착합니다',
+      'card.mates': '동료 마피아: {names}', 'card.alone': '마피아는 당신 혼자입니다.', 'card.partner': '나의 짝: {name}', 'card.aria': '내 역할 카드. 누르고 있는 동안 역할이 보입니다.',
+      'join.h': '이름을 알려 주세요', 'join.label': '게임에서 쓸 이름', 'join.ph': '예: 주열', 'join.btn': '참가하기',
+      'join.count': '지금 {n}명이 기다리고 있습니다.', 'join.count0': '아직 아무도 없습니다. 첫 번째로 들어오세요.',
+      'join.started': '게임이 진행 중입니다. 다음 판에 참가할 수 있습니다.',
+      'join.taken.q': '이미 참가한 이름입니다. 본인이 맞나요?', 'join.taken.yes': '네, 이어서 접속', 'join.taken.no': '다른 이름 쓰기',
+      'join.kicked': '다른 기기에서 같은 이름으로 접속했거나 진행자가 내보냈습니다.',
+      'leave': '대기실에서 나가기', 'leave.q': '대기실에서 나갈까요?',
+      'install.h': '홈 화면에 추가해 두면 앱처럼 열립니다.',
+      'install.ios': '아래 공유 버튼을 누른 뒤 <b>홈 화면에 추가</b>를 고르세요. 추가한 뒤에는 같은 이름으로 다시 참가하면 이어집니다.',
+      'install.android': '브라우저 메뉴(⋮)에서 <b>홈 화면에 추가</b>를 고르세요.', 'install.btn': '앱으로 설치',
+      'players.h': '참가자', 'players.count': '{n}명', 'players.alive': '{a}명 생존, {d}명 사망', 'me': '나',
+      'died.night': '{n}밤', 'died.day': '{n}낮',
+      'comp.h': '역할 구성', 'comp.short': '역할 인원이 참가자보다 {n}명 많습니다.',
+      'vote.h': '투표', 'vote.h.yn': '{name} 님을 처형할까요?', 'vote.pub': '공개 투표입니다. 결과에 누가 누구를 골랐는지 보입니다.', 'vote.sec': '비공개 투표입니다. 득표수만 공개됩니다.',
+      'vote.yes': '찬성 (처형)', 'vote.no': '반대 (살림)', 'vote.none': '아무도 처형하지 않기',
+      'vote.cast': '{name}에게 투표', 'vote.cast.plain': '투표하기', 'vote.change': '이 선택으로 바꾸기', 'vote.pick': '한 명을 고르세요',
+      'vote.done': '투표했습니다. 마감 전까지 바꿀 수 있습니다.', 'vote.progress': '{t}명 중 {n}명 투표',
+      'vote.dead': '사망자는 투표할 수 없습니다.', 'vote.result': '투표 결과', 'vote.count': '{n}표',
+      'vote.exec': '{name} 님이 처형되었습니다.', 'vote.noexec': '동점이거나 표가 모이지 않아 아무도 처형되지 않았습니다.',
+      'night.h': '밤의 선택',
+      'night.kill': '오늘 밤 제거할 사람을 고르세요. 마피아끼리 표가 갈리면 많이 고른 쪽, 같으면 무작위로 정해집니다.',
+      'night.inv': '조사할 사람을 고르세요. 한 번 조사하면 바꿀 수 없습니다.',
+      'night.protect': '오늘 밤 살릴 사람을 고르세요. 자신도 고를 수 있습니다.',
+      'night.shoot': '처단할 사람을 고르세요. 기회는 게임 중 한 번뿐입니다.',
+      'night.guess': '가장 수상한 사람을 골라 두세요. 게임에 영향은 없고, 모두가 화면을 누르게 해서 역할을 감춰 줍니다.',
+      'night.skip': '이번 밤은 쏘지 않기', 'night.inv.btn': '{name} 조사하기', 'night.inv.pick': '조사할 사람을 고르세요',
+      'night.saved': '선택했습니다. 밤이 끝나기 전까지 바꿀 수 있습니다.',
+      'night.matepick': '{name}: {target}', 'night.matepick.none': '{name}: 고르는 중',
+      'inv.h': '조사 기록', 'inv.yes': '{name} 님은 마피아입니다.', 'inv.no': '{name} 님은 마피아가 아닙니다.',
+      'chat.h': '마피아 대화', 'chat.hint': '마피아에게만 보입니다.', 'chat.ph': '메시지', 'chat.send': '보내기', 'chat.empty': '아직 대화가 없습니다.',
+      'ready.night': '밤 끝내기에 동의', 'ready.day': '낮 끝내기에 동의', 'ready.on': '동의했습니다 (누르면 취소)',
+      'ready.progress': '{t}명 중 {n}명 동의', 'ready.first.night': '먼저 밤의 선택을 해 주세요.', 'ready.first.day': '먼저 투표해 주세요.',
+      'ready.wait': '기다리는 중: {names}',
+      'net.down': '연결이 끊겼습니다. 다시 연결하는 중…', 'copied': '복사했습니다', 'ok': '확인', 'cancel': '취소',
+      'e.NAME': '이름을 입력해 주세요.', 'e.NAME_TAKEN': '이미 쓰고 있는 이름입니다.', 'e.NAME_LOCKED': '이미 참가한 이름입니다. 진행자에게 "재접속 허용"을 부탁하세요.',
+      'e.STARTED': '게임이 이미 시작되었습니다. 다음 판에 참가해 주세요.', 'e.FULL': '참가 인원이 가득 찼습니다.', 'e.BUSY': '잠시 후 다시 시도해 주세요.',
+      'e.NO_PLAYER': '참가 정보를 찾을 수 없습니다. 다시 참가해 주세요.', 'e.NO_VOTE': '지금은 투표가 열려 있지 않습니다.', 'e.DEAD': '사망자는 할 수 없습니다.',
+      'e.BAD_CHOICE': '고를 수 없는 대상입니다.', 'e.BAD_PW': '비밀번호가 맞지 않습니다.', 'e.NO_PW': '시트의 설정에 비밀번호가 비어 있습니다.',
+      'e.SESSION': '다른 기기에서 로그인했거나 비밀번호가 바뀌어 로그아웃되었습니다.', 'e.STATE': '지금 단계에서는 할 수 없습니다.',
+      'e.FEW': '세 명 이상 모여야 시작할 수 있습니다.', 'e.PAIR': '러버는 두 명씩 짝이 맞아야 합니다.', 'e.TOO_MANY': '역할 인원이 참가자보다 많습니다. 인원을 줄여 주세요.',
+      'e.BALANCE': '진행자 없는 모드는 마피아가 1명 이상이고 전체의 절반보다 적어야 합니다.', 'e.VOTE_OPEN': '진행 중인 투표를 먼저 마감해 주세요.',
+      'e.NO_CAND': '투표 대상을 한 명 이상 고르세요.', 'e.ACT_FIRST': '먼저 선택을 마쳐 주세요.', 'e.LOCKED': '이미 조사했습니다.', 'e.NO_ACT': '지금은 할 수 없습니다.',
+      'e.NO_CHAT': '지금은 대화할 수 없습니다.', 'e.NET': '연결이 원활하지 않습니다. 다시 시도해 주세요.', 'e.SERVER': '문제가 생겼습니다. 다시 시도해 주세요.', 'e.NO_API': '서버 주소가 아직 설정되지 않았습니다.',
+      /* 진행자 */
+      'h.login.h': '진행자 로그인', 'h.login.sub': '비밀번호는 구글 시트의 설정 탭에서 바꿀 수 있습니다.', 'h.login.pw': '비밀번호', 'h.login.btn': '로그인', 'h.logout': '로그아웃',
+      'h.active.q': '다른 기기에서 진행자로 접속 중입니다. 그 기기를 로그아웃시키고 여기서 진행할까요?', 'h.active.yes': '여기서 진행하기',
+      'h.mode': '게임 모드', 'h.mode.host': '진행자 있음', 'h.mode.auto': '진행자 없음',
+      'h.mode.host.d': '진행자가 밤과 낮을 넘기고 사망자를 직접 기록합니다.',
+      'h.mode.auto.d': '앱이 진행합니다. 역할은 자동 배정되고 이 화면에도 보이지 않으므로 진행자도 함께 참가할 수 있습니다.',
+      'h.counts': '역할 인원', 'h.citizen': '시민 (자동)', 'h.lover.note': '두 명씩 짝', 'h.players.total': '참가자 {n}명',
+      'h.add.ph': '이름을 직접 추가', 'h.add': '추가', 'h.remove.q': '{name} 님을 내보낼까요?',
+      'h.assign': '역할 배정', 'h.random': '랜덤으로 배정', 'h.clear': '배정 지우기', 'h.start': '게임 시작',
+      'h.assign.hint': '랜덤으로 배정한 뒤 고치거나, 한 명씩 직접 골라도 됩니다. 고르지 않은 사람은 시민이 됩니다.',
+      'h.assign.auto': '시작하면 역할이 자동으로 배정됩니다.',
+      'h.start.mismatch': '배정한 인원이 설정과 다릅니다. 이대로 시작할까요?', 'h.start.none': '역할을 배정하지 않았습니다. 랜덤으로 배정하고 시작할까요?',
+      'h.pairN': '러버 {n}조', 'h.need': '{role} {a}/{b}',
+      'h.next.day': '아침으로 넘기기', 'h.next.night': '{n}번째 밤으로 넘기기', 'h.prev': '이전 단계로', 'h.force': '모두의 동의 없이 넘기기',
+      'h.force.q': '아직 동의하지 않은 사람이 있습니다. 그래도 다음 단계로 넘길까요?',
+      'h.kill': '사망 처리', 'h.revive': '되살리기', 'h.pending': '아침에 공개', 'h.kill.lover': '{name} 님은 러버입니다. 짝 {mate} 님도 함께 사망 처리할까요?',
+      'h.kill.q': '{name} 님을 사망 처리할까요?', 'h.dev.none': '기기 없음', 'h.reopen': '재접속 허용', 'h.reopen.done': '{name} 님이 같은 이름으로 다시 들어올 수 있습니다.',
+      'h.alive.stat': '생존: 마피아 {m}명, 그 외 {o}명', 'h.win.mafia': '마피아 승리 조건입니다.', 'h.win.citizen': '마피아가 모두 사라졌습니다. 시민 승리 조건입니다.',
+      'h.vote.h': '투표 열기', 'h.vote.hint': '의심 대상을 고르세요. 한 명만 고르면 찬반 투표가 됩니다.', 'h.vote.all': '생존자 전체', 'h.vote.none': '선택 해제',
+      'h.vote.kind': '결과 공개 방식', 'h.vote.pub': '공개', 'h.vote.sec': '비공개', 'h.vote.pub.d': '누가 누구를 골랐는지 모두에게 보입니다.', 'h.vote.sec.d': '득표수만 보입니다.',
+      'h.vote.open': '투표 시작', 'h.vote.close': '투표 마감', 'h.vote.clear': '결과 닫기', 'h.vote.live': '투표 진행 중', 'h.vote.waiting': '아직 투표하지 않음: {names}',
+      'h.end': '게임 끝내기', 'h.end.h': '누가 이겼나요?', 'h.end.citizen': '시민 승리', 'h.end.mafia': '마피아 승리', 'h.end.lover': '러버 승리', 'h.end.none': '승패 없이 끝내기',
+      'h.new': '같은 멤버로 새 게임', 'h.reset': '참가자까지 모두 초기화', 'h.reset.q': '참가자 명단까지 모두 지울까요?',
+      'h.links': '주소', 'h.link.player': '참가자가 여는 주소', 'h.link.tv': '대시보드 (TV·스크린)', 'h.copy': '복사',
+      'h.opts': '옵션', 'h.opt.reveal': '사망자 역할 공개', 'h.opt.mafiaKnow': '마피아끼리 서로 확인', 'h.opt.showComp': '역할 구성 공개',
+      'h.opt.autoPub': '진행자 없는 모드: 낮 투표 공개', 'h.opt.loverDie': '진행자 없는 모드: 러버 함께 죽음',
+      'h.secret': '진행자 없는 모드에서는 게임이 끝날 때까지 역할이 보이지 않습니다.', 'h.ready': '동의', 'h.notready': '대기',
+      'h.drop': '탈락 처리', 'h.drop.q': '{name} 님을 탈락(사망) 처리할까요?',
+      /* 대시보드 */
+      'tv.join': '휴대폰으로 QR을 찍고 이름을 입력하세요', 'tv.joined': '{n}명 참가', 'tv.waiting': '첫 번째 참가자를 기다리는 중', 'tv.alive': '생존', 'tv.dead': '사망',
+      'tv.voting': '투표가 진행 중입니다', 'tv.full': '전체 화면', 'tv.died': '{name} 님이 사망했습니다'
+    },
+    en: {
+      title: 'LIFT Mafia', hostTag: 'Host', langBtn: '한국어',
+      'tale.lobby': 'Night is coming.', 'tale.night': 'Night has fallen.', 'tale.day': 'Morning has come.',
+      'tale.end.citizen': 'The citizens win.', 'tale.end.mafia': 'The Mafia wins.', 'tale.end.lover': 'The lovers win.', 'tale.end.': 'The game is over.',
+      'when.lobby': 'Lobby', 'when.night': 'Night {n}', 'when.day': 'Day {n}', 'when.end': 'Game over',
+      'sub.lobby': 'Your role will appear here when the game starts.',
+      'sub.night.host': 'Close your eyes and wait for the host.',
+      'sub.day.host': 'Talk it over and find the Mafia.',
+      'sub.night.auto': 'Make your night choice, then tap agree.',
+      'sub.day.auto': 'Talk it over and vote. Night falls once everyone agrees.',
+      'sub.end': 'All roles are now revealed.',
+      'news.night': 'Died last night: {names}.', 'news.night.none': 'No one died last night.',
+      'news.day': 'Voted out today: {names}.', 'news.day.none': 'No one was voted out today.',
+      'you.dead': 'You have died. Please watch the rest of the game quietly.',
+      'role.mafia': 'Mafia', 'role.police': 'Police', 'role.doctor': 'Doctor', 'role.vigilante': 'Vigilante', 'role.lover': 'Lover', 'role.citizen': 'Citizen',
+      'desc.mafia': 'Each night, pick one person to eliminate. Don’t get caught.',
+      'desc.police': 'Each night, investigate one person to learn whether they are Mafia.',
+      'desc.doctor': 'Each night, choose one person to save from attack.',
+      'desc.vigilante': 'Once per game, you may take out a suspect at night.',
+      'desc.lover': 'You have a partner. Protect each other and survive to the end.',
+      'desc.citizen': 'No special power. Find the Mafia through discussion and votes.',
+      'card.hint': 'Press and hold to see your role', 'card.wait': 'Your role card arrives when the game starts',
+      'card.mates': 'Fellow Mafia: {names}', 'card.alone': 'You are the only Mafia.', 'card.partner': 'Your partner: {name}', 'card.aria': 'Your role card. Your role shows while you hold it.',
+      'join.h': 'What should we call you?', 'join.label': 'Your name in the game', 'join.ph': 'e.g. Joseph', 'join.btn': 'Join the game',
+      'join.count': '{n} waiting in the lobby.', 'join.count0': 'No one is here yet. Be the first.',
+      'join.started': 'A game is in progress. You can join the next one.',
+      'join.taken.q': 'That name has already joined. Is it you?', 'join.taken.yes': 'Yes, continue as me', 'join.taken.no': 'Use another name',
+      'join.kicked': 'This name was opened on another device, or the host removed you.',
+      'leave': 'Leave the lobby', 'leave.q': 'Leave the lobby?',
+      'install.h': 'Add it to your home screen to open it like an app.',
+      'install.ios': 'Tap the Share button, then choose <b>Add to Home Screen</b>. After adding, join again with the same name to continue.',
+      'install.android': 'Open the browser menu (⋮) and choose <b>Add to Home screen</b>.', 'install.btn': 'Install app',
+      'players.h': 'Players', 'players.count': '{n}', 'players.alive': '{a} alive, {d} dead', 'me': 'me',
+      'died.night': 'N{n}', 'died.day': 'D{n}',
+      'comp.h': 'Roles in play', 'comp.short': 'Role counts exceed players by {n}.',
+      'vote.h': 'Vote', 'vote.h.yn': 'Execute {name}?', 'vote.pub': 'Open vote. Results show who chose whom.', 'vote.sec': 'Secret vote. Only totals are shown.',
+      'vote.yes': 'Yes (execute)', 'vote.no': 'No (spare)', 'vote.none': 'Execute no one',
+      'vote.cast': 'Vote for {name}', 'vote.cast.plain': 'Cast vote', 'vote.change': 'Change to this choice', 'vote.pick': 'Pick one',
+      'vote.done': 'Vote cast. You can change it until voting closes.', 'vote.progress': '{n} of {t} voted',
+      'vote.dead': 'Dead players cannot vote.', 'vote.result': 'Vote result', 'vote.count': '{n}',
+      'vote.exec': '{name} was executed.', 'vote.noexec': 'A tie or no votes: no one was executed.',
+      'night.h': 'Night choice',
+      'night.kill': 'Choose who to eliminate tonight. If the Mafia split, the majority wins; ties are broken at random.',
+      'night.inv': 'Choose who to investigate. You can’t change it once you check.',
+      'night.protect': 'Choose who to save tonight. You may choose yourself.',
+      'night.shoot': 'Choose who to take out. You only get one shot per game.',
+      'night.guess': 'Pick who seems most suspicious. It doesn’t affect the game; it keeps everyone tapping so roles stay hidden.',
+      'night.skip': 'Hold fire tonight', 'night.inv.btn': 'Investigate {name}', 'night.inv.pick': 'Pick someone to investigate',
+      'night.saved': 'Saved. You can change it until the night ends.',
+      'night.matepick': '{name}: {target}', 'night.matepick.none': '{name}: choosing',
+      'inv.h': 'Investigation log', 'inv.yes': '{name} is Mafia.', 'inv.no': '{name} is not Mafia.',
+      'chat.h': 'Mafia chat', 'chat.hint': 'Only the Mafia can see this.', 'chat.ph': 'Message', 'chat.send': 'Send', 'chat.empty': 'No messages yet.',
+      'ready.night': 'Agree to end the night', 'ready.day': 'Agree to end the day', 'ready.on': 'Agreed (tap to undo)',
+      'ready.progress': '{n} of {t} agreed', 'ready.first.night': 'Make your night choice first.', 'ready.first.day': 'Vote first.',
+      'ready.wait': 'Waiting for: {names}',
+      'net.down': 'Connection lost. Reconnecting…', 'copied': 'Copied', 'ok': 'OK', 'cancel': 'Cancel',
+      'e.NAME': 'Please enter a name.', 'e.NAME_TAKEN': 'That name is already in use.', 'e.NAME_LOCKED': 'That name has already joined. Ask the host to allow a rejoin.',
+      'e.STARTED': 'The game has already started. Please join the next one.', 'e.FULL': 'The game is full.', 'e.BUSY': 'Please try again in a moment.',
+      'e.NO_PLAYER': 'We couldn’t find you. Please join again.', 'e.NO_VOTE': 'No vote is open right now.', 'e.DEAD': 'Dead players can’t do that.',
+      'e.BAD_CHOICE': 'You can’t choose that.', 'e.BAD_PW': 'Wrong password.', 'e.NO_PW': 'The password is empty in the sheet settings.',
+      'e.SESSION': 'You were signed out: another device signed in or the password changed.', 'e.STATE': 'That isn’t available at this stage.',
+      'e.FEW': 'You need at least three players to start.', 'e.PAIR': 'Lovers must come in pairs of two.', 'e.TOO_MANY': 'Role counts exceed the number of players.',
+      'e.BALANCE': 'Hostless mode needs at least one Mafia, and fewer than half the players.', 'e.VOTE_OPEN': 'Close the current vote first.',
+      'e.NO_CAND': 'Choose at least one suspect.', 'e.ACT_FIRST': 'Finish your choice first.', 'e.LOCKED': 'You already investigated.', 'e.NO_ACT': 'Not available right now.',
+      'e.NO_CHAT': 'Chat isn’t available right now.', 'e.NET': 'Connection problem. Please try again.', 'e.SERVER': 'Something went wrong. Please try again.', 'e.NO_API': 'The server address isn’t set yet.',
+      'h.login.h': 'Host sign-in', 'h.login.sub': 'Change the password in the Settings tab of the Google Sheet.', 'h.login.pw': 'Password', 'h.login.btn': 'Sign in', 'h.logout': 'Sign out',
+      'h.active.q': 'Another device is signed in as host. Sign that device out and host from here?', 'h.active.yes': 'Host from here',
+      'h.mode': 'Game mode', 'h.mode.host': 'With host', 'h.mode.auto': 'Hostless',
+      'h.mode.host.d': 'The host advances night and day and records deaths.',
+      'h.mode.auto.d': 'The app runs the game. Roles are dealt automatically and hidden here too, so the host can play along.',
+      'h.counts': 'Role counts', 'h.citizen': 'Citizens (auto)', 'h.lover.note': 'pairs of two', 'h.players.total': '{n} players',
+      'h.add.ph': 'Add a name', 'h.add': 'Add', 'h.remove.q': 'Remove {name}?',
+      'h.assign': 'Assign roles', 'h.random': 'Assign randomly', 'h.clear': 'Clear', 'h.start': 'Start game',
+      'h.assign.hint': 'Assign randomly and adjust, or pick each one yourself. Anyone left blank becomes a citizen.',
+      'h.assign.auto': 'Roles are dealt automatically when you start.',
+      'h.start.mismatch': 'The assigned counts differ from the settings. Start anyway?', 'h.start.none': 'No roles assigned. Assign randomly and start?',
+      'h.pairN': 'Lover pair {n}', 'h.need': '{role} {a}/{b}',
+      'h.next.day': 'Move to morning', 'h.next.night': 'Move to night {n}', 'h.prev': 'Back one step', 'h.force': 'Advance without everyone',
+      'h.force.q': 'Not everyone has agreed yet. Advance anyway?',
+      'h.kill': 'Mark dead', 'h.revive': 'Revive', 'h.pending': 'revealed at dawn', 'h.kill.lover': '{name} is a lover. Mark their partner {mate} dead too?',
+      'h.kill.q': 'Mark {name} dead?', 'h.dev.none': 'no device', 'h.reopen': 'Allow rejoin', 'h.reopen.done': '{name} can join again with the same name.',
+      'h.alive.stat': 'Alive: {m} Mafia, {o} others', 'h.win.mafia': 'Mafia win condition met.', 'h.win.citizen': 'All Mafia are gone. Citizens win condition met.',
+      'h.vote.h': 'Open a vote', 'h.vote.hint': 'Choose the suspects. Pick just one for a yes/no vote.', 'h.vote.all': 'All alive', 'h.vote.none': 'Clear',
+      'h.vote.kind': 'How results are shown', 'h.vote.pub': 'Open', 'h.vote.sec': 'Secret', 'h.vote.pub.d': 'Everyone sees who chose whom.', 'h.vote.sec.d': 'Only totals are shown.',
+      'h.vote.open': 'Start vote', 'h.vote.close': 'Close vote', 'h.vote.clear': 'Dismiss result', 'h.vote.live': 'Voting in progress', 'h.vote.waiting': 'Not voted yet: {names}',
+      'h.end': 'End game', 'h.end.h': 'Who won?', 'h.end.citizen': 'Citizens win', 'h.end.mafia': 'Mafia wins', 'h.end.lover': 'Lovers win', 'h.end.none': 'End with no winner',
+      'h.new': 'New game, same players', 'h.reset': 'Reset everything', 'h.reset.q': 'Clear the player list too?',
+      'h.links': 'Links', 'h.link.player': 'Player link', 'h.link.tv': 'Dashboard (TV / screen)', 'h.copy': 'Copy',
+      'h.opts': 'Options', 'h.opt.reveal': 'Reveal roles on death', 'h.opt.mafiaKnow': 'Mafia can see each other', 'h.opt.showComp': 'Show roles in play',
+      'h.opt.autoPub': 'Hostless: open day vote', 'h.opt.loverDie': 'Hostless: lovers die together',
+      'h.secret': 'In hostless mode, roles stay hidden until the game ends.', 'h.ready': 'agreed', 'h.notready': 'waiting',
+      'h.drop': 'Remove from game', 'h.drop.q': 'Mark {name} as out (dead)?',
+      'tv.join': 'Scan the QR code and enter your name', 'tv.joined': '{n} joined', 'tv.waiting': 'Waiting for the first player', 'tv.alive': 'Alive', 'tv.dead': 'Dead',
+      'tv.voting': 'Voting is in progress', 'tv.full': 'Full screen', 'tv.died': '{name} has died'
+    }
+  };
+
+  var lang = LS.get('lang') || ((navigator.language || 'ko').toLowerCase().indexOf('ko') === 0 ? 'ko' : 'en');
+  var langListeners = [];
+
+  function t(key, vars) {
+    var s = (STR[lang] && STR[lang][key]);
+    if (s == null) s = STR.ko[key];
+    if (s == null) return key;
+    if (vars) Object.keys(vars).forEach(function (k) { s = s.split('{' + k + '}').join(vars[k]); });
+    return s;
+  }
+  function applyStatic() {
+    document.documentElement.lang = lang;
+    Array.prototype.forEach.call(document.querySelectorAll('[data-i18n]'), function (el) { el.textContent = t(el.getAttribute('data-i18n')); });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-i18n-ph]'), function (el) { el.setAttribute('placeholder', t(el.getAttribute('data-i18n-ph'))); });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-lang-toggle]'), function (el) { el.textContent = t('langBtn'); });
+  }
+  function setLang(l) { lang = l; LS.set('lang', l); applyStatic(); langListeners.forEach(function (f) { f(); }); }
+  function initLang(onChange) {
+    if (onChange) langListeners.push(onChange);
+    applyStatic();
+    Array.prototype.forEach.call(document.querySelectorAll('[data-lang-toggle]'), function (el) {
+      el.addEventListener('click', function () { setLang(lang === 'ko' ? 'en' : 'ko'); });
+    });
+  }
+
+  /* ── 서버 호출 ── */
+  function api(action, data, timeoutMs) {
+    if (!CFG.api) { var e0 = new Error('NO_API'); e0.code = 'NO_API'; return Promise.reject(e0); }
+    var ctrl = window.AbortController ? new AbortController() : null;
+    var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, timeoutMs || 25000);
+    var body = { a: action };
+    if (data) Object.keys(data).forEach(function (k) { body[k] = data[k]; });
+    return fetch(CFG.api, {
+      method: 'POST', body: JSON.stringify(body), redirect: 'follow',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' }, signal: ctrl ? ctrl.signal : undefined
+    }).then(function (res) { return res.json(); }).then(function (j) {
+      clearTimeout(timer);
+      if (!j || !j.ok) { var e = new Error((j && j.err) || 'SERVER'); e.code = (j && j.err) || 'SERVER'; throw e; }
+      return j;
+    }, function (err) {
+      clearTimeout(timer);
+      if (err && err.code) throw err;
+      var e = new Error('NET'); e.code = 'NET'; throw e;
+    });
+  }
+  function errText(e) { var k = 'e.' + ((e && e.code) || 'SERVER'); var s = t(k); return s === k ? t('e.SERVER') : s; }
+
+  /** 주기적으로 서버 상태를 가져온다. 화면이 꺼져 있으면 쉰다. */
+  function poller(fn, getDelay) {
+    var timer = null, running = false, stopped = false, fails = 0;
+    var bar = null;
+    function net(down) {
+      if (down && !bar) { bar = document.createElement('div'); bar.className = 'netbar'; bar.textContent = t('net.down'); document.body.appendChild(bar); }
+      if (!down && bar) { bar.remove(); bar = null; }
+    }
+    function tick() {
+      if (stopped || running) return;
+      clearTimeout(timer);
+      if (document.hidden) return;
+      running = true;
+      Promise.resolve().then(fn).then(function () { fails = 0; net(false); }, function (e) {
+        if (e && e.code === 'NET') { fails++; if (fails >= 2) net(true); }
+      }).then(function () {
+        running = false;
+        if (!stopped) timer = setTimeout(tick, fails ? Math.min(8000, 2000 * fails) : getDelay());
+      });
+    }
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) tick(); });
+    window.addEventListener('online', tick);
+    return { start: tick, now: tick, stop: function () { stopped = true; clearTimeout(timer); }, resume: function () { stopped = false; tick(); } };
+  }
+
+  /* ── 작은 도우미 ── */
+  function $(sel, root) { return (root || document).querySelector(sel); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function patch(el, html) { if (!el) return false; if (el.__html === html) return false; el.__html = html; el.innerHTML = html; return true; }
+  var toastTimer = null;
+  function toast(msg) {
+    var el = $('#toast');
+    if (!el) { el = document.createElement('div'); el.id = 'toast'; el.className = 'toast'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
+    el.textContent = msg; el.classList.add('show');
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { el.classList.remove('show'); }, 2600);
+  }
+  function nameOf(s, id) { for (var i = 0; i < s.players.length; i++) if (s.players[i].id === id) return s.players[i].name; return '?'; }
+  function list(names) { return names.join(', '); }
+
+  var ICONS = {
+    mafia: '<path d="M10 27.2C11 17.600 14.600 11 20 11c1.800 0 2.700 1.100 4 1.100S26.200 11 28 11c5.400 0 9 6.600 10 16.200-4.300 1.300-9 1.900-14 1.900s-9.700-.6-14-1.900z"/><path d="M2.500 31.200c0-1.900 2.500-3.300 6.100-4.100 4.300 1.600 9.700 2.400 15.400 2.400s11.100-.8 15.400-2.400c3.600.8 6.100 2.200 6.100 4.100 0 3.600-9.600 6.300-21.500 6.300S2.500 34.800 2.500 31.200z"/>',
+    police: '<path fill-rule="evenodd" d="M24 4l16 6v12c0 10.500-6.800 18.600-16 22C14.800 40.600 8 32.500 8 22V10zm0 9.500l-2.120 5.590-5.960.280 4.660 3.740-1.580 5.770L24 25.600l5 3.280-1.580-5.770 4.660-3.740-5.960-.280z"/>',
+    doctor: '<path d="M19 6h10a2 2 0 012 2v9h9a2 2 0 012 2v10a2 2 0 01-2 2h-9v9a2 2 0 01-2 2H19a2 2 0 01-2-2v-9H8a2 2 0 01-2-2V19a2 2 0 012-2h9V8a2 2 0 012-2z"/>',
+    vigilante: '<circle cx="24" cy="24" r="13" fill="none" stroke="currentColor" stroke-width="4"/><path d="M24 3v10M24 35v10M3 24h10M35 24h10" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><circle cx="24" cy="24" r="3.6"/>',
+    lover: '<path d="M24 41S6 30.500 6 17.800C6 11.800 10.600 7.500 16 7.500c3.300 0 6.300 1.700 8 4.400 1.700-2.700 4.700-4.400 8-4.400 5.400 0 10 4.300 10 10.300C42 30.500 24 41 24 41z"/>',
+    citizen: '<circle cx="24" cy="15" r="8"/><path d="M8 42c0-9.400 7.200-15 16-15s16 5.600 16 15z"/>'
+  };
+  function icon(role) { return '<svg class="ico" viewBox="0 0 48 48" fill="currentColor" aria-hidden="true">' + (ICONS[role] || ICONS.citizen) + '</svg>'; }
+  var ROLES = ['mafia', 'police', 'doctor', 'vigilante', 'lover', 'citizen'];
+
+  /** 단계에 맞춰 밤/낮 팔레트를 고른다. */
+  function setPhase(s) {
+    var ph = 'night';
+    if (s) {
+      if (s.status === 'playing') ph = s.phase === 'day' ? 'day' : 'night';
+      else if (s.status === 'ended') ph = s.winner === 'mafia' ? 'night' : 'day';
+    }
+    if (document.body.getAttribute('data-phase') !== ph) {
+      document.body.setAttribute('data-phase', ph);
+      var m = $('meta[name="theme-color"]'); if (m) m.setAttribute('content', ph === 'day' ? '#E3E5EA' : '#0D0E18');
+    }
+    return ph;
+  }
+
+  function taleOf(s) {
+    if (s.status === 'lobby') return { when: t('when.lobby'), tale: t('tale.lobby') };
+    if (s.status === 'ended') return { when: t('when.end'), tale: t('tale.end.' + (s.winner || '')) };
+    return { when: t('when.' + s.phase, { n: s.round }), tale: t('tale.' + s.phase) };
+  }
+  function newsOf(s) {
+    if (!s.news) return '';
+    var k = 'news.' + s.news.t;
+    return s.news.dead.length ? t(k, { names: list(s.news.dead) }) : t(k + '.none');
+  }
+
+  /** 투표 선택지 목록과 이름표 */
+  function voteChoices(s) {
+    var v = s.vote; if (!v) return [];
+    if (v.yn) return [{ id: 'yes', label: t('vote.yes') }, { id: 'no', label: t('vote.no') }];
+    var a = v.cands.map(function (id) { return { id: id, label: nameOf(s, id) }; });
+    if (v.skip) a.push({ id: 'none', label: t('vote.none'), plain: true });
+    return a;
+  }
+  /** 닫힌 투표의 결과 막대 */
+  function voteBars(s) {
+    var v = s.vote; if (!v || !v.tally) return '';
+    var ch = voteChoices(s), max = 0, top = 0;
+    ch.forEach(function (c) { var n = v.tally[c.id] || 0; if (n > max) max = n; });
+    ch.forEach(function (c) { if ((v.tally[c.id] || 0) === max && max > 0) top++; });
+    var total = Math.max(1, v.voted || 0);
+    return '<div class="bars">' + ch.map(function (c) {
+      var n = v.tally[c.id] || 0;
+      var who = '';
+      if (v.ballots) {
+        var names = Object.keys(v.ballots).filter(function (id) { return v.ballots[id] === c.id; }).map(function (id) { return nameOf(s, id); });
+        if (names.length) who = '<div class="who">' + esc(list(names)) + '</div>';
+      }
+      return '<div class="barrow' + (n === max && max > 0 && top === 1 ? ' top1' : '') + '"><div class="top"><span>' + esc(c.label) + '</span><b>' + esc(t('vote.count', { n: n })) + '</b></div>' +
+        '<div class="track"><div class="fill" style="width:' + Math.round(n / total * 100) + '%"></div></div>' + who + '</div>';
+    }).join('') + '</div>';
+  }
+
+  window.M = {
+    CFG: CFG, LS: LS, t: t, initLang: initLang, setLang: setLang, getLang: function () { return lang; },
+    api: api, errText: errText, poller: poller, $: $, esc: esc, patch: patch, toast: toast, nameOf: nameOf, list: list,
+    icon: icon, ROLES: ROLES, setPhase: setPhase, taleOf: taleOf, newsOf: newsOf, voteChoices: voteChoices, voteBars: voteBars
+  };
+})();

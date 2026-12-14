@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>리프트 마피아</title>
+<meta name="description" content="리프트 마피아 · LIFT Mafia">
+<meta name="theme-color" content="#0D0E18">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="리프트 마피아">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/player-180.png">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/player-32.png">
+<link rel="stylesheet" href="../shared/fonts/fonts.css">
+<link rel="stylesheet" href="assets/app.css?v=4">
+</head>
+<body data-phase="night">
+<div class="wrap">
+  <header class="bar">
+    <span class="brand" data-i18n="title">리프트 마피아</span>
+    <div class="bar-actions"><button class="pill" type="button" data-lang-toggle>EN</button></div>
+  </header>
+
+  <main>
+    <p class="hint" id="boot" style="padding-top:40px">…</p>
+
+    <section id="join" hidden>
+      <div class="hero">
+        <div class="orb"><i></i></div>
+        <p class="when" id="j-when"></p>
+        <h1 class="tale" data-i18n="join.h">이름을 알려 주세요</h1>
+        <p class="sub" id="j-count"></p>
+      </div>
+      <form id="joinform" class="panel" autocomplete="off" novalidate>
+        <label class="field">
+          <span data-i18n="join.label">게임에서 쓸 이름</span>
+          <input class="input" id="name" name="name" maxlength="16" data-i18n-ph="join.ph" enterkeyhint="go" autocapitalize="off" autocorrect="off" spellcheck="false">
+        </label>
+        <p class="err" id="j-err" role="alert"></p>
+        <div id="j-taken" hidden>
+          <div class="btn-row">
+            <button class="btn" type="button" id="j-yes" data-i18n="join.taken.yes">네, 이어서 접속</button>
+            <button class="btn ghost" type="button" id="j-no" data-i18n="join.taken.no">다른 이름 쓰기</button>
+          </div>
+        </div>
+        <button class="btn" id="j-btn" type="submit" data-i18n="join.btn">참가하기</button>
+      </form>
+      <div id="install-a"></div>
+    </section>
+
+    <section id="game" hidden>
+      <div id="hero"></div>
+      <div id="role"></div>
+      <div id="night"></div>
+      <div id="vote"></div>
+      <div id="chatbox" hidden>
+        <section class="panel">
+          <h2 data-i18n="chat.h">마피아 대화</h2>
+          <p class="hint" data-i18n="chat.hint">마피아에게만 보입니다.</p>
+          <div id="chatlog" class="chatlog" aria-live="polite"></div>
+          <form id="chatform" class="chatform" autocomplete="off">
+            <input class="input" id="chatin" maxlength="140" data-i18n-ph="chat.ph" enterkeyhint="send" aria-label="message">
+            <button class="btn" type="submit" data-i18n="chat.send">보내기</button>
+          </form>
+        </section>
+      </div>
+      <div id="roster"></div>
+      <div id="foot"></div>
+      <div id="dock"></div>
+    </section>
+  </main>
+</div>
+<script src="assets/config.js?v=4"></script>
+<script src="assets/core.js?v=4"></script>
+<script src="assets/player.js?v=4"></script>
+</body>
+</html>

@@ -1,0 +1,283 @@
+/* 리프트 마피아 · 플레이어 화면 */
+(function () {
+  'use strict';
+  var M = window.M, t = M.t, esc = M.esc, $ = M.$, LS = M.LS;
+  var S = { pid: LS.get('pid') || '', key: LS.get('key') || '', v: '', pub: null, me: null, sel: '', selVote: 0, nsel: '', busy: false, idle: 0, kicked: false, takeover: false, booted: false };
+  var installEvt = null;
+
+  function saveCreds(pid, key, name) { S.pid = pid; S.key = key; LS.set('pid', pid); LS.set('key', key); if (name) LS.set('name', name); }
+  function clearCreds() { S.pid = ''; S.key = ''; LS.set('pid', null); LS.set('key', null); }
+
+  function apply(r) {
+    if (r.same) { S.idle++; return; }
+    S.idle = 0; S.v = r.v; S.pub = r.s; S.me = r.me || null;
+    if (r.gone) { clearCreds(); S.kicked = true; }
+    render();
+  }
+  function poll() {
+    return M.api('poll', { pid: S.pid, key: S.key, v: S.v }).then(apply, function (e) {
+      if (!S.booted) { $('#boot').textContent = M.errText(e); }
+      throw e;
+    });
+  }
+  var P = M.poller(poll, function () {
+    var s = S.pub;
+    if (!s) return 2500;
+    if ((s.vote && s.vote.open) || (s.mode === 'auto' && s.status === 'playing')) return 2200;
+    return S.idle > 30 ? 5000 : 3200;
+  });
+
+  function send(action, data) {
+    if (S.busy) return Promise.resolve();
+    S.busy = true;
+    var body = { pid: S.pid, key: S.key };
+    Object.keys(data || {}).forEach(function (k) { body[k] = data[k]; });
+    return M.api(action, body).then(function (r) { S.busy = false; if (r.s) apply(r); return r; }, function (e) {
+      S.busy = false; M.toast(M.errText(e)); P.now(); throw e;
+    });
+  }
+
+  /* ── 그리기 ── */
+  function heroHTML(s) {
+    var tl = M.taleOf(s), sub, me = S.me;
+    if (s.status === 'lobby') sub = t('sub.lobby');
+    else if (s.status === 'ended') sub = t('sub.end');
+    else sub = t('sub.' + s.phase + '.' + (s.mode === 'auto' ? 'auto' : 'host'));
+    var news = s.status === 'playing' ? M.newsOf(s) : '';
+    var mine = (me && s.status === 'playing' && !me.alive) ? '<p class="mine">' + esc(t('you.dead')) + '</p>' : '';
+    return '<div class="hero"><div class="orb"><i></i></div><p class="when">' + esc(tl.when) + '</p><h1 class="tale">' + esc(tl.tale) + '</h1>' +
+      (news ? '<p class="news">' + esc(news) + '</p>' : '') + '<p class="sub">' + esc(sub) + '</p>' + mine + '</div>';
+  }
+
+  function roleHTML(s) {
+    var me = S.me;
+    var back = '<span class="rc-face rc-back"><span class="seal"><i></i></span><span class="rc-hint">' + esc(t(me.role ? 'card.hint' : 'card.wait')) + '</span></span>';
+    if (!me.role) return '<div class="rolecard"><span class="rc-inner">' + back + '</span></div>';
+    var extra = '';
+    if (me.role === 'mafia') extra = me.mates && me.mates.length ? t('card.mates', { names: M.list(me.mates) }) : (s.mode === 'auto' ? t('card.alone') : '');
+    if (me.role === 'lover' && me.partner) extra = t('card.partner', { name: me.partner });
+    return '<button type="button" class="rolecard" id="rolecard" data-role="' + me.role + '" aria-label="' + esc(t('card.aria')) + '"><span class="rc-inner">' + back +
+      '<span class="rc-face rc-front">' + M.icon(me.role) + '<strong>' + esc(t('role.' + me.role)) + '</strong><span class="desc">' + esc(t('desc.' + me.role)) + '</span>' +
+      (extra ? '<span class="extra">' + esc(extra) + '</span>' : '') + '</span></span></button>';
+  }
+
+  function optRow(act, id, label, checked, disabled, cls, tag) {
+    return '<button type="button" class="opt' + (cls ? ' ' + cls : '') + '" role="radio" aria-checked="' + (checked ? 'true' : 'false') + '" data-act="' + act + '" data-id="' + esc(id) + '"' + (disabled ? ' disabled' : '') + '>' +
+      '<span class="mark"></span><span>' + esc(label) + '</span>' + (tag ? '<span class="tag">' + esc(tag) + '</span>' : '') + '</button>';
+  }
+
+  function nightHTML(s) {
+    var me = S.me, a = me.act, html = '';
+    if (a && s.status === 'playing' && s.phase === 'night') {
+      var sel = a.kind === 'inv' ? (a.pick || S.nsel) : a.pick;
+      html += '<section class="panel"><h2>' + esc(t('night.h')) + '</h2><p class="hint">' + esc(t('night.' + a.kind)) + '</p><div class="opts" role="radiogroup">';
+      html += a.targets.map(function (id) { return optRow('night', id, M.nameOf(s, id), sel === id, a.locked, '', id === me.id ? t('me') : ''); }).join('');
+      if (a.kind === 'shoot') html += optRow('night', 'skip', t('night.skip'), sel === 'skip', false, 'plain');
+      html += '</div>';
+      if (a.kind === 'inv') {
+        if (a.locked) {
+          var last = (me.inv || []).filter(function (x) { return x.r === s.round; }).pop();
+          if (last) html += '<p class="result-line ' + (last.m ? 'bad' : 'ok') + '">' + esc(t(last.m ? 'inv.yes' : 'inv.no', { name: last.n })) + '</p>';
+        } else {
+          html += '<div class="after-opts"><button type="button" class="btn" data-act="inv"' + (S.nsel ? '' : ' disabled') + '>' +
+            esc(S.nsel ? t('night.inv.btn', { name: M.nameOf(s, S.nsel) }) : t('night.inv.pick')) + '</button></div>';
+        }
+      } else if (a.pick) {
+        html += '<p class="progress">' + esc(t('night.saved')) + '</p>';
+      }
+      if (a.kind === 'kill' && a.picks && a.picks.length) {
+        html += '<p class="picks">' + a.picks.map(function (p) {
+          return esc(p.g ? t('night.matepick', { name: p.n, target: M.nameOf(s, p.g) }) : t('night.matepick.none', { name: p.n }));
+        }).join('<br>') + '</p>';
+      }
+      html += '</section>';
+    }
+    if (me.inv && me.inv.length && !(a && a.kind === 'inv' && me.inv.length === 1 && me.inv[0].r === s.round && s.phase === 'night' && s.status === 'playing')) {
+      html += '<section class="panel"><h2>' + esc(t('inv.h')) + '</h2>' + me.inv.map(function (x) {
+        return '<div class="hrow"><span class="meta">' + esc(t('when.night', { n: x.r })) + '</span><span>' + esc(t(x.m ? 'inv.yes' : 'inv.no', { name: x.n })) + '</span></div>';
+      }).join('') + '</section>';
+    }
+    return html;
+  }
+
+  function voteHTML(s) {
+    var v = s.vote, me = S.me;
+    if (!v) return '';
+    var title = v.yn ? t('vote.h.yn', { name: M.nameOf(s, v.cands[0]) }) : t(v.open ? 'vote.h' : 'vote.result');
+    var html = '<section class="panel"><h2>' + esc(title) + '</h2>';
+    if (!v.open) {
+      html += M.voteBars(s);
+      if (v.auto) html += '<p class="result-line">' + esc(v.exec ? t('vote.exec', { name: M.nameOf(s, v.exec) }) : t('vote.noexec')) + '</p>';
+      return html + '</section>';
+    }
+    html += '<p class="hint">' + esc(t(v.pub ? 'vote.pub' : 'vote.sec')) + '</p>';
+    var can = me.alive && s.status === 'playing';
+    var my = me.vote || '', sel = (S.selVote === v.id && S.sel) ? S.sel : '';
+    var shown = sel || my;
+    var ch = M.voteChoices(s);
+    if (can) {
+      html += '<div class="opts" role="radiogroup">' + ch.map(function (c) { return optRow('pick', c.id, c.label, shown === c.id, false, c.plain ? 'plain' : ''); }).join('') + '</div>';
+      var pending = sel && sel !== my;
+      if (pending || !my) {
+        var c0 = ch.filter(function (c) { return c.id === sel; })[0];
+        var label = !sel ? t('vote.pick') : (my ? t('vote.change') : ((v.yn || (c0 && c0.plain)) ? t('vote.cast.plain') : t('vote.cast', { name: c0 ? c0.label : '' })));
+        html += '<div class="after-opts"><button type="button" class="btn" data-act="cast"' + (sel ? '' : ' disabled') + '>' + esc(label) + '</button></div>';
+      } else {
+        html += '<p class="result-line ok">' + esc(t('vote.done')) + '</p>';
+      }
+    } else {
+      html += '<p class="result-line">' + esc(t('vote.dead')) + '</p>';
+    }
+    html += '<p class="progress">' + esc(t('vote.progress', { n: v.voted, t: v.total })) + '</p>';
+    return html + '</section>';
+  }
+
+  function chatHTML() {
+    var c = S.me.chat || [];
+    if (!c.length) return '<p class="hint">' + esc(t('chat.empty')) + '</p>';
+    return c.map(function (m) { return '<div class="msg' + (m.me ? ' me' : '') + '">' + (m.me ? '' : '<b>' + esc(m.n) + '</b>') + esc(m.t) + '</div>'; }).join('');
+  }
+
+  function compHTML(s) {
+    var c = s.comp; if (!c) return '';
+    var parts = M.ROLES.filter(function (k) { return c[k] > 0; }).map(function (k) { return '<span>' + esc(t('role.' + k)) + ' <b>' + c[k] + '</b></span>'; });
+    if (c.citizen < 0) parts.push('<span class="warn">' + esc(t('comp.short', { n: -c.citizen })) + '</span>');
+    return parts.length ? '<div class="comp">' + parts.join('') + '</div>' : '';
+  }
+
+  function rosterHTML(s) {
+    var me = S.me, alive = s.players.filter(function (p) { return p.alive; }), dead = s.players.filter(function (p) { return !p.alive; });
+    var count = s.status === 'lobby' ? t('players.count', { n: s.players.length }) : t('players.alive', { a: alive.length, d: dead.length });
+    var li = alive.concat(dead).map(function (p) {
+      var st = '';
+      if (!p.alive && p.dr) st = t('died.' + p.dp, { n: p.dr });
+      else if (me && p.id === me.id) st = t('me');
+      return '<li class="' + (p.alive ? '' : 'dead') + (me && p.id === me.id ? ' me' : '') + '"><span class="nm">' + esc(p.name) + '</span>' +
+        (p.role ? '<span class="rtag" data-role="' + p.role + '">' + esc(t('role.' + p.role)) + '</span>' : '') +
+        (st ? '<span class="st">' + esc(st) + '</span>' : '') + '</li>';
+    }).join('');
+    return '<section class="sect"><h2>' + esc(t('players.h')) + '<span>' + esc(count) + '</span></h2>' + compHTML(s) + '<ul class="roster">' + li + '</ul></section>';
+  }
+
+  function dockHTML(s) {
+    var me = S.me;
+    if (s.mode !== 'auto' || s.status !== 'playing' || me.ready === undefined || !s.ready) return '';
+    var dis = !me.ready && !me.canReady;
+    var wait = '';
+    if (s.ready.wait && s.ready.wait.length && s.ready.wait.length <= 4) wait = '<br>' + esc(t('ready.wait', { names: M.list(s.ready.wait.map(function (id) { return M.nameOf(s, id); })) }));
+    return '<div class="dock"><button type="button" class="btn' + (me.ready ? ' on' : '') + '" data-act="ready"' + (dis ? ' disabled' : '') + '>' + esc(me.ready ? t('ready.on') : t('ready.' + s.phase)) + '</button>' +
+      '<p class="progress">' + (dis ? esc(t('ready.first.' + s.phase)) + ' ' : '') + esc(t('ready.progress', { n: s.ready.n, t: s.ready.total })) + wait + '</p></div>';
+  }
+
+  function installHTML() {
+    var standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone;
+    if (standalone) return '';
+    var ua = navigator.userAgent || '';
+    var ios = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    var android = /android/i.test(ua);
+    if (!ios && !android && !installEvt) return '';
+    var body = installEvt ? '<button type="button" class="btn ghost sm" data-act="install">' + esc(t('install.btn')) + '</button>' : '<div>' + t(ios ? 'install.ios' : 'install.android') + '</div>';
+    return '<div class="install"><b>' + esc(t('install.h')) + '</b>' + body + '</div>';
+  }
+
+  function footHTML(s) {
+    if (s.status !== 'lobby') return '';
+    return installHTML() + '<p style="text-align:center;margin-top:14px"><button type="button" class="linkbtn" data-act="leave">' + esc(t('leave')) + '</button></p>';
+  }
+
+  function render() {
+    var s = S.pub;
+    if (!s) return;
+    S.booted = true; $('#boot').hidden = true;
+    M.setPhase(s);
+    var joined = !!S.me;
+    $('#join').hidden = joined; $('#game').hidden = !joined;
+    if (!joined) {
+      $('#j-when').textContent = M.taleOf(s).when;
+      $('#j-count').textContent = s.status === 'lobby' ? (s.players.length ? t('join.count', { n: s.players.length }) : t('join.count0')) : t('join.started');
+      if (S.kicked) { $('#j-err').textContent = t('join.kicked'); S.kicked = false; }
+      M.patch($('#install-a'), installHTML());
+      return;
+    }
+    if (s.vote && S.selVote !== s.vote.id) { S.sel = ''; S.selVote = s.vote.id; }
+    if (!(S.me.act && S.me.act.kind === 'inv' && !S.me.act.locked)) S.nsel = '';
+    M.patch($('#hero'), heroHTML(s));
+    if (M.patch($('#role'), roleHTML(s))) bindCard();
+    M.patch($('#night'), nightHTML(s));
+    M.patch($('#vote'), voteHTML(s));
+    var showChat = !!(S.me.chat && S.me.mates && S.me.mates.length);
+    $('#chatbox').hidden = !showChat;
+    if (showChat) {
+      $('#chatform').hidden = !(S.me.alive && s.status === 'playing');
+      if (M.patch($('#chatlog'), chatHTML())) { var cl = $('#chatlog'); cl.scrollTop = cl.scrollHeight; }
+    }
+    M.patch($('#roster'), rosterHTML(s));
+    M.patch($('#foot'), footHTML(s));
+    M.patch($('#dock'), dockHTML(s));
+  }
+
+  function bindCard() {
+    var c = $('#rolecard'); if (!c) return;
+    var on = function () { c.classList.add('peek'); }, off = function () { c.classList.remove('peek'); };
+    c.addEventListener('pointerdown', on); c.addEventListener('pointerup', off); c.addEventListener('pointercancel', off); c.addEventListener('pointerleave', off);
+    c.addEventListener('keydown', function (e) { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); on(); } });
+    c.addEventListener('keyup', off); c.addEventListener('blur', off);
+    c.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  }
+
+  /* ── 누르기 ── */
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-act]');
+    if (!b || b.disabled) return;
+    var act = b.getAttribute('data-act'), id = b.getAttribute('data-id'), s = S.pub, me = S.me;
+    if (act === 'install') { if (installEvt) { installEvt.prompt(); installEvt = null; render(); } return; }
+    if (!s || !me) return;
+    if (act === 'pick') { S.sel = id; S.selVote = s.vote ? s.vote.id : 0; render(); }
+    else if (act === 'cast') { if (S.sel) send('vote', { choice: S.sel }).then(function () { S.sel = ''; render(); }, function () {}); }
+    else if (act === 'night') {
+      if (me.act && me.act.kind === 'inv') { S.nsel = id; render(); }
+      else { if (me.act) { me.act.pick = id; me.canReady = true; render(); } send('act', { target: id }).catch(function () {}); }
+    }
+    else if (act === 'inv') { if (S.nsel) send('act', { target: S.nsel }).catch(function () {}); }
+    else if (act === 'ready') { send('ready', { on: !me.ready }).catch(function () {}); }
+    else if (act === 'leave') {
+      if (window.confirm(t('leave.q'))) send('leave', {}).then(function () { clearCreds(); S.v = ''; S.me = null; P.now(); }, function () {});
+    }
+  });
+
+  $('#chatform').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var inp = $('#chatin'), text = inp.value.trim();
+    if (!text) return;
+    inp.value = '';
+    send('chat', { text: text }).catch(function () { inp.value = text; });
+  });
+
+  function doJoin() {
+    var inp = $('#name'), name = inp.value.replace(/\s+/g, ' ').trim(), err = $('#j-err'), btn = $('#j-btn');
+    err.textContent = '';
+    if (!name) { err.textContent = t('e.NAME'); inp.focus(); return; }
+    btn.disabled = true;
+    M.api('join', { name: name, pid: S.pid, key: S.key, takeover: S.takeover }).then(function (r) {
+      btn.disabled = false; S.takeover = false; $('#j-taken').hidden = true; btn.hidden = false;
+      saveCreds(r.pid, r.key, name); S.v = ''; P.now();
+    }, function (e) {
+      btn.disabled = false; S.takeover = false;
+      if (e.code === 'NAME_TAKEN') { err.textContent = t('join.taken.q'); $('#j-taken').hidden = false; btn.hidden = true; }
+      else err.textContent = M.errText(e);
+    });
+  }
+  $('#joinform').addEventListener('submit', function (e) { e.preventDefault(); doJoin(); });
+  $('#j-yes').addEventListener('click', function () { S.takeover = true; doJoin(); });
+  $('#j-no').addEventListener('click', function () { $('#j-taken').hidden = true; $('#j-btn').hidden = false; $('#j-err').textContent = ''; $('#name').focus(); $('#name').select(); });
+  $('#name').addEventListener('input', function () { if (!$('#j-taken').hidden) { $('#j-taken').hidden = true; $('#j-btn').hidden = false; $('#j-err').textContent = ''; } });
+  $('#name').value = LS.get('name') || '';
+
+  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); installEvt = e; render(); });
+
+  M.initLang(function () {
+    ['#hero', '#role', '#night', '#vote', '#chatlog', '#roster', '#foot', '#dock', '#install-a'].forEach(function (q) { var el = $(q); if (el) el.__html = null; });
+    render();
+  });
+  P.start();
+})();

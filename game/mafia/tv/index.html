@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>리프트 마피아 대시보드</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0D0E18">
+<link rel="icon" type="image/png" sizes="32x32" href="../icons/player-32.png">
+<link rel="stylesheet" href="../../shared/fonts/fonts.css">
+<link rel="stylesheet" href="../assets/app.css?v=4">
+<link rel="stylesheet" href="../assets/tv.css?v=4">
+</head>
+<body data-phase="night">
+<div class="tv-orb"><i></i></div>
+<div class="tv">
+  <header class="tv-top">
+    <span class="tv-brand" data-i18n="title">리프트 마피아</span>
+    <div class="tv-ctl">
+      <button class="pill" type="button" data-lang-toggle>EN</button>
+      <button class="pill" type="button" id="full" data-i18n="tv.full">전체 화면</button>
+    </div>
+  </header>
+  <main class="tv-main">
+    <section class="tv-left" id="t-left"></section>
+    <section class="tv-right" id="t-right"></section>
+  </main>
+  <footer class="tv-foot" id="t-foot"></footer>
+</div>
+<div class="tv-flash" id="flash" aria-live="assertive"><p></p></div>
+<script src="../assets/config.js?v=4"></script>
+<script src="../assets/qrcode.js?v=4"></script>
+<script src="../assets/core.js?v=4"></script>
+<script src="../assets/tv.js?v=4"></script>
+</body>
+</html>

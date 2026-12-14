@@ -1,0 +1,995 @@
+/**
+ * 리프트 마피아 (LIFT Mafia) · Google Apps Script 서버
+ *
+ * 이 스크립트는 구글 시트에 붙어서 동작합니다. 화면(플레이어·진행자·대시보드)은
+ * GitHub Pages(game/mafia)에 있고, 이 스크립트는 그 화면들이 부르는 서버 역할만 합니다.
+ *
+ * 처음 한 번만:
+ *   1) setup 함수를 실행 (시트가 자동으로 만들어집니다)
+ *   2) 배포 > 새 배포 > 웹 앱 (실행: 나, 액세스 권한: 모든 사용자)
+ *
+ * @OnlyCurrentDoc
+ */
+
+var SH = { SET: '설정', PLAYERS: '참가자', LOG: '기록', VOTES: '투표', LINKS: '링크' };
+var SPECIAL = ['mafia', 'police', 'doctor', 'vigilante', 'lover'];
+var ALL_ROLES = SPECIAL.concat(['citizen']);
+var ROLE_KO = { mafia: '마피아', police: '경찰', doctor: '의사', vigilante: '비질란테', lover: '러버', citizen: '시민' };
+var PHASE_KO = { night: '밤', day: '낮' };
+var WIN_KO = { mafia: '마피아 승리', citizen: '시민 승리', lover: '러버 승리', '': '승패 없음' };
+var SITE_URL = 'https://jyy20423-cloud.github.io/lafgc/game/mafia/';
+var CHUNK = 2400;            // 속성 한 칸에 나눠 담는 글자 수
+var HOST_ACTIVE_MS = 20000;  // 이 시간 안에 응답이 있으면 "진행자 접속 중"으로 봄
+var MAX_PLAYERS = 120;
+var CFG_TTL = 15;            // 설정 시트를 다시 읽는 간격(초)
+var ST_TTL = 21600;
+
+/* ───────────── 웹앱 입구 ───────────── */
+
+function doGet(e) {
+  return out_({ ok: true, app: 'LIFT Mafia', time: new Date().toISOString() });
+}
+
+function doPost(e) {
+  var q;
+  try { q = JSON.parse((e && e.postData && e.postData.contents) || '{}'); }
+  catch (err) { return out_({ ok: false, err: 'BAD_REQUEST' }); }
+  try { return out_(route_(q)); }
+  catch (err) {
+    return out_({ ok: false, err: (err && err.code) || 'SERVER', msg: String((err && err.message) || err) });
+  }
+}
+
+function route_(q) {
+  switch (q.a) {
+    case 'ping': return { ok: true, t: Date.now() };
+    case 'poll': return poll_(q);
+    case 'join': return join_(q);
+    case 'leave': return leave_(q);
+    case 'vote': return vote_(q);
+    case 'act': return act_(q);
+    case 'ready': return ready_(q);
+    case 'chat': return chat_(q);
+    case 'hostLogin': return hostLogin_(q);
+    case 'hostLogout': return hostLogout_(q);
+    case 'hostPoll': return hostPoll_(q);
+    case 'host': return hostOp_(q);
+  }
+  throw fail_('UNKNOWN');
+}
+
+function out_(o) {
+  return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+}
+function fail_(code) { var e = new Error(code); e.code = code; return e; }
+
+/* ───────────── 저장소 (속성 + 캐시) ───────────── */
+
+function cache_() { return CacheService.getScriptCache(); }
+function props_() { return PropertiesService.getScriptProperties(); }
+function ss_() { return SpreadsheetApp.getActiveSpreadsheet(); }
+
+function newState_(old) {
+  return {
+    v: (old && old.v) || 0, game: (old && old.game) || 0,
+    status: 'lobby', mode: 'host', round: 0, phase: 'night', winner: '',
+    players: [], vote: null, voteSeq: 0,
+    night: newNight_(), ready: {}, inv: [], shot: {}, chat: [], chatSeq: 0
+  };
+}
+function newNight_() { return { kill: {}, protect: {}, shoot: {}, guess: {}, inv: {} }; }
+
+function loadState_() {
+  var c = cache_().get('st');
+  if (c) { try { return JSON.parse(c); } catch (e) {} }
+  var p = props_().getProperties();
+  var n = Number(p.st_n || 0), s = '';
+  for (var i = 0; i < n; i++) s += (p['st_' + i] || '');
+  var st = null;
+  if (s) { try { st = JSON.parse(s); } catch (e) {} }
+  if (!st) { st = newState_(); s = JSON.stringify(st); }
+  try { cache_().putAll({ st: s, v: String(st.v) }, ST_TTL); } catch (e) {}
+  return st;
+}
+
+function saveState_(st) {
+  st.v = (st.v || 0) + 1;
+  var s = JSON.stringify(st), obj = {}, n = Math.ceil(s.length / CHUNK);
+  for (var i = 0; i < n; i++) obj['st_' + i] = s.substr(i * CHUNK, CHUNK);
+  obj.st_n = String(n);
+  props_().setProperties(obj);
+  try { cache_().putAll({ st: s, v: String(st.v) }, ST_TTL); }
+  catch (e) { cache_().removeAll(['st', 'v']); }
+}
+
+function withLock_(fn) {
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) throw fail_('BUSY');
+  try { return fn(); } finally { lock.releaseLock(); }
+}
+
+/* ───────────── 설정 시트 읽기·쓰기 ───────────── */
+
+function readCfg_() {
+  var c = cache_().get('cfg');
+  if (c) { try { return JSON.parse(c); } catch (e) {} }
+  return refreshCfg_();
+}
+
+function refreshCfg_() {
+  var m = readSettingRows_();
+  var cfg = {
+    pw: String(m.pw == null ? '' : m.pw).trim(),
+    mode: /없/.test(String(m.mode || '')) || String(m.mode) === 'auto' ? 'auto' : 'host',
+    counts: {},
+    opts: {
+      reveal: bool_(m.reveal, false), mafiaKnow: bool_(m.mafiaKnow, true), showComp: bool_(m.showComp, true),
+      autoPub: bool_(m.autoPub, true), loverDie: bool_(m.loverDie, true)
+    }
+  };
+  SPECIAL.forEach(function (k) { cfg.counts[k] = int_(m[k]); });
+  cfg.h = hash_(JSON.stringify(cfg));
+  try { cache_().put('cfg', JSON.stringify(cfg), CFG_TTL); } catch (e) {}
+  return cfg;
+}
+
+function readSettingRows_() {
+  var sh = ss_().getSheetByName(SH.SET), m = {};
+  if (!sh) return m;
+  var vals = sh.getRange(1, 1, Math.max(sh.getLastRow(), 1), 4).getDisplayValues();
+  vals.forEach(function (r) { var k = String(r[3] || '').trim(); if (k) m[k] = r[1]; });
+  return m;
+}
+
+function writeSetting_(key, value) {
+  var sh = ss_().getSheetByName(SH.SET);
+  var keys = sh.getRange(1, 4, Math.max(sh.getLastRow(), 1), 1).getDisplayValues();
+  for (var i = 0; i < keys.length; i++) {
+    if (String(keys[i][0]).trim() === key) { sh.getRange(i + 1, 2).setValue(value); return; }
+  }
+  throw fail_('NO_SETTING');
+}
+
+function int_(v) { var n = parseInt(String(v == null ? '' : v).replace(/[^\d-]/g, ''), 10); return isNaN(n) || n < 0 ? 0 : n; }
+function bool_(v, dflt) {
+  if (v === true || v === false) return v;
+  var s = String(v == null ? '' : v).trim().toUpperCase();
+  if (s === 'TRUE') return true;
+  if (s === 'FALSE') return false;
+  return dflt;
+}
+function hash_(s) { var h = 5381; for (var i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
+
+/** 시트를 직접 고치면 바로 반영되도록 설정 캐시를 비웁니다. */
+function onEdit(e) {
+  try { cache_().remove('cfg'); } catch (err) {}
+}
+
+/* ───────────── 공통 도우미 ───────────── */
+
+function byId_(st, id) {
+  for (var i = 0; i < st.players.length; i++) if (st.players[i].id === id) return st.players[i];
+  return null;
+}
+function findPlayer_(st, pid, key) {
+  var p = pid ? byId_(st, String(pid)) : null;
+  return p && key && p.key === String(key) ? p : null;
+}
+function cleanName_(s) {
+  return String(s == null ? '' : s).replace(/[\u0000-\u001f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 16);
+}
+function normName_(s) { return String(s).replace(/\s+/g, '').toLowerCase(); }
+function rid_(n) { return Utilities.getUuid().replace(/-/g, '').slice(0, n); }
+function names_(list) { return list.map(function (p) { return p.name; }).join(', '); }
+function ver_(st, cfg) { return st.v + '.' + cfg.h; }
+
+/** 진행자 모드에서 밤에 기록한 사망은 아침이 될 때까지 공개하지 않습니다. */
+function isPending_(st, p) {
+  return st.status === 'playing' && !p.alive && p.dr === st.round && p.dp === 'night' && st.phase === 'night';
+}
+function pubAlive_(st, p) { return p.alive || isPending_(st, p); }
+
+function tally_(vt) {
+  var t = {};
+  (vt.yn ? ['yes', 'no'] : vt.cands.concat(vt.skip ? ['none'] : [])).forEach(function (c) { t[c] = 0; });
+  Object.keys(vt.ballots).forEach(function (id) { var c = vt.ballots[id]; if (t[c] != null) t[c]++; });
+  return t;
+}
+
+/* ───────────── 화면에 내려 주는 정보 ───────────── */
+
+function comp_(st, cfg) {
+  if (!cfg.opts.showComp && st.status !== 'ended') return null;
+  var c = { mafia: 0, police: 0, doctor: 0, vigilante: 0, lover: 0, citizen: 0 };
+  if (st.status === 'lobby') {
+    var sum = 0;
+    SPECIAL.forEach(function (k) { c[k] = cfg.counts[k]; sum += cfg.counts[k]; });
+    c.citizen = st.players.length - sum;
+  } else {
+    st.players.forEach(function (p) { if (c[p.role] != null) c[p.role]++; });
+  }
+  return c;
+}
+
+function voteView_(st, host) {
+  var vt = st.vote;
+  if (!vt) return null;
+  var elig = st.players.filter(function (p) { return pubAlive_(st, p); });
+  var o = {
+    id: vt.id, open: vt.open, pub: vt.pub, yn: vt.yn, skip: !!vt.skip, auto: !!vt.auto, cands: vt.cands,
+    round: vt.round, phase: vt.phase,
+    total: vt.open ? elig.length : (vt.total || elig.length),
+    voted: Object.keys(vt.ballots).length,
+    done: Object.keys(vt.ballots)
+  };
+  if (!vt.open) { o.tally = tally_(vt); o.exec = vt.exec || ''; }
+  else if (host && !(st.mode === 'auto')) o.tally = tally_(vt);
+  if (vt.pub && (!vt.open || (host && st.mode !== 'auto'))) o.ballots = vt.ballots;
+  return o;
+}
+
+function news_(st) {
+  if (st.status !== 'playing') return null;
+  var list;
+  if (st.phase === 'day') {
+    list = st.players.filter(function (p) { return !p.alive && p.dr === st.round && p.dp === 'night'; });
+    return { t: 'night', dead: list.map(function (p) { return p.name; }) };
+  }
+  if (st.round > 1) {
+    list = st.players.filter(function (p) { return !p.alive && p.dr === st.round - 1 && p.dp === 'day'; });
+    return { t: 'day', dead: list.map(function (p) { return p.name; }) };
+  }
+  return null;
+}
+
+function publicView_(st, cfg) {
+  var ended = st.status === 'ended';
+  var mode = st.status === 'lobby' ? cfg.mode : st.mode;
+  var players = st.players.map(function (p) {
+    var alive = pubAlive_(st, p);
+    var o = { id: p.id, name: p.name, alive: alive };
+    if (!alive) { o.dr = p.dr; o.dp = p.dp; }
+    if (p.role && (ended || (!alive && cfg.opts.reveal && st.status === 'playing'))) {
+      o.role = p.role; if (p.pair) o.pair = p.pair;
+    }
+    return o;
+  });
+  var o = {
+    status: st.status, mode: mode, round: st.round, phase: st.phase, winner: st.winner || '', game: st.game || 0,
+    players: players, comp: comp_(st, cfg), vote: voteView_(st, false), news: news_(st), reveal: cfg.opts.reveal
+  };
+  if (mode === 'auto' && st.status === 'playing') {
+    var alive = st.players.filter(function (p) { return p.alive; });
+    o.ready = { n: alive.filter(function (p) { return st.ready[p.id]; }).length, total: alive.length };
+    if (st.phase === 'day') o.ready.wait = alive.filter(function (p) { return !st.ready[p.id]; }).map(function (p) { return p.id; });
+  }
+  return o;
+}
+
+function actKind_(st, me) {
+  if (me.role === 'mafia') return 'kill';
+  if (me.role === 'police') return 'inv';
+  if (me.role === 'doctor') return 'protect';
+  if (me.role === 'vigilante' && !st.shot[me.id]) return 'shoot';
+  return 'guess';
+}
+function actTargets_(st, me, kind) {
+  return st.players.filter(function (p) {
+    if (!p.alive) return false;
+    if (kind === 'kill') return p.role !== 'mafia';
+    if (kind === 'protect') return true;
+    return p.id !== me.id;
+  }).map(function (p) { return p.id; });
+}
+function actPick_(st, me, kind) {
+  var N = st.night || newNight_();
+  return (N[kind] || {})[me.id] || '';
+}
+function canReady_(st, me) {
+  if (st.phase === 'night') {
+    var kind = actKind_(st, me);
+    return !!actPick_(st, me, kind) || actTargets_(st, me, kind).length === 0;
+  }
+  return !(st.vote && st.vote.open) || !!st.vote.ballots[me.id];
+}
+
+function privateView_(st, me, cfg) {
+  var o = { id: me.id, name: me.name, alive: pubAlive_(st, me), role: '', partner: '', mates: [] };
+  if (st.status !== 'lobby' && me.role) {
+    o.role = me.role;
+    if (me.role === 'lover') {
+      st.players.forEach(function (p) { if (p.id !== me.id && p.role === 'lover' && p.pair === me.pair) o.partner = p.name; });
+    }
+    if (me.role === 'mafia' && (cfg.opts.mafiaKnow || st.mode === 'auto')) {
+      o.mates = st.players.filter(function (p) { return p.id !== me.id && p.role === 'mafia'; }).map(function (p) { return p.name; });
+    }
+  }
+  if (st.vote) o.vote = st.vote.ballots[me.id] || '';
+  if (st.mode === 'auto' && st.status !== 'lobby') {
+    if (me.role === 'police') {
+      o.inv = st.inv.filter(function (x) { return x.b === me.id; }).map(function (x) {
+        var t = byId_(st, x.g); return { r: x.r, n: t ? t.name : '?', m: !!x.m };
+      });
+    }
+    if (me.role === 'mafia') {
+      o.chat = (st.chat || []).map(function (c) {
+        var w = byId_(st, c.b); return { i: c.i, n: w ? w.name : '?', t: c.t, me: c.b === me.id };
+      });
+    }
+    if (st.status === 'playing' && me.alive) {
+      o.ready = !!st.ready[me.id];
+      o.canReady = canReady_(st, me);
+      if (st.phase === 'night') {
+        var kind = actKind_(st, me);
+        o.act = { kind: kind, targets: actTargets_(st, me, kind), pick: actPick_(st, me, kind), locked: kind === 'inv' && !!actPick_(st, me, kind) };
+        if (kind === 'kill') {
+          o.act.picks = st.players.filter(function (p) { return p.alive && p.role === 'mafia' && p.id !== me.id; })
+            .map(function (p) { return { n: p.name, g: (st.night.kill || {})[p.id] || '' }; });
+        }
+      }
+    }
+  }
+  return o;
+}
+
+function hostView_(st, cfg) {
+  var hide = st.mode === 'auto' && st.status === 'playing';
+  var o = {
+    status: st.status, mode: st.status === 'lobby' ? cfg.mode : st.mode, round: st.round, phase: st.phase,
+    winner: st.winner || '', game: st.game || 0, secret: hide,
+    players: st.players.map(function (p) {
+      return {
+        id: p.id, name: p.name, role: hide ? '' : (p.role || ''), pair: hide ? 0 : (p.pair || 0),
+        alive: !!p.alive, dr: p.dr || 0, dp: p.dp || '', dev: !!p.key && !p.open, pend: isPending_(st, p),
+        ready: !!st.ready[p.id]
+      };
+    }),
+    counts: cfg.counts, opts: cfg.opts, cfgMode: cfg.mode, vote: voteView_(st, true), news: news_(st)
+  };
+  return o;
+}
+
+function pollResult_(st, me, cfg) {
+  return { ok: true, v: ver_(st, cfg), s: publicView_(st, cfg), me: me ? privateView_(st, me, cfg) : null };
+}
+
+/* ───────────── 플레이어 ───────────── */
+
+function poll_(q) {
+  var c = cache_().getAll(['v', 'cfg']), cfg = null;
+  if (c.cfg) { try { cfg = JSON.parse(c.cfg); } catch (e) {} }
+  if (!cfg) cfg = refreshCfg_();
+  if (q.v && c.v && String(q.v) === c.v + '.' + cfg.h) return { ok: true, same: true };
+  var st = loadState_();
+  var me = q.pid ? findPlayer_(st, q.pid, q.key) : null;
+  var r = pollResult_(st, me, cfg);
+  r.gone = !!(q.pid && !me);
+  return r;
+}
+
+function join_(q) {
+  var name = cleanName_(q.name);
+  if (!name) throw fail_('NAME');
+  var cfg = readCfg_();
+  return withLock_(function () {
+    var st = loadState_();
+    var me = findPlayer_(st, q.pid, q.key);
+    var same = st.players.filter(function (p) { return normName_(p.name) === normName_(name); })[0];
+    if (me) {
+      if (st.status === 'lobby' && me.name !== name) {
+        if (same && same.id !== me.id) throw fail_('NAME_TAKEN');
+        me.name = name; saveState_(st); markDirty_();
+      }
+      return { ok: true, pid: me.id, key: me.key };
+    }
+    if (same) {
+      // 진행자가 직접 넣은 이름이거나 재접속을 허용한 경우, 또는 대기실에서 본인이 다시 들어오는 경우
+      if (same.open || (st.status === 'lobby' && q.takeover)) {
+        same.key = rid_(16); same.open = false; saveState_(st); markDirty_();
+        return { ok: true, pid: same.id, key: same.key };
+      }
+      throw fail_(st.status === 'lobby' ? 'NAME_TAKEN' : 'NAME_LOCKED');
+    }
+    if (st.status !== 'lobby') throw fail_('STARTED');
+    if (st.players.length >= MAX_PLAYERS) throw fail_('FULL');
+    var p = { id: rid_(8), key: rid_(16), name: name, role: '', pair: 0, alive: true, dr: 0, dp: '', open: false };
+    st.players.push(p);
+    saveState_(st); markDirty_();
+    return { ok: true, pid: p.id, key: p.key };
+  });
+}
+
+function leave_(q) {
+  return withLock_(function () {
+    var st = loadState_();
+    var me = findPlayer_(st, q.pid, q.key);
+    if (!me) return { ok: true };
+    if (st.status !== 'lobby') throw fail_('STARTED');
+    st.players = st.players.filter(function (p) { return p.id !== me.id; });
+    saveState_(st); markDirty_();
+    return { ok: true };
+  });
+}
+
+function vote_(q) {
+  var cfg = readCfg_();
+  return withLock_(function () {
+    var st = loadState_();
+    var me = findPlayer_(st, q.pid, q.key);
+    if (!me) throw fail_('NO_PLAYER');
+    var vt = st.vote;
+    if (st.status !== 'playing' || !vt || !vt.open) throw fail_('NO_VOTE');
+    if (!pubAlive_(st, me)) throw fail_('DEAD');
+    var ch = String(q.choice || '');
+    var okc = vt.yn ? (ch === 'yes' || ch === 'no') : (vt.cands.indexOf(ch) >= 0 || (vt.skip && ch === 'none'));
+    if (!okc) throw fail_('BAD_CHOICE');
+    vt.ballots[me.id] = ch;
+    saveState_(st);
+    return pollResult_(st, me, cfg);
+  });
+}
+
+/* ───────────── 진행자 없는 모드: 밤의 선택 · 동의 · 마피아 대화 ───────────── */
+
+function act_(q) {
+  var cfg = readCfg_();
+  return withLock_(function () {
+    var st = loadState_();
+    var me = findPlayer_(st, q.pid, q.key);
+    if (!me) throw fail_('NO_PLAYER');
+    if (st.status !== 'playing' || st.mode !== 'auto' || st.phase !== 'night') throw fail_('NO_ACT');
+    if (!me.alive) throw fail_('DEAD');
+    var kind = actKind_(st, me), tg = String(q.target || ''), N = st.night;
+    if (kind === 'shoot' && tg === 'skip') {
+      N.shoot[me.id] = 'skip';
+    } else {
+      if (actTargets_(st, me, kind).indexOf(tg) < 0) throw fail_('BAD_CHOICE');
+      if (kind === 'inv') {
+        if (N.inv[me.id]) throw fail_('LOCKED');
+        N.inv[me.id] = tg;
+        st.inv.push({ b: me.id, g: tg, r: st.round, m: byId_(st, tg).role === 'mafia' });
+      } else {
+        N[kind][me.id] = tg;
+      }
+    }
+    saveState_(st);
+    return pollResult_(st, me, cfg);
+  });
+}
+
+function ready_(q) {
+  var cfg = readCfg_();
+  return withLock_(function () {
+    var st = loadState_();
+    var me = findPlayer_(st, q.pid, q.key);
+    if (!me) throw fail_('NO_PLAYER');
+    if (st.status !== 'playing' || st.mode !== 'auto') throw fail_('NO_ACT');
+    if (!me.alive) throw fail_('DEAD');
+    var logs = [], moved = false;
+    if (q.on === false) {
+      delete st.ready[me.id];
+    } else {
+      if (!canReady_(st, me)) throw fail_('ACT_FIRST');
+      st.ready[me.id] = 1;
+      if (allReady_(st)) { advanceAuto_(st, cfg, logs); moved = true; }
+    }
+    saveState_(st);
+    if (moved) { syncSheets_(st); appendLogs_(logs); }
+    return pollResult_(st, me, cfg);
+  });
+}
+
+function chat_(q) {
+  var text = String(q.text || '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 140);
+  if (!text) throw fail_('EMPTY');
+  var cfg = readCfg_();
+  return withLock_(function () {
+    var st = loadState_();
+    var me = findPlayer_(st, q.pid, q.key);
+    if (!me) throw fail_('NO_PLAYER');
+    if (st.status !== 'playing' || st.mode !== 'auto' || me.role !== 'mafia' || !me.alive) throw fail_('NO_CHAT');
+    st.chatSeq = (st.chatSeq || 0) + 1;
+    st.chat.push({ i: st.chatSeq, b: me.id, t: text });
+    if (st.chat.length > 60) st.chat = st.chat.slice(-60);
+    saveState_(st);
+    return pollResult_(st, me, cfg);
+  });
+}
+
+function allReady_(st) {
+  var alive = st.players.filter(function (p) { return p.alive; });
+  return alive.length > 0 && alive.every(function (p) { return st.ready[p.id]; });
+}
+
+function die_(st, p, cfg, list) {
+  if (!p || !p.alive) return;
+  p.alive = false; p.dr = st.round; p.dp = st.phase;
+  list.push(p);
+  if (st.mode === 'auto' && cfg.opts.loverDie && p.role === 'lover') {
+    st.players.forEach(function (o) { if (o.alive && o.role === 'lover' && o.pair === p.pair) die_(st, o, cfg, list); });
+  }
+}
+
+function resolveNight_(st, cfg) {
+  var N = st.night || newNight_(), tally = {}, best = 0, tops = [], targets = [], prot = {}, dead = [];
+  st.players.forEach(function (p) {
+    var g = N.kill[p.id];
+    if (p.alive && p.role === 'mafia' && g) tally[g] = (tally[g] || 0) + 1;
+  });
+  Object.keys(tally).forEach(function (k) {
+    if (tally[k] > best) { best = tally[k]; tops = [k]; } else if (tally[k] === best) tops.push(k);
+  });
+  if (tops.length) targets.push(tops[Math.floor(Math.random() * tops.length)]);
+  st.players.forEach(function (p) {
+    var s = N.shoot[p.id];
+    if (p.alive && p.role === 'vigilante' && s && s !== 'skip' && !st.shot[p.id]) { st.shot[p.id] = 1; targets.push(s); }
+  });
+  st.players.forEach(function (p) {
+    var g = N.protect[p.id];
+    if (p.alive && p.role === 'doctor' && g) prot[g] = 1;
+  });
+  targets.forEach(function (id) { if (!prot[id]) die_(st, byId_(st, id), cfg, dead); });
+  return dead;
+}
+
+function closeVote_(st) {
+  var vt = st.vote;
+  vt.open = false;
+  vt.total = st.players.filter(function (p) { return pubAlive_(st, p); }).length;
+  return vt;
+}
+
+function resolveDay_(st, cfg) {
+  var dead = [], vt = st.vote;
+  if (!vt || !vt.open) return dead;
+  closeVote_(st);
+  var t = tally_(vt), best = 0, tops = [];
+  Object.keys(t).forEach(function (k) {
+    if (t[k] > best) { best = t[k]; tops = [k]; } else if (t[k] === best) tops.push(k);
+  });
+  vt.exec = (best > 0 && tops.length === 1 && tops[0] !== 'none') ? tops[0] : '';
+  if (vt.exec) die_(st, byId_(st, vt.exec), cfg, dead);
+  return dead;
+}
+
+function winCheck_(st, logs) {
+  var m = 0, o = 0;
+  st.players.forEach(function (p) { if (p.alive) { if (p.role === 'mafia') m++; else o++; } });
+  var w = m === 0 ? 'citizen' : (m >= o ? 'mafia' : '');
+  if (!w) return false;
+  if (st.vote && st.vote.open) closeVote_(st);
+  st.status = 'ended'; st.winner = w;
+  logs.push(log_(st, '게임 종료: ' + WIN_KO[w]));
+  logs.push(log_(st, '역할: ' + st.players.map(function (p) { return p.name + '=' + ROLE_KO[p.role]; }).join(', ')));
+  return true;
+}
+
+function advanceAuto_(st, cfg, logs) {
+  var dead;
+  if (st.phase === 'night') {
+    dead = resolveNight_(st, cfg);
+    logs.push(log_(st, dead.length ? '밤사이 사망: ' + names_(dead) : '밤사이 사망자 없음'));
+    st.phase = 'day'; st.ready = {};
+    if (!winCheck_(st, logs)) {
+      st.voteSeq = (st.voteSeq || 0) + 1;
+      st.vote = {
+        id: st.voteSeq, round: st.round, phase: 'day', open: true, pub: !!cfg.opts.autoPub, yn: false, skip: true, auto: true,
+        cands: st.players.filter(function (p) { return p.alive; }).map(function (p) { return p.id; }), ballots: {}
+      };
+    }
+  } else {
+    var vt = st.vote;
+    dead = resolveDay_(st, cfg);
+    if (vt) { appendVotes_(st, vt); }
+    logs.push(log_(st, dead.length ? '투표로 처형: ' + names_(dead) : '투표 결과 처형 없음'));
+    st.ready = {};
+    if (!winCheck_(st, logs)) { st.round++; st.phase = 'night'; st.night = newNight_(); }
+  }
+}
+
+/* ───────────── 진행자 로그인 (동시에 한 곳만) ───────────── */
+
+function getHost_() {
+  var c = cache_().get('host');
+  if (c) { try { return JSON.parse(c); } catch (e) {} }
+  var p = props_().getProperty('host');
+  if (!p) return null;
+  try { cache_().put('host', p, ST_TTL); return JSON.parse(p); } catch (e) { return null; }
+}
+function setHost_(h) {
+  if (h) { var s = JSON.stringify(h); props_().setProperty('host', s); cache_().put('host', s, ST_TTL); }
+  else { props_().deleteProperty('host'); cache_().remove('host'); }
+}
+
+function hostLogin_(q) {
+  var cfg = refreshCfg_();
+  if (!cfg.pw) throw fail_('NO_PW');
+  if (String(q.pw == null ? '' : q.pw).trim() !== cfg.pw) { Utilities.sleep(700); throw fail_('BAD_PW'); }
+  return withLock_(function () {
+    var h = getHost_(), seen = Number(cache_().get('hostSeen') || 0);
+    if (h && !q.force && Date.now() - seen < HOST_ACTIVE_MS) throw fail_('ACTIVE');
+    var t = rid_(24);
+    setHost_({ t: t, pw: cfg.pw, at: Date.now() });
+    cache_().put('hostSeen', String(Date.now()), 600);
+    return { ok: true, token: t };
+  });
+}
+
+function hostAuth_(q, cfg) {
+  var h = getHost_();
+  if (!h || !q.token || h.t !== String(q.token)) throw fail_('SESSION');
+  if (h.pw !== cfg.pw) { setHost_(null); throw fail_('SESSION'); }
+  cache_().put('hostSeen', String(Date.now()), 600);
+}
+
+function hostLogout_(q) {
+  var h = getHost_();
+  if (h && q.token && h.t === String(q.token)) { setHost_(null); cache_().remove('hostSeen'); }
+  return { ok: true };
+}
+
+function hostPoll_(q) {
+  var cfg = readCfg_();
+  hostAuth_(q, cfg);
+  if (cache_().get('dirty')) {
+    var lock = LockService.getScriptLock();
+    if (lock.tryLock(1500)) { try { syncSheets_(loadState_()); } finally { lock.releaseLock(); } }
+  }
+  var cv = cache_().get('v');
+  if (q.v && cv && String(q.v) === cv + '.' + cfg.h) return { ok: true, same: true };
+  var st = loadState_();
+  return { ok: true, v: ver_(st, cfg), s: hostView_(st, cfg) };
+}
+
+/* ───────────── 진행자 조작 ───────────── */
+
+function hostOp_(q) {
+  var cfg = readCfg_();
+  hostAuth_(q, cfg);
+  var op = String(q.op || '');
+
+  if (op === 'cfg') {
+    var key = String(q.key || ''), val = q.value;
+    if (SPECIAL.indexOf(key) >= 0) {
+      val = int_(val);
+      if (key === 'lover' && val % 2) throw fail_('PAIR');
+      writeSetting_(key, val);
+    } else if (['reveal', 'mafiaKnow', 'showComp', 'autoPub', 'loverDie'].indexOf(key) >= 0) {
+      writeSetting_(key, !!val);
+    } else if (key === 'mode') {
+      writeSetting_('mode', val === 'auto' ? '진행자 없음' : '진행자 있음');
+    } else throw fail_('NO_SETTING');
+    cfg = refreshCfg_();
+    var s0 = loadState_();
+    return { ok: true, v: ver_(s0, cfg), s: hostView_(s0, cfg) };
+  }
+
+  return withLock_(function () {
+    var st = loadState_(), logs = [], sync = false, p, i;
+    switch (op) {
+      case 'add':
+        if (st.status !== 'lobby') throw fail_('STATE');
+        var nm = cleanName_(q.name);
+        if (!nm) throw fail_('NAME');
+        if (st.players.some(function (x) { return normName_(x.name) === normName_(nm); })) throw fail_('NAME_TAKEN');
+        if (st.players.length >= MAX_PLAYERS) throw fail_('FULL');
+        st.players.push({ id: rid_(8), key: '', name: nm, role: '', pair: 0, alive: true, dr: 0, dp: '', open: true });
+        sync = true; break;
+
+      case 'kick':
+        p = byId_(st, q.pid); if (!p) throw fail_('NO_PLAYER');
+        st.players = st.players.filter(function (x) { return x.id !== p.id; });
+        delete st.ready[p.id];
+        if (st.vote) { delete st.vote.ballots[p.id]; }
+        logs.push(log_(st, '내보냄: ' + p.name));
+        if (st.mode === 'auto' && st.status === 'playing') { if (!winCheck_(st, logs) && allReady_(st)) advanceAuto_(st, cfg, logs); }
+        sync = true; break;
+
+      case 'reopen':
+        p = byId_(st, q.pid); if (!p) throw fail_('NO_PLAYER');
+        p.open = true; p.key = ''; sync = true; break;
+
+      case 'start':
+        if (st.status !== 'lobby') throw fail_('STATE');
+        if (st.players.length < 3) throw fail_('FEW');
+        st.mode = cfg.mode;
+        if (q.random || st.mode === 'auto') randomRoles_(st, cfg);
+        else manualRoles_(st, q.roles || {});
+        if (st.mode === 'auto') {
+          var mc = st.players.filter(function (x) { return x.role === 'mafia'; }).length;
+          if (mc < 1 || mc * 2 >= st.players.length) throw fail_('BALANCE');
+        }
+        st.status = 'playing'; st.round = 1; st.phase = 'night'; st.winner = ''; st.vote = null;
+        st.game = (st.game || 0) + 1;
+        st.night = newNight_(); st.ready = {}; st.inv = []; st.shot = {}; st.chat = []; st.chatSeq = 0;
+        logs.push(log_(st, '게임 시작 (' + (st.mode === 'auto' ? '진행자 없음' : '진행자 있음') + ', ' + st.players.length + '명)'));
+        if (st.mode !== 'auto') logs.push(log_(st, '역할: ' + st.players.map(function (x) { return x.name + '=' + ROLE_KO[x.role]; }).join(', ')));
+        sync = true; break;
+
+      case 'alive':
+        if (st.status !== 'playing') throw fail_('STATE');
+        var ids = q.pids || (q.pid ? [q.pid] : []), alive = !!q.alive;
+        ids.forEach(function (id) {
+          var x = byId_(st, id);
+          if (!x || x.alive === alive) return;
+          x.alive = alive; x.dr = alive ? 0 : st.round; x.dp = alive ? '' : st.phase;
+          if (!alive) delete st.ready[x.id];
+          logs.push(log_(st, (alive ? '되살림: ' : '사망: ') + x.name));
+        });
+        if (st.mode === 'auto') { if (!winCheck_(st, logs) && allReady_(st)) advanceAuto_(st, cfg, logs); }
+        sync = true; break;
+
+      case 'next':
+        if (st.status !== 'playing') throw fail_('STATE');
+        if (st.mode === 'auto') { advanceAuto_(st, cfg, logs); sync = true; break; }
+        if (st.phase === 'night') st.phase = 'day'; else { st.round++; st.phase = 'night'; }
+        if (st.vote && !st.vote.open) st.vote = null;
+        logs.push(log_(st, st.round + '번째 ' + PHASE_KO[st.phase] + ' 시작'));
+        break;
+
+      case 'prev':
+        if (st.status !== 'playing' || st.mode === 'auto') throw fail_('STATE');
+        if (st.phase === 'day') st.phase = 'night';
+        else if (st.round > 1) { st.round--; st.phase = 'day'; }
+        break;
+
+      case 'openVote':
+        if (st.status !== 'playing' || st.mode === 'auto') throw fail_('STATE');
+        if (st.vote && st.vote.open) throw fail_('VOTE_OPEN');
+        var cands = [];
+        (q.cands || []).forEach(function (id) { if (byId_(st, id) && cands.indexOf(id) < 0) cands.push(id); });
+        if (!cands.length) throw fail_('NO_CAND');
+        st.voteSeq = (st.voteSeq || 0) + 1;
+        st.vote = { id: st.voteSeq, round: st.round, phase: st.phase, open: true, pub: !!q.pub, yn: cands.length === 1, cands: cands, ballots: {} };
+        logs.push(log_(st, '투표 시작 (' + (q.pub ? '공개' : '비공개') + '): ' + cands.map(function (id) { return byId_(st, id).name; }).join(', ')));
+        break;
+
+      case 'closeVote':
+        if (!st.vote || !st.vote.open || st.mode === 'auto') throw fail_('NO_VOTE');
+        closeVote_(st);
+        appendVotes_(st, st.vote);
+        var tl = tally_(st.vote);
+        logs.push(log_(st, '투표 마감: ' + Object.keys(tl).map(function (k) { return voteLabel_(st, k) + ' ' + tl[k] + '표'; }).join(', ')));
+        break;
+
+      case 'clearVote':
+        if (st.vote && st.vote.open) throw fail_('VOTE_OPEN');
+        st.vote = null; break;
+
+      case 'end':
+        if (st.status !== 'playing') throw fail_('STATE');
+        if (st.vote && st.vote.open) closeVote_(st);
+        st.status = 'ended';
+        st.winner = ['mafia', 'citizen', 'lover'].indexOf(q.winner) >= 0 ? q.winner : '';
+        logs.push(log_(st, '게임 종료: ' + WIN_KO[st.winner]));
+        if (st.mode === 'auto') logs.push(log_(st, '역할: ' + st.players.map(function (x) { return x.name + '=' + ROLE_KO[x.role]; }).join(', ')));
+        sync = true; break;
+
+      case 'newGame':
+        st.status = 'lobby'; st.round = 0; st.phase = 'night'; st.winner = ''; st.vote = null;
+        st.night = newNight_(); st.ready = {}; st.inv = []; st.shot = {}; st.chat = [];
+        st.players.forEach(function (x) { x.role = ''; x.pair = 0; x.alive = true; x.dr = 0; x.dp = ''; });
+        sync = true; break;
+
+      case 'resetAll':
+        var keep = { v: st.v, game: st.game };
+        st = newState_(keep);
+        sync = true; break;
+
+      default: throw fail_('UNKNOWN');
+    }
+    saveState_(st);
+    if (sync) syncSheets_(st);
+    appendLogs_(logs);
+    return { ok: true, v: ver_(st, cfg), s: hostView_(st, cfg) };
+  });
+}
+
+function voteLabel_(st, k) {
+  if (k === 'yes') return '찬성';
+  if (k === 'no') return '반대';
+  if (k === 'none') return '처형 안 함';
+  var p = byId_(st, k);
+  return p ? p.name : '?';
+}
+
+function shuffle_(a) {
+  for (var i = a.length - 1; i > 0; i--) {
+    var j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t;
+  }
+  return a;
+}
+
+function randomRoles_(st, cfg) {
+  var n = st.players.length, bag = [], sum = 0;
+  SPECIAL.forEach(function (k) { sum += cfg.counts[k]; for (var i = 0; i < cfg.counts[k]; i++) bag.push(k); });
+  if (cfg.counts.lover % 2) throw fail_('PAIR');
+  if (sum > n) throw fail_('TOO_MANY');
+  while (bag.length < n) bag.push('citizen');
+  shuffle_(bag);
+  var lv = 0;
+  st.players.forEach(function (p, i) {
+    p.role = bag[i]; p.pair = 0; p.alive = true; p.dr = 0; p.dp = '';
+    if (p.role === 'lover') { p.pair = Math.floor(lv / 2) + 1; lv++; }
+  });
+}
+
+function manualRoles_(st, roles) {
+  var pairs = {};
+  st.players.forEach(function (p) {
+    var r = roles[p.id] || {};
+    p.role = ALL_ROLES.indexOf(r.role) >= 0 ? r.role : 'citizen';
+    p.pair = p.role === 'lover' ? Math.max(1, int_(r.pair)) : 0;
+    p.alive = true; p.dr = 0; p.dp = '';
+    if (p.pair) pairs[p.pair] = (pairs[p.pair] || 0) + 1;
+  });
+  Object.keys(pairs).forEach(function (k) { if (pairs[k] !== 2) throw fail_('PAIR'); });
+}
+
+/* ───────────── 시트에 기록 남기기 ───────────── */
+
+function markDirty_() { try { cache_().put('dirty', '1', 600); } catch (e) {} }
+
+function log_(st, text) {
+  return [new Date(), st.game || 0, st.round || '', st.round ? PHASE_KO[st.phase] : '', text];
+}
+
+function appendLogs_(rows) {
+  if (!rows || !rows.length) return;
+  try {
+    var sh = ss_().getSheetByName(SH.LOG);
+    if (sh) sh.getRange(sh.getLastRow() + 1, 1, rows.length, 5).setValues(rows);
+  } catch (e) {}
+}
+
+function appendVotes_(st, vt) {
+  try {
+    var sh = ss_().getSheetByName(SH.VOTES);
+    if (!sh) return;
+    var now = new Date(), rows = [], t = tally_(vt), kind = vt.pub ? '공개' : '비공개';
+    if (vt.pub) {
+      Object.keys(vt.ballots).forEach(function (id) {
+        var w = byId_(st, id);
+        rows.push([now, st.game || 0, vt.round, PHASE_KO[vt.phase], kind, w ? w.name : '?', voteLabel_(st, vt.ballots[id]), '']);
+      });
+    }
+    Object.keys(t).forEach(function (k) {
+      rows.push([now, st.game || 0, vt.round, PHASE_KO[vt.phase], kind, '(합계)', voteLabel_(st, k), t[k]]);
+    });
+    if (rows.length) sh.getRange(sh.getLastRow() + 1, 1, rows.length, 8).setValues(rows);
+  } catch (e) {}
+}
+
+function syncSheets_(st) {
+  try {
+    var sh = ss_().getSheetByName(SH.PLAYERS);
+    if (!sh) return;
+    var hide = st.mode === 'auto' && st.status === 'playing';
+    var rows = st.players.map(function (p, i) {
+      var role = '';
+      if (st.status !== 'lobby' && p.role) role = hide ? '비공개 (게임 중)' : ROLE_KO[p.role] + (p.pair ? ' ' + p.pair + '조' : '');
+      return [i + 1, p.name, role, st.status === 'lobby' ? '대기' : (p.alive ? '생존' : '사망'),
+        p.alive || !p.dr ? '' : p.dr + '번째 ' + PHASE_KO[p.dp], p.key && !p.open ? '연결됨' : '기기 없음'];
+    });
+    var last = sh.getLastRow();
+    if (last > 1) sh.getRange(2, 1, last - 1, 6).clearContent();
+    if (rows.length) sh.getRange(2, 1, rows.length, 6).setValues(rows);
+    cache_().remove('dirty');
+  } catch (e) {}
+}
+
+/* ───────────── 처음 한 번: 시트 만들기 ───────────── */
+
+function setup() {
+  var ss = ss_();
+  var FONT = 'Noto Sans KR', INK = '#171231', LAMP = '#FFCB5C', PAPER = '#FFF8E1', SOFT = '#F3F1FA';
+
+  function sheet(name) { return ss.getSheetByName(name) || ss.insertSheet(name); }
+  function head(sh, cols) {
+    sh.getRange(1, 1, 1, cols.length).setValues([cols]).setFontWeight('bold').setBackground(INK).setFontColor('#FFFFFF');
+    sh.setFrozenRows(1);
+    sh.getRange(1, 1, sh.getMaxRows(), cols.length).setFontFamily(FONT).setVerticalAlignment('middle');
+  }
+
+  [SH.SET, SH.PLAYERS, SH.LOG, SH.VOTES, SH.LINKS].forEach(sheet);
+
+  // 설정
+  var s = sheet(SH.SET);
+  var has = readSettingRows_();
+  if (has.pw == null) {
+    s.clear();
+    var rows = [
+      ['리프트 마피아 설정', '', '', ''],
+      ['노란 칸만 바꾸면 됩니다. 바꾼 내용은 몇 초 안에 게임에 반영됩니다.', '', '', ''],
+      ['', '', '', ''],
+      ['진행자 비밀번호', '0000', '진행자 페이지에 로그인할 때 쓰는 비밀번호입니다. 꼭 바꿔 주세요.', 'pw'],
+      ['게임 모드', '진행자 있음', '진행자 있음: 진행자가 밤·낮과 사망을 직접 진행 / 진행자 없음: 앱이 밤의 선택과 투표를 자동으로 진행', 'mode'],
+      ['', '', '', ''],
+      ['역할', '인원', '설명', ''],
+      ['마피아 Mafia', 2, '밤마다 한 명을 제거합니다.', 'mafia'],
+      ['경찰 Police', 1, '밤마다 한 명이 마피아인지 확인합니다.', 'police'],
+      ['의사 Doctor', 1, '밤마다 한 명을 살립니다.', 'doctor'],
+      ['비질란테 Vigilante', 0, '게임 중 한 번, 밤에 한 명을 처단할 수 있습니다.', 'vigilante'],
+      ['러버 Lover', 0, '2의 배수로 입력합니다 (0, 2, 4 …). 두 명씩 짝이 됩니다.', 'lover'],
+      ['참가자 (자동)', "=COUNTA('" + SH.PLAYERS + "'!B2:B)", '지금 참가한 인원입니다.', ''],
+      ['시민 Citizen (자동)', '=B13-SUM(B8:B12)', '참가자에서 위 역할 인원을 뺀 나머지가 시민이 됩니다.', ''],
+      ['', '', '', ''],
+      ['옵션', '', '', ''],
+      ['사망자 역할 공개', false, '체크하면 죽은 사람의 역할이 모두에게 보입니다.', 'reveal'],
+      ['마피아끼리 서로 확인', true, '체크하면 마피아가 자기 화면에서 동료 마피아를 볼 수 있습니다. (진행자 없는 모드에서는 항상 보입니다)', 'mafiaKnow'],
+      ['역할 구성 공개', true, '체크하면 마피아 몇 명, 경찰 몇 명인지 모두에게 보입니다.', 'showComp'],
+      ['진행자 없는 모드: 낮 투표 공개', true, '체크하면 누가 누구에게 투표했는지 결과에 보입니다. 해제하면 득표수만 보입니다.', 'autoPub'],
+      ['진행자 없는 모드: 러버 함께 죽음', true, '체크하면 러버 한 명이 죽을 때 짝도 함께 죽습니다.', 'loverDie']
+    ];
+    s.getRange(1, 1, rows.length, 4).setValues(rows);
+    s.getRange(1, 1, s.getMaxRows(), 4).setFontFamily(FONT).setVerticalAlignment('middle').setWrap(true);
+    s.getRange('A1').setFontSize(18).setFontWeight('bold').setFontColor(INK);
+    s.getRange('A2').setFontColor('#6B6790');
+    s.getRange('A1:C1').merge(); s.getRange('A2:C2').merge();
+    [7, 16].forEach(function (r) { s.getRange(r, 1, 1, 3).setFontWeight('bold').setBackground(INK).setFontColor('#FFFFFF'); });
+    s.getRange('A4:A5').setFontWeight('bold'); s.getRange('A8:A14').setFontWeight('bold'); s.getRange('A17:A21').setFontWeight('bold');
+    s.getRange('B4').setNumberFormat('@').setValue('0000');
+    s.getRange('B4:B5').setBackground(PAPER).setHorizontalAlignment('center').setFontWeight('bold');
+    s.getRange('B8:B12').setBackground(PAPER).setHorizontalAlignment('center').setFontWeight('bold').setFontSize(13);
+    s.getRange('B13:B14').setBackground(SOFT).setHorizontalAlignment('center').setFontWeight('bold').setFontSize(13);
+    s.getRange('B17:B21').insertCheckboxes().setBackground(PAPER).setHorizontalAlignment('center');
+    s.getRange('C4:C21').setFontColor('#6B6790').setFontSize(10);
+    s.getRange('B5').setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(['진행자 있음', '진행자 없음'], true).setAllowInvalid(false).build());
+    s.getRange('B8:B11').setDataValidation(SpreadsheetApp.newDataValidation().requireNumberGreaterThanOrEqualTo(0).setAllowInvalid(false).setHelpText('0 이상의 숫자를 입력하세요.').build());
+    s.getRange('B12').setDataValidation(SpreadsheetApp.newDataValidation().requireFormulaSatisfied('=AND(ISNUMBER(B12),B12>=0,MOD(B12,2)=0)').setAllowInvalid(false).setHelpText('러버는 2의 배수로 입력하세요 (0, 2, 4 …).').build());
+    s.setConditionalFormatRules([SpreadsheetApp.newConditionalFormatRule().whenNumberLessThan(0).setBackground('#FFD6DC').setFontColor('#B00020').setRanges([s.getRange('B14')]).build()]);
+    s.setColumnWidth(1, 250); s.setColumnWidth(2, 130); s.setColumnWidth(3, 560);
+    s.hideColumns(4);
+    s.setRowHeights(4, 18, 34);
+    s.setFrozenRows(0);
+  }
+
+  // 참가자 · 기록 · 투표
+  var p = sheet(SH.PLAYERS);
+  head(p, ['번호', '이름', '역할', '상태', '사망 시점', '기기']);
+  p.getRange('H1').setValue('이 시트는 게임이 자동으로 채웁니다. 참가자 관리는 진행자 페이지에서 하세요.').setFontColor('#6B6790').setFontFamily(FONT);
+  p.setColumnWidth(1, 60); p.setColumnWidth(2, 160); p.setColumnWidth(3, 150); p.setColumnWidth(4, 90); p.setColumnWidth(5, 120); p.setColumnWidth(6, 100);
+
+  var l = sheet(SH.LOG);
+  head(l, ['시각', '게임', '라운드', '단계', '내용']);
+  l.getRange('A2:A').setNumberFormat('MM/dd HH:mm:ss');
+  l.setColumnWidth(1, 130); l.setColumnWidth(2, 60); l.setColumnWidth(3, 70); l.setColumnWidth(4, 60); l.setColumnWidth(5, 640);
+
+  var v = sheet(SH.VOTES);
+  head(v, ['시각', '게임', '라운드', '단계', '방식', '투표자', '선택', '득표']);
+  v.getRange('A2:A').setNumberFormat('MM/dd HH:mm:ss');
+  v.setColumnWidth(1, 130); v.setColumnWidth(6, 140); v.setColumnWidth(7, 140);
+
+  // 링크
+  var k = sheet(SH.LINKS);
+  if (!k.getRange('A4').getValue()) {
+    k.clear();
+    k.getRange(1, 1, 10, 2).setValues([
+      ['리프트 마피아 링크', ''],
+      ['웹앱 배포 주소를 노란 칸에 붙여 넣으면 아래에 모든 페이지의 전체 주소가 나옵니다.', ''],
+      ['', ''],
+      ['웹앱 배포 주소 (…/exec)', ''],
+      ['게임 주소 (GitHub Pages)', SITE_URL],
+      ['', ''],
+      ['페이지', '전체 주소'],
+      ['플레이어 (참가자가 여는 주소)', '=IF(B5="","",B5)'],
+      ['진행자', '=IF(B5="","",B5&"host/")'],
+      ['대시보드 (TV·스크린)', '=IF(B5="","",B5&"tv/")']
+    ]);
+    k.getRange('A11:B11').setValues([['서버 연결 확인', '=IF(B4="","배포 주소를 넣어 주세요",B4&"?a=ping")']]);
+    k.getRange(1, 1, k.getMaxRows(), 2).setFontFamily(FONT).setVerticalAlignment('middle');
+    k.getRange('A1').setFontSize(18).setFontWeight('bold').setFontColor(INK);
+    k.getRange('A2').setFontColor('#6B6790');
+    k.getRange('A7:B7').setFontWeight('bold').setBackground(INK).setFontColor('#FFFFFF');
+    k.getRange('A4:A5').setFontWeight('bold'); k.getRange('A8:A11').setFontWeight('bold');
+    k.getRange('B4:B5').setBackground(PAPER);
+    k.setColumnWidth(1, 280); k.setColumnWidth(2, 640);
+    k.setRowHeights(4, 8, 34);
+  }
+
+  var first = ss.getSheetByName('시트1') || ss.getSheetByName('Sheet1');
+  if (first && first.getLastRow() === 0 && ss.getSheets().length > 1) ss.deleteSheet(first);
+  ss.setActiveSheet(s); ss.moveActiveSheet(1);
+  if (/^(제목 없는|Untitled)/.test(ss.getName())) ss.rename('리프트 마피아 (LIFT Mafia)');
+  try { cache_().remove('cfg'); } catch (e) {}
+}

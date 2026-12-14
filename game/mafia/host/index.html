@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>리프트 마피아 진행자</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0D0E18">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="마피아 진행자">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="../icons/host-180.png">
+<link rel="icon" type="image/png" sizes="32x32" href="../icons/host-32.png">
+<link rel="stylesheet" href="../../shared/fonts/fonts.css">
+<link rel="stylesheet" href="../assets/app.css?v=4">
+</head>
+<body data-phase="night">
+<div class="wrap wide">
+  <header class="bar">
+    <span class="brand"><span data-i18n="title">리프트 마피아</span><small data-i18n="hostTag">진행자</small></span>
+    <div class="bar-actions">
+      <button class="pill" type="button" data-lang-toggle>EN</button>
+      <button class="pill" type="button" id="logout" data-i18n="h.logout" hidden>로그아웃</button>
+    </div>
+  </header>
+
+  <main>
+    <section id="login" hidden>
+      <div class="hero">
+        <div class="orb"><i></i></div>
+        <h1 class="tale" data-i18n="h.login.h">진행자 로그인</h1>
+        <p class="sub" data-i18n="h.login.sub"></p>
+      </div>
+      <form id="loginform" class="panel" novalidate>
+        <label class="field">
+          <span data-i18n="h.login.pw">비밀번호</span>
+          <input class="input" id="pw" type="password" autocomplete="current-password" enterkeyhint="go">
+        </label>
+        <p class="err" id="l-err" role="alert"></p>
+        <div id="l-active" hidden>
+          <div class="btn-row">
+            <button class="btn danger" type="button" id="l-force" data-i18n="h.active.yes">여기서 진행하기</button>
+            <button class="btn ghost" type="button" id="l-cancel" data-i18n="cancel">취소</button>
+          </div>
+        </div>
+        <button class="btn" id="l-btn" type="submit" data-i18n="h.login.btn">로그인</button>
+      </form>
+    </section>
+
+    <section id="console" hidden>
+      <div id="c-hero"></div>
+      <div id="c-setup"></div>
+      <div id="c-vote"></div>
+      <div id="c-players"></div>
+      <form id="addform" class="chatform" autocomplete="off" hidden>
+        <input class="input" id="addname" maxlength="16" data-i18n-ph="h.add.ph" aria-label="name">
+        <button class="btn ghost" type="submit" data-i18n="h.add">추가</button>
+      </form>
+      <div id="c-start"></div>
+      <div id="c-end"></div>
+      <div id="c-links"></div>
+      <div id="c-opts"></div>
+    </section>
+  </main>
+</div>
+<script src="../assets/config.js?v=4"></script>
+<script src="../assets/core.js?v=4"></script>
+<script src="../assets/host.js?v=4"></script>
+</body>
+</html>
