@@ -6,6 +6,7 @@
 
 | 화면 | 주소 |
 | --- | --- |
+| 시작 페이지 (버튼 3개) | https://jyy20423-cloud.github.io/lafgc/game/ |
 | 플레이어 | https://jyy20423-cloud.github.io/lafgc/game/mafia/ |
 | 진행자 | https://jyy20423-cloud.github.io/lafgc/game/mafia/host/ |
 | 대시보드 (TV·스크린) | https://jyy20423-cloud.github.io/lafgc/game/mafia/tv/ |
