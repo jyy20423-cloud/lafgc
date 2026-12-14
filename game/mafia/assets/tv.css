@@ -79,3 +79,16 @@ body[data-phase="day"] .tv-orb i { background: #C98B4A; -webkit-mask: none; mask
   .tv-orb { width: 22vw; height: 22vw; top: 9vh; }
   .tv-orb i { -webkit-mask: radial-gradient(circle 9vw at 34% 36%, transparent 97%, #000 100%); mask: radial-gradient(circle 9vw at 34% 36%, transparent 97%, #000 100%); }
 }
+
+/* 깊이감 */
+.tv-grid li, .tv-vote .cands span { background: var(--surf-2); border-color: var(--edge); box-shadow: var(--lift-sm); }
+.tv-grid li.dead { background: transparent; box-shadow: none; border-color: var(--line); }
+.tv-vote { background: var(--surf); border-color: var(--edge); box-shadow: var(--lift); }
+.tv-left .meter .track, .tv-vote .meter .track { box-shadow: var(--sunk); border-color: transparent; }
+.tv-left .meter .fill, .tv-vote .meter .fill { background: var(--gold); box-shadow: inset 0 1px 0 rgba(255,255,255,.4); }
+.tv-orb { filter: drop-shadow(0 0 3vw rgba(201,171,110,.32)) drop-shadow(0 .8vw 1vw rgba(0,0,0,.5)); }
+.tv-orb i { background: radial-gradient(circle at 68% 70%, #F6E6BD 0%, #D2B67B 42%, #8E7038 100%); }
+body[data-phase="day"] .tv-orb i { background: radial-gradient(circle at 34% 30%, #FFE3B5 0%, #DE9A52 55%, #A9682C 100%); }
+body[data-phase="night"] .tv-left .tale { background: linear-gradient(180deg, #FFFBF0 10%, #D9CDB0 95%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; filter: drop-shadow(0 .3vw 1vw rgba(0,0,0,.5)); }
+.tv-qr .code { box-shadow: inset 0 0 0 1px rgba(0,0,0,.08), 0 2.4vh 4vh -1.6vh rgba(0,0,0,.8), 0 0 0 .5vh rgba(201,171,110,.18); }
+.tv-right { justify-content: safe center; -webkit-mask-image: linear-gradient(180deg, #000 0, #000 90%, transparent 100%); mask-image: linear-gradient(180deg, #000 0, #000 90%, transparent 100%); padding-bottom: 3vh; }
