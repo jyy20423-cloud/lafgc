@@ -12,7 +12,7 @@
   /* ── 한국어 / English ── */
   var STR = {
     ko: {
-      title: '리프트 마피아', hostTag: '진행자', langBtn: 'EN',
+      title: 'LIFT 마피아', hostTag: '진행자', langBtn: 'EN',
       'tale.lobby': '곧 밤이 찾아옵니다.', 'tale.night': '밤이 되었습니다.', 'tale.day': '아침이 밝았습니다.',
       'tale.end.citizen': '시민이 이겼습니다.', 'tale.end.mafia': '마피아가 이겼습니다.', 'tale.end.lover': '러버가 이겼습니다.', 'tale.end.': '게임이 끝났습니다.',
       'when.lobby': '대기실', 'when.night': '{n}번째 밤', 'when.day': '{n}번째 낮', 'when.end': '게임 종료',
@@ -34,6 +34,7 @@
       'desc.citizen': '특별한 능력은 없습니다. 토론과 투표로 마피아를 찾아내세요.',
       'card.hint': '꾹 누르고 있으면 내 역할이 보입니다', 'card.wait': '게임이 시작되면 역할 카드가 도착합니다',
       'card.mates': '동료 마피아: {names}', 'card.alone': '마피아는 당신 혼자입니다.', 'card.partner': '나의 짝: {name}', 'card.aria': '내 역할 카드. 누르고 있는 동안 역할이 보입니다.',
+      'av.label': '아이콘을 고르세요', 'av.photo': '사진', 'e.BAD_PHOTO': '사진을 쓸 수 없습니다. 다른 사진을 골라 주세요.',
       'join.h': '이름을 알려 주세요', 'join.label': '게임에서 쓸 이름', 'join.ph': '예: 주열', 'join.btn': '참가하기',
       'join.count': '지금 {n}명이 기다리고 있습니다.', 'join.count0': '아직 아무도 없습니다. 첫 번째로 들어오세요.',
       'join.started': '게임이 진행 중입니다. 다음 판에 참가할 수 있습니다.',
@@ -131,6 +132,7 @@
       'desc.citizen': 'No special power. Find the Mafia through discussion and votes.',
       'card.hint': 'Press and hold to see your role', 'card.wait': 'Your role card arrives when the game starts',
       'card.mates': 'Fellow Mafia: {names}', 'card.alone': 'You are the only Mafia.', 'card.partner': 'Your partner: {name}', 'card.aria': 'Your role card. Your role shows while you hold it.',
+      'av.label': 'Pick your icon', 'av.photo': 'Photo', 'e.BAD_PHOTO': 'That photo can\u2019t be used. Try another one.',
       'join.h': 'What should we call you?', 'join.label': 'Your name in the game', 'join.ph': 'e.g. Joseph', 'join.btn': 'Join the game',
       'join.count': '{n} waiting in the lobby.', 'join.count0': 'No one is here yet. Be the first.',
       'join.started': 'A game is in progress. You can join the next one.',
@@ -354,7 +356,62 @@
     }).join('') + '</div>';
   }
 
+  /* ── 참가자 아이콘 (이모티콘 또는 사진) ── */
+  var AV = {}, avPending = {};
+  function avatar(p) {
+    var a = p.av || '';
+    if (a.indexOf('p:') === 0) {
+      var u = AV[p.id + a];
+      if (u) return '<span class="av ph" style="background-image:url(' + u + ')"></span>';
+    } else if (a) return '<span class="av">' + esc(a) + '</span>';
+    return '<span class="av init">' + esc(String(p.name || '?').trim().charAt(0).toUpperCase()) + '</span>';
+  }
+  function syncAvatars(s, done) {
+    var ids = s.players.filter(function (p) { var a = p.av || ''; return a.indexOf('p:') === 0 && !AV[p.id + a] && !avPending[p.id + a]; });
+    if (!ids.length) return;
+    ids.forEach(function (p) { avPending[p.id + p.av] = 1; });
+    api('avatars', { ids: ids.map(function (p) { return p.id; }) }).then(function (r) {
+      ids.forEach(function (p) { delete avPending[p.id + p.av]; if (r.av[p.id] && /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(r.av[p.id])) AV[p.id + p.av] = r.av[p.id]; });
+      done();
+    }, function () { ids.forEach(function (p) { delete avPending[p.id + p.av]; }); });
+  }
+
+  /* ── 움직임: 별, 장면 전환, 금빛 가루 ── */
+  function stars() {
+    if ($('.stars')) return;
+    var d = document.createElement('div'); d.className = 'stars'; d.setAttribute('aria-hidden', 'true');
+    var h = '';
+    for (var i = 0; i < 26; i++) {
+      var z = (Math.random() * 1.8 + 0.8).toFixed(1);
+      h += '<i style="left:' + (Math.random() * 100).toFixed(1) + '%;top:' + (Math.random() * 62).toFixed(1) + '%;width:' + z + 'px;height:' + z + 'px;animation-delay:-' + (Math.random() * 6).toFixed(1) + 's;animation-duration:' + (3 + Math.random() * 4).toFixed(1) + 's"></i>';
+    }
+    d.innerHTML = h; document.body.appendChild(d);
+  }
+  var sceneKey = null;
+  function scene(s) {
+    var key = [s.game, s.status, s.round, s.phase].join('|');
+    var first = sceneKey === null, changed = key !== sceneKey;
+    sceneKey = key;
+    if (first || !changed || s.status === 'lobby') return;
+    var tl = taleOf(s), kind = s.status === 'ended' ? 'end' : s.phase;
+    var el = $('#scene');
+    if (!el) { el = document.createElement('div'); el.id = 'scene'; el.className = 'scene'; el.setAttribute('aria-hidden', 'true'); document.body.appendChild(el); }
+    el.className = 'scene ' + kind;
+    el.innerHTML = '<div class="s-in"><div class="s-orb"><i></i></div><p class="s-when">' + esc(tl.when) + '</p><p class="s-tale">' + esc(tl.tale) + '</p></div>';
+    void el.offsetWidth; el.classList.add('go');
+    if (kind === 'end') confetti();
+  }
+  function confetti() {
+    var c = document.createElement('div'); c.className = 'confetti'; c.setAttribute('aria-hidden', 'true');
+    var h = '', cols = ['#EBD5A3', '#C9AB6E', '#F6EFD9', '#A78748'];
+    for (var i = 0; i < 46; i++) h += '<i style="left:' + (Math.random() * 100).toFixed(1) + '%;background:' + cols[i % 4] + ';animation-delay:' + (Math.random() * 2.2).toFixed(2) + 's;animation-duration:' + (3 + Math.random() * 2.5).toFixed(2) + 's;width:' + (5 + Math.random() * 6).toFixed(0) + 'px;height:' + (8 + Math.random() * 10).toFixed(0) + 'px"></i>';
+    c.innerHTML = h; document.body.appendChild(c);
+    setTimeout(function () { c.remove(); }, 8000);
+  }
+  stars();
+
   window.M = {
+    avatar: avatar, syncAvatars: syncAvatars, scene: scene,
     CFG: CFG, LS: LS, t: t, initLang: initLang, setLang: setLang, getLang: function () { return lang; },
     api: api, errText: errText, poller: poller, $: $, esc: esc, patch: patch, toast: toast, nameOf: nameOf, list: list,
     icon: icon, ROLES: ROLES, setPhase: setPhase, taleOf: taleOf, newsOf: newsOf, voteChoices: voteChoices, voteBars: voteBars

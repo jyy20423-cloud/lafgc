@@ -4,6 +4,37 @@
   var M = window.M, t = M.t, esc = M.esc, $ = M.$, LS = M.LS;
   var S = { pid: LS.get('pid') || '', key: LS.get('key') || '', v: '', pub: null, me: null, sel: '', selVote: 0, nsel: '', busy: false, idle: 0, kicked: false, takeover: false, booted: false };
   var installEvt = null;
+  var EMOJI = ['🦊', '🐻', '🐼', '🐯', '🦁', '🐸', '🐵', '🐧', '🦉', '🐰', '🐱', '🐶', '🦄', '🐲', '🌙', '⭐', '🔥', '🎩', '🕶️', '🎭', '👑', '🍀', '🎲'];
+  var AVS = { emoji: LS.get('av') || '', photo: LS.get('photo') || '' };
+  var seen = {};
+
+  function drawPick() {
+    var h = EMOJI.map(function (e) { return '<button type="button" data-av="' + e + '" aria-pressed="' + (!AVS.photo && AVS.emoji === e) + '">' + e + '</button>'; }).join('');
+    h += '<button type="button" class="photo" data-av="photo" aria-pressed="' + (!!AVS.photo) + '"' + (AVS.photo ? ' style="background-image:url(' + AVS.photo + ')"' : '') + '>' + (AVS.photo ? '' : esc(t('av.photo'))) + '</button>';
+    M.patch($('#avpick'), h);
+  }
+  function shrink(file, cb) {
+    var img = new Image(), url = URL.createObjectURL(file);
+    img.onload = function () {
+      var out = '', sizes = [[96, 0.7], [80, 0.6], [64, 0.5]];
+      for (var i = 0; i < sizes.length; i++) {
+        var z = sizes[i][0], c = document.createElement('canvas'); c.width = z; c.height = z;
+        var m = Math.min(img.width, img.height);
+        c.getContext('2d').drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, 0, 0, z, z);
+        out = c.toDataURL('image/jpeg', sizes[i][1]);
+        if (out.length <= 8600) break;
+      }
+      URL.revokeObjectURL(url); cb(out.length <= 8600 ? out : '');
+    };
+    img.onerror = function () { URL.revokeObjectURL(url); cb(''); };
+    img.src = url;
+  }
+  function sendAvatar() {
+    if (!S.pid) return;
+    var body = { pid: S.pid, key: S.key };
+    if (AVS.photo) body.photo = AVS.photo; else body.emoji = AVS.emoji;
+    M.api('avatar', body).then(function () { P.now(); }, function (e) { M.toast(M.errText(e)); });
+  }
 
   function saveCreds(pid, key, name) { S.pid = pid; S.key = key; LS.set('pid', pid); LS.set('key', key); if (name) LS.set('name', name); }
   function clearCreds() { S.pid = ''; S.key = ''; LS.set('pid', null); LS.set('key', null); }
@@ -149,10 +180,10 @@
     var me = S.me, alive = s.players.filter(function (p) { return p.alive; }), dead = s.players.filter(function (p) { return !p.alive; });
     var count = s.status === 'lobby' ? t('players.count', { n: s.players.length }) : t('players.alive', { a: alive.length, d: dead.length });
     var li = alive.concat(dead).map(function (p) {
-      var st = '';
+      var st = '', fresh = !seen[p.id]; seen[p.id] = 1;
       if (!p.alive && p.dr) st = t('died.' + p.dp, { n: p.dr });
       else if (me && p.id === me.id) st = t('me');
-      return '<li class="' + (p.alive ? '' : 'dead') + (me && p.id === me.id ? ' me' : '') + '"><span class="nm">' + esc(p.name) + '</span>' +
+      return '<li class="' + (p.alive ? '' : 'dead') + (me && p.id === me.id ? ' me' : '') + (fresh && S.rostered ? ' new' : '') + '">' + M.avatar(p) + '<span class="nm">' + esc(p.name) + '</span>' +
         (p.role ? '<span class="rtag" data-role="' + p.role + '">' + esc(t('role.' + p.role)) + '</span>' : '') +
         (st ? '<span class="st">' + esc(st) + '</span>' : '') + '</li>';
     }).join('');
@@ -190,6 +221,8 @@
     if (!s) return;
     S.booted = true; $('#boot').hidden = true;
     M.setPhase(s);
+    M.scene(s);
+    M.syncAvatars(s, function () { $('#roster').__html = null; render(); });
     var joined = !!S.me;
     $('#join').hidden = joined; $('#game').hidden = !joined;
     if (!joined) {
@@ -202,7 +235,7 @@
     if (s.vote && S.selVote !== s.vote.id) { S.sel = ''; S.selVote = s.vote.id; }
     if (!(S.me.act && S.me.act.kind === 'inv' && !S.me.act.locked)) S.nsel = '';
     M.patch($('#hero'), heroHTML(s));
-    if (M.patch($('#role'), roleHTML(s))) bindCard();
+    if (M.patch($('#role'), roleHTML(s))) { bindCard(); var rc = $('#rolecard'); if (rc && S.dealt !== s.game) { S.dealt = s.game; rc.classList.add('deal'); } }
     M.patch($('#night'), nightHTML(s));
     M.patch($('#vote'), voteHTML(s));
     var showChat = !!(S.me.chat && S.me.mates && S.me.mates.length);
@@ -211,7 +244,7 @@
       $('#chatform').hidden = !(S.me.alive && s.status === 'playing');
       if (M.patch($('#chatlog'), chatHTML())) { var cl = $('#chatlog'); cl.scrollTop = cl.scrollHeight; }
     }
-    M.patch($('#roster'), rosterHTML(s));
+    M.patch($('#roster'), rosterHTML(s)); S.rostered = true;
     M.patch($('#foot'), footHTML(s));
     M.patch($('#dock'), dockHTML(s));
   }
@@ -258,9 +291,10 @@
     err.textContent = '';
     if (!name) { err.textContent = t('e.NAME'); inp.focus(); return; }
     btn.disabled = true;
-    M.api('join', { name: name, pid: S.pid, key: S.key, takeover: S.takeover }).then(function (r) {
+    M.api('join', { name: name, pid: S.pid, key: S.key, takeover: S.takeover, av: AVS.photo ? '' : AVS.emoji }).then(function (r) {
       btn.disabled = false; S.takeover = false; $('#j-taken').hidden = true; btn.hidden = false;
       saveCreds(r.pid, r.key, name); S.v = ''; P.now();
+      if (AVS.photo || AVS.emoji) sendAvatar();
     }, function (e) {
       btn.disabled = false; S.takeover = false;
       if (e.code === 'NAME_TAKEN') { err.textContent = t('join.taken.q'); $('#j-taken').hidden = false; btn.hidden = true; }
@@ -272,10 +306,23 @@
   $('#j-no').addEventListener('click', function () { $('#j-taken').hidden = true; $('#j-btn').hidden = false; $('#j-err').textContent = ''; $('#name').focus(); $('#name').select(); });
   $('#name').addEventListener('input', function () { if (!$('#j-taken').hidden) { $('#j-taken').hidden = true; $('#j-btn').hidden = false; $('#j-err').textContent = ''; } });
   $('#name').value = LS.get('name') || '';
+  $('#avpick').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-av]'); if (!b) return;
+    var v = b.getAttribute('data-av');
+    if (v === 'photo') { $('#avfile').click(); return; }
+    AVS.emoji = v; AVS.photo = ''; LS.set('av', v); LS.set('photo', null); drawPick();
+  });
+  $('#avfile').addEventListener('change', function () {
+    var f = this.files && this.files[0]; this.value = '';
+    if (!f) return;
+    shrink(f, function (d) { if (!d) { M.toast(t('e.BAD_PHOTO')); return; } AVS.photo = d; LS.set('photo', d); drawPick(); });
+  });
+  drawPick();
 
   window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); installEvt = e; render(); });
 
   M.initLang(function () {
+    $('#avpick').__html = null; drawPick();
     ['#hero', '#role', '#night', '#vote', '#chatlog', '#roster', '#foot', '#dock', '#install-a'].forEach(function (q) { var el = $(q); if (el) el.__html = null; });
     render();
   });

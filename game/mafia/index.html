@@ -3,23 +3,23 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>리프트 마피아</title>
-<meta name="description" content="리프트 마피아 · LIFT Mafia">
+<title>LIFT 마피아</title>
+<meta name="description" content="LIFT 마피아 · LIFT Mafia">
 <meta name="theme-color" content="#0D0E18">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="리프트 마피아">
+<meta name="apple-mobile-web-app-title" content="LIFT 마피아">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/player-180.png">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/player-32.png">
 <link rel="stylesheet" href="../shared/fonts/fonts.css">
-<link rel="stylesheet" href="assets/app.css?v=7">
+<link rel="stylesheet" href="assets/app.css?v=8">
 </head>
 <body data-phase="night">
 <div class="wrap">
   <header class="bar">
-    <span class="brand" data-i18n="title">리프트 마피아</span>
+    <span class="brand" data-i18n="title">LIFT 마피아</span>
     <div class="bar-actions"><button class="pill" type="button" data-lang-toggle>EN</button></div>
   </header>
 
@@ -38,6 +38,11 @@
           <span data-i18n="join.label">게임에서 쓸 이름</span>
           <input class="input" id="name" name="name" maxlength="16" data-i18n-ph="join.ph" enterkeyhint="go" autocapitalize="off" autocorrect="off" spellcheck="false">
         </label>
+        <div class="field">
+          <span data-i18n="av.label">아이콘을 고르세요</span>
+          <div class="avpick" id="avpick"></div>
+          <input type="file" id="avfile" accept="image/*" hidden>
+        </div>
         <p class="err" id="j-err" role="alert"></p>
         <div id="j-taken" hidden>
           <div class="btn-row">
@@ -72,8 +77,8 @@
     </section>
   </main>
 </div>
-<script src="assets/config.js?v=7"></script>
-<script src="assets/core.js?v=7"></script>
-<script src="assets/player.js?v=7"></script>
+<script src="assets/config.js?v=8"></script>
+<script src="assets/core.js?v=8"></script>
+<script src="assets/player.js?v=8"></script>
 </body>
 </html>

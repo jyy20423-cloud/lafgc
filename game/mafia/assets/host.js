@@ -126,7 +126,7 @@
     var head = '<section class="sect"><h2>' + esc(t('players.h')) + '<span>' + esc(s.status === 'lobby' ? t('players.count', { n: n }) : t('players.alive', { a: alive, d: n - alive })) + '</span></h2>';
     var rows = s.players.map(function (p) {
       var dot = '<span class="dot' + (p.dev ? '' : ' off') + '" title="' + esc(p.dev ? '' : t('h.dev.none')) + '"></span>';
-      var name = '<span class="nm">' + esc(p.name) + '</span>';
+      var name = M.avatar(p) + '<span class="nm">' + esc(p.name) + '</span>';
       var right = '';
       if (s.status === 'lobby') {
         right = (auto ? '' : roleSelect(s, p)) + '<button type="button" class="iconbtn" data-act="kick" data-id="' + p.id + '" aria-label="remove">×</button>';
@@ -230,6 +230,8 @@
     if (!s) return;
     $('#login').hidden = true; $('#console').hidden = false; $('#logout').hidden = false;
     M.setPhase(s);
+    M.scene(s);
+    M.syncAvatars(s, function () { $('#c-players').__html = null; render(); });
     if (s.status !== 'playing') H.endOpen = false;
     M.patch($('#c-hero'), heroHTML(s));
     M.patch($('#c-setup'), setupHTML(s));

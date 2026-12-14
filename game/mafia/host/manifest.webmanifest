@@ -1,7 +1,7 @@
 {
-  "name": "리프트 마피아 진행자",
-  "short_name": "마피아 진행자",
-  "description": "리프트 마피아 진행자 · LIFT Mafia Host",
+  "name": "LIFT 마피아 진행자",
+  "short_name": "LIFT 진행자",
+  "description": "LIFT 마피아 진행자 · LIFT Mafia Host",
   "id": "/lafgc/game/mafia/host/",
   "start_url": "./",
   "scope": "./",

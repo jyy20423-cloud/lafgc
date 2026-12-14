@@ -50,6 +50,8 @@ function route_(q) {
     case 'act': return act_(q);
     case 'ready': return ready_(q);
     case 'chat': return chat_(q);
+    case 'avatar': return avatar_(q);
+    case 'avatars': return avatars_(q);
     case 'hostLogin': return hostLogin_(q);
     case 'hostLogout': return hostLogout_(q);
     case 'hostPoll': return hostPoll_(q);
@@ -247,7 +249,7 @@ function publicView_(st, cfg) {
   var mode = st.status === 'lobby' ? cfg.mode : st.mode;
   var players = st.players.map(function (p) {
     var alive = pubAlive_(st, p);
-    var o = { id: p.id, name: p.name, alive: alive };
+    var o = { id: p.id, name: p.name, alive: alive, av: p.av || '' };
     if (!alive) { o.dr = p.dr; o.dp = p.dp; }
     if (p.role && (ended || (!alive && cfg.opts.reveal && st.status === 'playing'))) {
       o.role = p.role; if (p.pair) o.pair = p.pair;
@@ -339,7 +341,7 @@ function hostView_(st, cfg) {
     winner: st.winner || '', game: st.game || 0, secret: hide,
     players: st.players.map(function (p) {
       return {
-        id: p.id, name: p.name, role: hide ? '' : (p.role || ''), pair: hide ? 0 : (p.pair || 0),
+        id: p.id, name: p.name, av: p.av || '', role: hide ? '' : (p.role || ''), pair: hide ? 0 : (p.pair || 0),
         alive: !!p.alive, dr: p.dr || 0, dp: p.dp || '', dev: !!p.key && !p.open, pend: isPending_(st, p),
         ready: !!st.ready[p.id]
       };
@@ -392,11 +394,39 @@ function join_(q) {
     }
     if (st.status !== 'lobby') throw fail_('STARTED');
     if (st.players.length >= MAX_PLAYERS) throw fail_('FULL');
-    var p = { id: rid_(8), key: rid_(16), name: name, role: '', pair: 0, alive: true, dr: 0, dp: '', open: false };
+    var p = { id: rid_(8), key: rid_(16), name: name, av: cleanAv_(q.av), role: '', pair: 0, alive: true, dr: 0, dp: '', open: false };
     st.players.push(p);
     saveState_(st); markDirty_();
     return { ok: true, pid: p.id, key: p.key };
   });
+}
+
+function cleanAv_(s) { s = String(s == null ? '' : s); return s.length <= 8 && !/[<>&"'\\]/.test(s) ? s : ''; }
+
+/** 참가자 아이콘: 이모티콘은 상태에, 사진(작게 줄인 JPEG)은 따로 저장합니다. */
+function avatar_(q) {
+  return withLock_(function () {
+    var st = loadState_();
+    var me = findPlayer_(st, q.pid, q.key);
+    if (!me) throw fail_('NO_PLAYER');
+    if (q.photo) {
+      var d = String(q.photo);
+      if (d.indexOf('data:image/jpeg;base64,') !== 0 || d.length > 9000 || /[^A-Za-z0-9+\/=:;,]/.test(d)) throw fail_('BAD_PHOTO');
+      props_().setProperty('av_' + me.id, d);
+      me.av = 'p:' + rid_(4);
+    } else {
+      me.av = cleanAv_(q.emoji);
+      props_().deleteProperty('av_' + me.id);
+    }
+    saveState_(st);
+    return { ok: true, av: me.av };
+  });
+}
+
+function avatars_(q) {
+  var p = props_().getProperties(), out = {};
+  (q.ids || []).slice(0, 150).forEach(function (id) { var v = p['av_' + String(id)]; if (v) out[id] = v; });
+  return { ok: true, av: out };
 }
 
 function leave_(q) {
@@ -406,6 +436,7 @@ function leave_(q) {
     if (!me) return { ok: true };
     if (st.status !== 'lobby') throw fail_('STARTED');
     st.players = st.players.filter(function (p) { return p.id !== me.id; });
+    props_().deleteProperty('av_' + me.id);
     saveState_(st); markDirty_();
     return { ok: true };
   });
@@ -680,6 +711,7 @@ function hostOp_(q) {
         p = byId_(st, q.pid); if (!p) throw fail_('NO_PLAYER');
         st.players = st.players.filter(function (x) { return x.id !== p.id; });
         delete st.ready[p.id];
+        props_().deleteProperty('av_' + p.id);
         if (st.vote) { delete st.vote.ballots[p.id]; }
         logs.push(log_(st, '내보냄: ' + p.name));
         if (st.mode === 'auto' && st.status === 'playing') { if (!winCheck_(st, logs) && allReady_(st)) advanceAuto_(st, cfg, logs); }
@@ -772,6 +804,7 @@ function hostOp_(q) {
         sync = true; break;
 
       case 'resetAll':
+        st.players.forEach(function (x) { props_().deleteProperty('av_' + x.id); });
         var keep = { v: st.v, game: st.game };
         st = newState_(keep);
         sync = true; break;

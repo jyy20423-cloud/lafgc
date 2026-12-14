@@ -312,3 +312,51 @@ body[data-phase="night"] .hero .tale { background: linear-gradient(180deg, #FFFB
 .rc-front .ico { filter: drop-shadow(0 4px 8px rgba(0,0,0,.5)); }
 .rc-front strong { text-shadow: 0 2px 12px rgba(0,0,0,.5); }
 .dock .btn { box-shadow: var(--gold-shadow), 0 -8px 30px rgba(0,0,0,.25); }
+
+/* ───── 참가자 아이콘 ───── */
+.av { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-size: 17px; line-height: 1; background: var(--bg-3) center/cover no-repeat; box-shadow: inset 0 0 0 1px var(--edge), 0 2px 5px rgba(0,0,0,.3); overflow: hidden; }
+.av.init { font-size: 13px; font-weight: 700; color: var(--mute); }
+.avpick { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+.avpick button { aspect-ratio: 1; border-radius: 50%; border: 1px solid var(--edge); background: var(--surf-2) center/cover no-repeat; box-shadow: var(--lift-sm); font-size: 22px; line-height: 1; padding: 0; display: grid; place-items: center; transition: transform .15s; }
+.avpick button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--accent), 0 0 18px -2px color-mix(in srgb, var(--accent) 60%, transparent); transform: scale(1.08); }
+.avpick button.photo { font-size: 12.5px; font-weight: 650; color: var(--mute); }
+.field + .field { margin-top: 18px; }
+
+/* ───── 움직임 ───── */
+.stars { position: fixed; inset: 0; z-index: -1; pointer-events: none; transition: opacity 1.2s; }
+.stars i { position: absolute; border-radius: 50%; background: #F4EEDC; opacity: .2; animation: twinkle 5s ease-in-out infinite; }
+body[data-phase="day"] .stars { opacity: 0; }
+@keyframes twinkle { 0%, 100% { opacity: .12; transform: scale(.8); } 50% { opacity: .85; transform: scale(1.15); } }
+.orb i, .tv-orb i { animation: floaty 7s ease-in-out infinite alternate; }
+@keyframes floaty { from { transform: translateY(-3px); } to { transform: translateY(4px); } }
+.hero .tale, .hero .news { animation: rise .9s cubic-bezier(.2,.8,.2,1) both; }
+.hero .news { animation-delay: .25s; }
+@keyframes rise { from { opacity: 0; transform: translateY(.35em); } to { opacity: 1; transform: none; } }
+.roster li.new { animation: pop .5s cubic-bezier(.2,1.3,.4,1) both; }
+@keyframes pop { from { opacity: 0; transform: scale(.88); } to { opacity: 1; transform: none; } }
+.rolecard.deal { animation: deal .9s cubic-bezier(.2,.9,.25,1.1) both; }
+@keyframes deal { from { opacity: 0; transform: translateY(60px) rotate(-5deg) scale(.9); } to { opacity: 1; transform: none; } }
+.btn:not([disabled]):not(.ghost):not(.xs):not(.sm) { position: relative; overflow: hidden; }
+.btn:not([disabled]):not(.ghost):not(.xs):not(.sm)::after { content: ""; position: absolute; top: 0; bottom: 0; width: 40%; left: -60%; background: linear-gradient(100deg, transparent, rgba(255,255,255,.35), transparent); transform: skewX(-18deg); animation: sheen 5.5s ease-in-out infinite; }
+@keyframes sheen { 0%, 62% { left: -60%; } 100% { left: 130%; } }
+
+/* 장면 전환: 밤과 낮이 바뀔 때 화면 전체가 한 번 넘어간다 */
+.scene { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; pointer-events: none; opacity: 0; text-align: center; padding: 24px; }
+.scene.night { background: radial-gradient(80% 60% at 50% 30%, #1E2238 0%, #07080F 75%); color: #ECE7DA; }
+.scene.day { background: radial-gradient(80% 60% at 50% 30%, #FFF6E4 0%, #E4E1DA 75%); color: #181A28; }
+.scene.end { background: radial-gradient(80% 60% at 50% 30%, #3A2F18 0%, #0B0A08 78%); color: #F3E3BC; }
+.scene.go { animation: sceneFade 2.8s ease both; }
+@keyframes sceneFade { 0% { opacity: 0; } 12% { opacity: 1; } 76% { opacity: 1; } 100% { opacity: 0; } }
+.s-orb { width: min(34vw, 150px); height: min(34vw, 150px); margin: 0 auto 28px; filter: drop-shadow(0 0 40px rgba(201,171,110,.5)); }
+.s-orb i { display: block; width: 100%; height: 100%; border-radius: 50%; background: radial-gradient(circle at 68% 70%, #F6E6BD 0%, #D2B67B 42%, #8E7038 100%); -webkit-mask: radial-gradient(circle at 30% 34%, transparent 46%, #000 47%); mask: radial-gradient(circle at 30% 34%, transparent 46%, #000 47%); }
+.scene.day .s-orb { filter: drop-shadow(0 0 50px rgba(222,154,82,.7)); }
+.scene.day .s-orb i { background: radial-gradient(circle at 34% 30%, #FFE3B5 0%, #DE9A52 55%, #A9682C 100%); -webkit-mask: none; mask: none; }
+.scene.end .s-orb i { -webkit-mask: none; mask: none; }
+.scene.go .s-orb { animation: orbRise 2.8s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes orbRise { 0% { transform: translateY(70px) scale(.7); opacity: 0; } 30% { transform: none; opacity: 1; } 100% { transform: translateY(-10px); opacity: 1; } }
+.s-when { font-size: 16px; font-weight: 600; letter-spacing: .08em; opacity: .7; margin-bottom: 8px; }
+.s-tale { font-family: var(--font-tale); font-weight: 600; font-size: clamp(32px, 8.5vw, 84px); line-height: 1.2; letter-spacing: -.02em; }
+.scene.go .s-when, .scene.go .s-tale { animation: rise 1s .35s cubic-bezier(.2,.8,.2,1) both; }
+.confetti { position: fixed; inset: 0; z-index: 45; pointer-events: none; overflow: hidden; }
+.confetti i { position: absolute; top: -24px; border-radius: 2px; opacity: .95; animation: fall 4s linear both; }
+@keyframes fall { 0% { transform: translateY(0) rotate(0) rotateY(0); } 100% { transform: translateY(112vh) rotate(540deg) rotateY(720deg); opacity: .9; } }

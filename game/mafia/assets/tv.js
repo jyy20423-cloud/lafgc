@@ -41,7 +41,7 @@
     if (compact) { cols = Math.min(6, cols + 2); fs = Math.min(fs, n <= 18 ? 1.25 : 1.05); }
     var li = alive.concat(dead).map(function (p) {
       var st = (!p.alive && p.dr) ? t('died.' + p.dp, { n: p.dr }) : '';
-      return '<li class="' + (p.alive ? '' : 'dead') + (T.prevIds[p.id] ? '' : ' new') + '"><span class="nm">' + esc(p.name) + '</span>' +
+      return '<li class="' + (p.alive ? '' : 'dead') + (T.prevIds[p.id] ? '' : ' new') + '">' + M.avatar(p) + '<span class="nm">' + esc(p.name) + '</span>' +
         (p.role ? '<span class="rtag" data-role="' + p.role + '">' + esc(t('role.' + p.role)) + '</span>' : '') + (st ? '<span class="st">' + esc(st) + '</span>' : '') + '</li>';
     }).join('');
     return '<ul class="tv-grid" style="--cols:' + cols + ';--fs:' + fs + 'em">' + li + '</ul>';
@@ -77,7 +77,7 @@
       html += '<div class="tv-count"><span>' + esc(s.players.length ? t('tv.joined', { n: s.players.length }) : t('tv.waiting')) + '</span></div>' + gridHTML(s, false);
     } else {
       html += '<div class="tv-count"><span>' + esc(t('tv.alive')) + '<b>' + alive + '</b></span><span>' + esc(t('tv.dead')) + '<b>' + dead + '</b></span></div>';
-      var vh = voteHTML(s);
+      var vh = s.status === 'ended' ? '' : voteHTML(s);
       html += vh + gridHTML(s, !!vh);
     }
     return html;
@@ -104,6 +104,8 @@
   function render() {
     var s = T.s; if (!s) return;
     M.setPhase(s);
+    M.scene(s);
+    M.syncAvatars(s, function () { $('#t-right').__html = null; render(); });
     // 새로 죽은 사람이 있으면 화면 가운데에 알린다 (처음 켰을 때는 제외)
     var aliveNow = {};
     s.players.forEach(function (p) { aliveNow[p.id] = p.alive; });

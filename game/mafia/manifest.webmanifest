@@ -1,7 +1,7 @@
 {
-  "name": "리프트 마피아",
-  "short_name": "리프트 마피아",
-  "description": "리프트 마피아 · LIFT Mafia",
+  "name": "LIFT 마피아",
+  "short_name": "LIFT 마피아",
+  "description": "LIFT 마피아 · LIFT Mafia",
   "id": "/lafgc/game/mafia/",
   "start_url": "./",
   "scope": "./",
