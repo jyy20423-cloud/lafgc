@@ -115,3 +115,13 @@ body[data-phase="night"] .tv-grid li { background: linear-gradient(180deg, rgba(
 body[data-phase="day"] .tv-left .tale { text-shadow: none; }
 .tv-grid li .nm { flex: 1 1 auto; min-width: 3.2em; }
 .tv-grid .rtag { flex: 0 1 auto; min-width: 2.2em; overflow: hidden; white-space: nowrap; }
+
+/* 게임 종료: 캐릭터 카드로 전원 공개 */
+.tv-cast { display: grid; grid-template-columns: repeat(var(--cols, 5), minmax(0, 1fr)); gap: 1.1vw; align-content: center; }
+.tv-cast figure { margin: 0; position: relative; aspect-ratio: 3 / 4; border-radius: .8vw; background: #0D0E18 center top / cover no-repeat; overflow: hidden; box-shadow: inset 0 0 0 2px rgba(255,255,255,.14), 0 1.6vw 2.4vw -1vw rgba(0,0,0,.9); filter: saturate(.55) brightness(.62); animation: pop .6s cubic-bezier(.2,1.2,.4,1) both; }
+.tv-cast figure.won { filter: none; box-shadow: inset 0 0 0 3px var(--rc), 0 0 2.4vw -.2vw var(--rc), 0 1.6vw 2.4vw -1vw rgba(0,0,0,.9); }
+.tv-cast figure.dead b { text-decoration: line-through; text-decoration-thickness: .08em; }
+.tv-cast figcaption { position: absolute; left: 0; right: 0; bottom: 0; padding: 2.2em .6em .55em; background: linear-gradient(180deg, transparent, rgba(8,9,16,.92) 55%); text-align: center; color: #ECE7DA; }
+.tv-cast figcaption b { display: block; font-size: 1.15em; font-weight: 750; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tv-cast figcaption span { display: block; font-size: .82em; font-weight: 650; color: var(--rc); margin-top: .1em; }
+.tv-cast figure:nth-child(n) { animation-delay: calc(var(--i, 0) * 1ms); }

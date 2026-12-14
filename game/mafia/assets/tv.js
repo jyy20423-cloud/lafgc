@@ -71,7 +71,18 @@
     return html + '</div>';
   }
 
+  function castHTML(s) {
+    var n = s.players.length, cols = n <= 10 ? 5 : (n <= 18 ? 6 : (n <= 28 ? 7 : 9));
+    var win = s.winner, order = { mafia: 0, police: 1, doctor: 2, vigilante: 3, lover: 4, citizen: 5 };
+    var list = s.players.slice().sort(function (a, b) { return (order[a.role] || 0) - (order[b.role] || 0); });
+    return '<div class="tv-cast" style="--cols:' + cols + '">' + list.map(function (p) {
+      var won = win && (win === 'mafia' ? p.role === 'mafia' : (win === 'lover' ? p.role === 'lover' : p.role !== 'mafia'));
+      return '<figure class="' + (won ? 'won' : '') + (p.alive ? '' : ' dead') + '" data-role="' + (p.role || 'citizen') + '" style="background-image:url(' + M.art(p.role || 'citizen') + ')"><figcaption><b>' + esc(p.name) + '</b><span>' + esc(t('role.' + (p.role || 'citizen'))) + '</span></figcaption></figure>';
+    }).join('') + '</div>';
+  }
+
   function rightHTML(s) {
+    if (s.status === 'ended') return castHTML(s);
     var alive = s.players.filter(function (p) { return p.alive; }).length, dead = s.players.length - alive, html = '';
     if (s.status === 'lobby') {
       html += '<div class="tv-count"><span>' + esc(s.players.length ? t('tv.joined', { n: s.players.length }) : t('tv.waiting')) + '</span></div>' + gridHTML(s, false);
@@ -104,13 +115,15 @@
   function render() {
     var s = T.s; if (!s) return;
     M.setPhase(s);
-    M.scene(s);
+    M.scene(s); M.voteSound(s);
     M.syncAvatars(s, function () { $('#t-right').__html = null; render(); });
     // 새로 죽은 사람이 있으면 화면 가운데에 알린다 (처음 켰을 때는 제외)
     var aliveNow = {};
     s.players.forEach(function (p) { aliveNow[p.id] = p.alive; });
     if (T.prevAlive && T.game === s.game && s.status === 'playing') {
+      var before = T.flashQ.length;
       s.players.forEach(function (p) { if (T.prevAlive[p.id] === true && !p.alive) T.flashQ.push(t('tv.died', { name: p.name })); });
+      if (T.flashQ.length > before) setTimeout(function () { M.sfx('death'); }, s.phase === 'day' && s.news && s.news.t === 'night' ? 3000 : 0);
       flashNext();
     }
     M.patch($('#t-left'), leftHTML(s));
@@ -137,5 +150,6 @@
   });
 
   M.initLang(function () { ['#t-left', '#t-right', '#t-foot'].forEach(function (q) { $(q).__html = null; }); render(); });
+  M.initSound();
   P.start();
 })();

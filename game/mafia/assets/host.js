@@ -230,7 +230,7 @@
     if (!s) return;
     $('#login').hidden = true; $('#console').hidden = false; $('#logout').hidden = false;
     M.setPhase(s);
-    M.scene(s);
+    M.scene(s); M.voteSound(s);
     M.syncAvatars(s, function () { $('#c-players').__html = null; render(); });
     if (s.status !== 'playing') H.endOpen = false;
     M.patch($('#c-hero'), heroHTML(s));
@@ -368,5 +368,6 @@
     ['#c-hero', '#c-setup', '#c-vote', '#c-players', '#c-start', '#c-end', '#c-links', '#c-opts'].forEach(function (q) { var el = $(q); if (el) el.__html = null; });
     render();
   });
+  M.initSound();
   if (H.token) P.start(); else showLogin('');
 })();

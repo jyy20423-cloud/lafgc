@@ -70,6 +70,7 @@
       'ready.night': '밤 끝내기에 동의', 'ready.day': '낮 끝내기에 동의', 'ready.on': '동의했습니다 (누르면 취소)',
       'ready.progress': '{t}명 중 {n}명 동의', 'ready.first.night': '먼저 밤의 선택을 해 주세요.', 'ready.first.day': '먼저 투표해 주세요.',
       'ready.wait': '기다리는 중: {names}',
+      'snd.on': '소리 켜짐', 'snd.off': '소리 꺼짐', 'snd.enable': '소리 켜기', 'win.team': '승리',
       'net.down': '연결이 끊겼습니다. 다시 연결하는 중…', 'copied': '복사했습니다', 'ok': '확인', 'cancel': '취소',
       'e.NAME': '이름을 입력해 주세요.', 'e.NAME_TAKEN': '이미 쓰고 있는 이름입니다.', 'e.NAME_LOCKED': '이미 참가한 이름입니다. 진행자에게 "재접속 허용"을 부탁하세요.',
       'e.STARTED': '게임이 이미 시작되었습니다. 다음 판에 참가해 주세요.', 'e.FULL': '참가 인원이 가득 찼습니다.', 'e.BUSY': '잠시 후 다시 시도해 주세요.',
@@ -168,6 +169,7 @@
       'ready.night': 'Agree to end the night', 'ready.day': 'Agree to end the day', 'ready.on': 'Agreed (tap to undo)',
       'ready.progress': '{n} of {t} agreed', 'ready.first.night': 'Make your night choice first.', 'ready.first.day': 'Vote first.',
       'ready.wait': 'Waiting for: {names}',
+      'snd.on': 'Sound on', 'snd.off': 'Sound off', 'snd.enable': 'Turn sound on', 'win.team': 'Winner',
       'net.down': 'Connection lost. Reconnecting…', 'copied': 'Copied', 'ok': 'OK', 'cancel': 'Cancel',
       'e.NAME': 'Please enter a name.', 'e.NAME_TAKEN': 'That name is already in use.', 'e.NAME_LOCKED': 'That name has already joined. Ask the host to allow a rejoin.',
       'e.STARTED': 'The game has already started. Please join the next one.', 'e.FULL': 'The game is full.', 'e.BUSY': 'Please try again in a moment.',
@@ -312,7 +314,7 @@
     var ph = 'night';
     if (s) {
       if (s.status === 'playing') ph = s.phase === 'day' ? 'day' : 'night';
-      else if (s.status === 'ended') ph = s.winner === 'mafia' ? 'night' : 'day';
+      else if (s.status === 'ended') ph = 'night';
     }
     if (document.body.getAttribute('data-phase') !== ph) {
       document.body.setAttribute('data-phase', ph);
@@ -403,6 +405,7 @@
     el.innerHTML = '<div class="s-in"><div class="s-orb"><i></i></div><p class="s-when">' + esc(tl.when) + '</p><p class="s-tale">' + esc(tl.tale) + '</p></div>';
     void el.offsetWidth; el.classList.add('go');
     if (kind === 'end') confetti();
+    sfx(kind === 'end' ? 'win' : kind);
   }
   function confetti() {
     var c = document.createElement('div'); c.className = 'confetti'; c.setAttribute('aria-hidden', 'true');
@@ -413,10 +416,40 @@
   }
   stars();
 
+  /* ── 효과음 ── */
+  var SND_BASE = 'https://cdn.creativeclaw.co/u/bd83ae96/audio/';
+  var SND = { night: '7c2a3664-dd2f-4930-a0ef-36df667f66fa', day: 'd1bf3636-4b92-4e99-a73c-a2af9616c2a0', flip: 'e80015de-11f4-4863-bf74-60a349abe31e',
+    death: 'c3a6707a-e733-46bb-ac31-7b6e6959504d', vote: 'fa8a3529-2595-46a7-b121-3237bc6d6c82', reveal: '7eb6b273-9c7e-42f7-84fe-0d186ceb9014', win: '1dee72bd-39d1-4371-940d-5b36b23c2399' };
+  var sndCache = {}, sndUnlocked = false, sndMuted = LS.get('mute') === '1', sndOnly = null;
+  function sndGet(n) { if (!sndCache[n]) { var a = new Audio(SND_BASE + SND[n] + '.mp3'); a.preload = 'auto'; sndCache[n] = a; } return sndCache[n]; }
+  function sfx(n) {
+    if (sndMuted || !SND[n] || (sndOnly && sndOnly.indexOf(n) < 0)) return;
+    try { var a = sndGet(n); a.currentTime = 0; a.volume = n === 'flip' ? .6 : .9; var p = a.play(); if (p && p.catch) p.catch(function () {}); } catch (e) {}
+  }
+  function sndButtons() { Array.prototype.forEach.call(document.querySelectorAll('[data-snd]'), function (b) { b.textContent = sndMuted ? '🔇' : (sndUnlocked ? '🔊' : '🔈'); b.setAttribute('aria-label', t(sndMuted ? 'snd.off' : 'snd.on')); b.title = t(sndMuted ? 'snd.off' : (sndUnlocked ? 'snd.on' : 'snd.enable')); }); }
+  function initSound(only) {
+    sndOnly = only || null;
+    var host = $('.bar-actions') || $('.tv-ctl');
+    if (host && !$('[data-snd]')) { var b = document.createElement('button'); b.type = 'button'; b.className = 'pill'; b.setAttribute('data-snd', '1'); host.insertBefore(b, host.firstChild);
+      b.addEventListener('click', function () { if (sndUnlocked || sndMuted) { sndMuted = !sndMuted; LS.set('mute', sndMuted ? '1' : null); } sndButtons(); }); }
+    document.addEventListener('pointerdown', function unlock() {
+      if (sndUnlocked) return; sndUnlocked = true;
+      Object.keys(SND).forEach(function (n) { if (!sndOnly || sndOnly.indexOf(n) >= 0) { try { sndGet(n).load(); } catch (e) {} } });
+      sndButtons();
+    }, true);
+    sndButtons();
+  }
+  var voteSeen = null;
+  function voteSound(s) {
+    var v = s.vote, key = v ? v.id + (v.open ? 'o' : 'c') : '';
+    if (voteSeen !== null && key && key !== voteSeen) sfx(v.open ? 'vote' : 'reveal');
+    voteSeen = key;
+  }
+
   function roleTag(role, extra) { return '<span class="rtag" data-role="' + role + '"><i style="background-image:url(' + art(role, true) + ')"></i>' + esc(t('role.' + role)) + (extra || '') + '</span>'; }
 
   window.M = {
-    roleTag: roleTag,
+    roleTag: roleTag, sfx: sfx, initSound: initSound, voteSound: voteSound,
     avatar: avatar, syncAvatars: syncAvatars, scene: scene, art: art,
     CFG: CFG, LS: LS, t: t, initLang: initLang, setLang: setLang, getLang: function () { return lang; },
     api: api, errText: errText, poller: poller, $: $, esc: esc, patch: patch, toast: toast, nameOf: nameOf, list: list,

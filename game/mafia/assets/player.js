@@ -251,7 +251,7 @@
 
   function bindCard() {
     var c = $('#rolecard'); if (!c) return;
-    var on = function () { c.classList.add('peek'); }, off = function () { c.classList.remove('peek'); };
+    var on = function () { if (!c.classList.contains('peek')) M.sfx('flip'); c.classList.add('peek'); }, off = function () { c.classList.remove('peek'); };
     var tilt = function (e) { var r = c.getBoundingClientRect(); c.style.setProperty('--ry', (((e.clientX - r.left) / r.width - .5) * 22).toFixed(1) + 'deg'); c.style.setProperty('--rx', ((.5 - (e.clientY - r.top) / r.height) * 16).toFixed(1) + 'deg'); c.style.setProperty('--sx', ((e.clientX - r.left) / r.width * 100).toFixed(0) + '%'); };
     c.addEventListener('pointermove', tilt); c.addEventListener('pointerdown', tilt);
     c.addEventListener('pointerdown', on); c.addEventListener('pointerup', off); c.addEventListener('pointercancel', off); c.addEventListener('pointerleave', off);
@@ -328,5 +328,6 @@
     ['#hero', '#role', '#night', '#vote', '#chatlog', '#roster', '#foot', '#dock', '#install-a'].forEach(function (q) { var el = $(q); if (el) el.__html = null; });
     render();
   });
+  M.initSound(['flip']);
   P.start();
 })();
