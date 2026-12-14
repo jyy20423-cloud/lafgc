@@ -88,8 +88,8 @@
     if (me.role === 'mafia') extra = me.mates && me.mates.length ? t('card.mates', { names: M.list(me.mates) }) : (s.mode === 'auto' ? t('card.alone') : '');
     if (me.role === 'lover' && me.partner) extra = t('card.partner', { name: me.partner });
     return '<button type="button" class="rolecard" id="rolecard" data-role="' + me.role + '" aria-label="' + esc(t('card.aria')) + '"><span class="rc-inner">' + back +
-      '<span class="rc-face rc-front">' + M.icon(me.role) + '<strong>' + esc(t('role.' + me.role)) + '</strong><span class="desc">' + esc(t('desc.' + me.role)) + '</span>' +
-      (extra ? '<span class="extra">' + esc(extra) + '</span>' : '') + '</span></span></button>';
+      '<span class="rc-face rc-front" style="background-image:url(' + M.art(me.role) + ')"><span class="rc-plate">' + M.icon(me.role) + '<strong>' + esc(t('role.' + me.role)) + '</strong><span class="desc">' + esc(t('desc.' + me.role)) + '</span>' +
+      (extra ? '<span class="extra">' + esc(extra) + '</span>' : '') + '</span><span class="rc-shine"></span></span></span></button>';
   }
 
   function optRow(act, id, label, checked, disabled, cls, tag) {
@@ -184,7 +184,7 @@
       if (!p.alive && p.dr) st = t('died.' + p.dp, { n: p.dr });
       else if (me && p.id === me.id) st = t('me');
       return '<li class="' + (p.alive ? '' : 'dead') + (me && p.id === me.id ? ' me' : '') + (fresh && S.rostered ? ' new' : '') + '">' + M.avatar(p) + '<span class="nm">' + esc(p.name) + '</span>' +
-        (p.role ? '<span class="rtag" data-role="' + p.role + '">' + esc(t('role.' + p.role)) + '</span>' : '') +
+        (p.role ? M.roleTag(p.role) : '') +
         (st ? '<span class="st">' + esc(st) + '</span>' : '') + '</li>';
     }).join('');
     return '<section class="sect"><h2>' + esc(t('players.h')) + '<span>' + esc(count) + '</span></h2>' + compHTML(s) + '<ul class="roster">' + li + '</ul></section>';
@@ -252,6 +252,8 @@
   function bindCard() {
     var c = $('#rolecard'); if (!c) return;
     var on = function () { c.classList.add('peek'); }, off = function () { c.classList.remove('peek'); };
+    var tilt = function (e) { var r = c.getBoundingClientRect(); c.style.setProperty('--ry', (((e.clientX - r.left) / r.width - .5) * 22).toFixed(1) + 'deg'); c.style.setProperty('--rx', ((.5 - (e.clientY - r.top) / r.height) * 16).toFixed(1) + 'deg'); c.style.setProperty('--sx', ((e.clientX - r.left) / r.width * 100).toFixed(0) + '%'); };
+    c.addEventListener('pointermove', tilt); c.addEventListener('pointerdown', tilt);
     c.addEventListener('pointerdown', on); c.addEventListener('pointerup', off); c.addEventListener('pointercancel', off); c.addEventListener('pointerleave', off);
     c.addEventListener('keydown', function (e) { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); on(); } });
     c.addEventListener('keyup', off); c.addEventListener('blur', off);

@@ -132,7 +132,7 @@
         right = (auto ? '' : roleSelect(s, p)) + '<button type="button" class="iconbtn" data-act="kick" data-id="' + p.id + '" aria-label="remove">×</button>';
         return '<div class="hrow">' + dot + name + '<span class="sp">' + right + '</span></div>';
       }
-      var tag = p.role ? '<span class="rtag" data-role="' + p.role + '">' + esc(t('role.' + p.role)) + (p.pair && s.players.filter(function (x) { return x.role === 'lover'; }).length > 2 ? ' ' + p.pair : '') + '</span>' : '';
+      var tag = p.role ? M.roleTag(p.role, p.pair && s.players.filter(function (x) { return x.role === 'lover'; }).length > 2 ? ' ' + p.pair : '') : '';
       var meta = '';
       if (!p.alive && p.pend) meta = t('h.pending');
       else if (!p.alive && p.dr) meta = t('died.' + p.dp, { n: p.dr });

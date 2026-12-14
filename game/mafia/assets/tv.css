@@ -96,3 +96,22 @@ body[data-phase="night"] .tv-left .tale { background: linear-gradient(180deg, #F
 .tv-grid .av { width: 1.55em; height: 1.55em; font-size: .9em; }
 .tv-grid .av.init { font-size: .62em; }
 .s-orb { width: min(16vw, 26vh); height: min(16vw, 26vh); }
+
+/* 게임 화면: 배경 그림을 더 넓게 보여 준다 */
+body::before { background:
+    linear-gradient(90deg, rgba(9,10,18,.90) 0%, rgba(9,10,18,.66) 38%, rgba(9,10,18,.50) 100%),
+    linear-gradient(180deg, rgba(9,10,18,.25) 0%, rgba(9,10,18,.85) 100%),
+    var(--town) center / cover no-repeat, #0D0E18; }
+body::after { background:
+    linear-gradient(90deg, rgba(240,238,232,.95) 0%, rgba(240,238,232,.80) 40%, rgba(240,238,232,.62) 100%),
+    var(--town) center / cover no-repeat; filter: saturate(.7) brightness(1.15); }
+.tv-orb { display: none; }
+.tv-count { padding-right: 0; }
+.tv-grid li, .tv-vote { backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+body[data-phase="night"] .tv-grid li { background: linear-gradient(180deg, rgba(34,37,60,.86), rgba(20,22,38,.9)); border-color: rgba(201,171,110,.22); }
+.tv-grid .rtag { font-size: .56em; padding: .12em .7em .12em .12em; }
+.tv-grid .rtag i { width: 1.9em; height: 1.9em; }
+.tv-left .tale { text-shadow: 0 .3vw 2vw rgba(0,0,0,.6); }
+body[data-phase="day"] .tv-left .tale { text-shadow: none; }
+.tv-grid li .nm { flex: 1 1 auto; min-width: 3.2em; }
+.tv-grid .rtag { flex: 0 1 auto; min-width: 2.2em; overflow: hidden; white-space: nowrap; }

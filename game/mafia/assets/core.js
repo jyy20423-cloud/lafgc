@@ -3,6 +3,9 @@
   'use strict';
 
   var CFG = window.MAFIA_CONFIG || {};
+  var ART = (function () { try { return new URL('../art/', document.currentScript.src).href; } catch (e) { return 'art/'; } })();
+  document.documentElement.style.setProperty('--town', 'url(' + ART + 'town.jpg)');
+  function art(role, small) { return ART + (ROLES.indexOf(role) >= 0 ? role : 'citizen') + (small ? '-s' : '') + '.jpg'; }
 
   var LS = {
     get: function (k) { try { return localStorage.getItem('mafia.' + k); } catch (e) { return null; } },
@@ -410,8 +413,11 @@
   }
   stars();
 
+  function roleTag(role, extra) { return '<span class="rtag" data-role="' + role + '"><i style="background-image:url(' + art(role, true) + ')"></i>' + esc(t('role.' + role)) + (extra || '') + '</span>'; }
+
   window.M = {
-    avatar: avatar, syncAvatars: syncAvatars, scene: scene,
+    roleTag: roleTag,
+    avatar: avatar, syncAvatars: syncAvatars, scene: scene, art: art,
     CFG: CFG, LS: LS, t: t, initLang: initLang, setLang: setLang, getLang: function () { return lang; },
     api: api, errText: errText, poller: poller, $: $, esc: esc, patch: patch, toast: toast, nameOf: nameOf, list: list,
     icon: icon, ROLES: ROLES, setPhase: setPhase, taleOf: taleOf, newsOf: newsOf, voteChoices: voteChoices, voteBars: voteBars

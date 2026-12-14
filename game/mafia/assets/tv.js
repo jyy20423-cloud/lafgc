@@ -42,7 +42,7 @@
     var li = alive.concat(dead).map(function (p) {
       var st = (!p.alive && p.dr) ? t('died.' + p.dp, { n: p.dr }) : '';
       return '<li class="' + (p.alive ? '' : 'dead') + (T.prevIds[p.id] ? '' : ' new') + '">' + M.avatar(p) + '<span class="nm">' + esc(p.name) + '</span>' +
-        (p.role ? '<span class="rtag" data-role="' + p.role + '">' + esc(t('role.' + p.role)) + '</span>' : '') + (st ? '<span class="st">' + esc(st) + '</span>' : '') + '</li>';
+        (p.role ? M.roleTag(p.role) : '') + (st ? '<span class="st">' + esc(st) + '</span>' : '') + '</li>';
     }).join('');
     return '<ul class="tv-grid" style="--cols:' + cols + ';--fs:' + fs + 'em">' + li + '</ul>';
   }
