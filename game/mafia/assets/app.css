@@ -463,3 +463,13 @@ html, body { overscroll-behavior: none; }
 body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
 input, textarea, .selectable { -webkit-user-select: text; user-select: text; }
 @media (display-mode: standalone) { .install { display: none; } }
+
+/* ── 누르는 즉시 반응 ── */
+.btn, .seg button, .chip, .pill, .opt, .gate a, .linkbtn, .avpick button { transition-duration: .06s; }
+.btn:active, .seg button:active, .chip:active, .pill:active, .opt:active, .gate a:active, .avpick button:active { transition-duration: 0s; }
+.seg button:active, .chip:active, .opt:active, .gate a:active { transform: scale(.97); filter: brightness(.92); }
+.switch i, .switch i::after { transition-duration: .1s; }
+.wait { position: relative; pointer-events: none; }
+.wait::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(100deg, transparent 30%, rgba(255,255,255,.35) 50%, transparent 70%); background-size: 220% 100%; animation: waitsheen .9s linear infinite; }
+@keyframes waitsheen { from { background-position: 120% 0; } to { background-position: -100% 0; } }
+@media (prefers-reduced-motion: reduce) { .wait::after { animation: none; background: rgba(255,255,255,.18); } }

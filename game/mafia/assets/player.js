@@ -45,8 +45,11 @@
     if (r.gone) { clearCreds(); S.kicked = true; }
     render();
   }
+  /* 누른 것이 서버에 다녀오는 동안에는 오래된 응답이 화면을 되돌리지 못하게 한다 */
+  var seq = 0, pending = 0, chain = Promise.resolve();
   function poll() {
-    return M.api('poll', { pid: S.pid, key: S.key, v: S.v }).then(apply, function (e) {
+    var at = seq;
+    return M.api('poll', { pid: S.pid, key: S.key, v: S.v }).then(function (r) { if (at === seq && !pending) apply(r); }, function (e) {
       if (!S.booted) { $('#boot').textContent = M.errText(e); }
       throw e;
     });
@@ -59,13 +62,17 @@
   });
 
   function send(action, data) {
-    if (S.busy) return Promise.resolve();
-    S.busy = true;
     var body = { pid: S.pid, key: S.key };
     Object.keys(data || {}).forEach(function (k) { body[k] = data[k]; });
-    return M.api(action, body).then(function (r) { S.busy = false; if (r.s) apply(r); return r; }, function (e) {
-      S.busy = false; M.toast(M.errText(e)); P.now(); throw e;
+    seq++; pending++;
+    var go = function () { return M.api(action, body); };
+    var res = chain.then(go, go).then(function (r) { pending--; seq++; if (r.s && !pending) apply(r); return r; }, function (e) {
+      pending--; seq++; M.toast(M.errText(e)); S.v = '';
+      Array.prototype.forEach.call(document.querySelectorAll('.wait'), function (x) { x.classList.remove('wait'); x.disabled = false; });
+      P.now(); throw e;
     });
+    chain = res.catch(function () {});
+    return res;
   }
 
   /* ── 그리기 ── */
@@ -285,13 +292,17 @@
     if (act === 'install') { if (installEvt) { installEvt.prompt(); installEvt = null; render(); } return; }
     if (!s || !me) return;
     if (act === 'pick') { S.sel = id; S.selVote = s.vote ? s.vote.id : 0; render(); }
-    else if (act === 'cast') { if (S.sel) send('vote', { choice: S.sel }).then(function () { S.sel = ''; render(); }, function () {}); }
+    else if (act === 'cast') { if (S.sel) { var ch = S.sel; me.vote = ch; S.sel = ''; render(); send('vote', { choice: ch }).catch(function () {}); } }
     else if (act === 'night') {
       if (me.act && me.act.kind === 'inv') { S.nsel = id; render(); }
       else { if (me.act) { me.act.pick = id; me.canReady = true; render(); } send('act', { target: id }).catch(function () {}); }
     }
-    else if (act === 'inv') { if (S.nsel) send('act', { target: S.nsel }).catch(function () {}); }
-    else if (act === 'ready') { send('ready', { on: !me.ready }).catch(function () {}); }
+    else if (act === 'inv') { if (S.nsel) { b.disabled = true; b.classList.add('wait'); send('act', { target: S.nsel }).catch(function () {}); } }
+    else if (act === 'ready') {
+      var on = !me.ready; me.ready = on;
+      if (s.ready) s.ready.n = Math.max(0, Math.min(s.ready.total, s.ready.n + (on ? 1 : -1)));
+      render(); send('ready', { on: on }).catch(function () {});
+    }
     else if (act === 'leave') {
       if (window.confirm(t('leave.q'))) send('leave', {}).then(function () { clearCreds(); S.v = ''; S.me = null; P.now(); }, function () {});
     }

@@ -526,3 +526,6 @@
   document.addEventListener('click', keepAwake, { passive: true });
   keepAwake();
 })();
+
+/* 아이폰에서 손을 대는 순간 눌림 표시가 나오게 한다 */
+document.addEventListener('touchstart', function () {}, { passive: true });

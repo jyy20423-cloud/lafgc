@@ -25,25 +25,33 @@
   }
   function poll() {
     if (!H.token) return Promise.resolve();
-    return M.api('hostPoll', { token: H.token, v: H.v }).then(apply, function (e) {
+    var at = seq;
+    return M.api('hostPoll', { token: H.token, v: H.v }).then(function (r) { if (at === seq && !pending) apply(r); }, function (e) {
       if (e.code === 'SESSION') { showLogin(M.errText(e)); return; }
       throw e;
     });
   }
   var P = M.poller(poll, function () { return 2300; });
 
+  /* 누른 순서대로 줄 세워 보낸다. 다녀오는 동안 오래된 응답이 화면을 되돌리지 못하게 한다 */
+  var seq = 0, pending = 0, chain = Promise.resolve();
   function op(name, data) {
-    if (H.busy) return Promise.reject(new Error('busy'));
-    H.busy = true;
     var body = { token: H.token, op: name };
     Object.keys(data || {}).forEach(function (k) { body[k] = data[k]; });
-    return M.api('host', body).then(function (r) { H.busy = false; apply(r); return r; }, function (e) {
-      H.busy = false;
-      if (e.code === 'SESSION') showLogin(M.errText(e)); else M.toast(M.errText(e));
+    seq++; pending++; H.busy = true;
+    var go = function () { return M.api('host', body); };
+    var res = chain.then(go, go).then(function (r) { pending--; seq++; H.busy = pending > 0; if (!pending) apply(r); return r; }, function (e) {
+      pending--; seq++; H.busy = pending > 0;
+      if (e.code === 'SESSION') showLogin(M.errText(e)); else { M.toast(M.errText(e)); H.v = ''; P.now(); }
       throw e;
     });
+    chain = res.catch(function () {});
+    return res;
   }
-  function run(name, data) { return op(name, data).catch(function () {}); }
+  function unmark() { Array.prototype.forEach.call(document.querySelectorAll('.wait'), function (x) { x.classList.remove('wait'); }); }
+  var ONCE = { next: 1, prev: 1, force: 1, start: 1, newgame: 1, openvote: 1, closevote: 1, clearvote: 1, end: 1, reset: 1, kick: 1 };
+  function run(name, data) { return op(name, data).then(unmark, unmark); }
+  function mark(b) { if (b && b.classList) b.classList.add('wait'); }
 
   /* 인원 버튼을 빠르게 눌러도 마지막 값이 꼭 저장되도록 모아서 보낸다 */
   var cq = {}, cqTimer = null;
@@ -51,7 +59,6 @@
   function flushCfg() {
     var keys = Object.keys(cq);
     if (!keys.length) return;
-    if (H.busy) { cqTimer = setTimeout(flushCfg, 250); return; }
     var k = keys[0], v = cq[k];
     delete cq[k];
     op('cfg', { key: k, value: v }).then(flushCfg, flushCfg);
@@ -284,8 +291,11 @@
     if (!b || b.disabled || !H.s) return;
     var act = b.getAttribute('data-act'), id = b.getAttribute('data-id'), s = H.s;
     var p = id ? s.players.filter(function (x) { return x.id === id; })[0] : null;
+    /* 한 번만 가야 하는 동작은 다녀오는 동안 다시 눌러도 겹치지 않게 한다 */
+    if (pending && ONCE[act]) return;
+    setTimeout(function () { if (!pending) unmark(); }, 0);
     switch (act) {
-      case 'mode': if (s.mode !== id) run('cfg', { key: 'mode', value: id }); break;
+      case 'mode': if (s.mode !== id) { s.mode = id; render(); run('cfg', { key: 'mode', value: id }); } break;
       case 'inc': case 'dec':
         var step = id === 'lover' ? 2 : 1, val = Math.max(0, s.counts[id] + (act === 'inc' ? step : -step));
         s.counts[id] = val; render();
@@ -293,16 +303,20 @@
       case 'kick': if (p && window.confirm(t('h.remove.q', { name: p.name }))) { delete H.draft[id]; saveDraft(); run('kick', { pid: id }); } break;
       case 'random': randomDraft(); break;
       case 'cleardraft': H.draft = {}; saveDraft(); $('#c-players').__html = null; render(); break;
-      case 'start': startGame(); break;
-      case 'next': run('next', {}); break;
-      case 'prev': run('prev', {}); break;
+      case 'start': mark(b); startGame(); break;
+      case 'next':
+        if (s.mode !== 'auto' && s.status === 'playing') { if (s.phase === 'night') s.phase = 'day'; else { s.phase = 'night'; s.round++; } render(); }
+        else mark(b);
+        run('next', {}); break;
+      case 'prev': mark(b); run('prev', {}); break;
       case 'force': if (window.confirm(t('h.force.q'))) run('next', {}); break;
       case 'kill':
         if (!p) break;
         var ids = [id], mate = p.role === 'lover' ? partnerOf(s, p) : null;
         if (mate && mate.alive && window.confirm(t('h.kill.lover', { name: p.name, mate: mate.name }))) ids.push(mate.id);
+        s.players.forEach(function (x) { if (ids.indexOf(x.id) >= 0) { x.alive = false; if (s.phase === 'night') x.pend = true; } }); render();
         run('alive', { pids: ids, alive: false }); break;
-      case 'revive': run('alive', { pids: [id], alive: true }); break;
+      case 'revive': if (p) { p.alive = true; p.pend = false; render(); } run('alive', { pids: [id], alive: true }); break;
       case 'drop': if (p && window.confirm(t('h.drop.q', { name: p.name }))) run('alive', { pids: [id], alive: false }); break;
       case 'reopen': if (p) op('reopen', { pid: id }).then(function () { M.toast(t('h.reopen.done', { name: p.name })); }, function () {}); break;
       case 'vc': H.vc[id] = !H.vc[id]; render(); break;
@@ -311,12 +325,12 @@
       case 'vpub': H.vpub = id === '1'; render(); break;
       case 'openvote':
         var cands = s.players.filter(function (x) { return pubAlive(x) && H.vc[x.id]; }).map(function (x) { return x.id; });
-        op('openVote', { cands: cands, pub: H.vpub }).then(function () { H.vc = {}; }, function () {}); break;
-      case 'closevote': run('closeVote', {}); break;
-      case 'clearvote': run('clearVote', {}); break;
+        mark(b); op('openVote', { cands: cands, pub: H.vpub }).then(function () { H.vc = {}; }, function () {}); break;
+      case 'closevote': mark(b); run('closeVote', {}); break;
+      case 'clearvote': mark(b); run('clearVote', {}); break;
       case 'endopen': H.endOpen = !H.endOpen; render(); break;
       case 'end': H.endOpen = false; run('end', { winner: id || '' }); break;
-      case 'newgame': run('newGame', {}); break;
+      case 'newgame': mark(b); run('newGame', {}); break;
       case 'reset': if (window.confirm(t('h.reset.q'))) { H.draft = {}; saveDraft(); run('resetAll', {}); } break;
       case 'copy': copy(id); break;
     }
@@ -329,6 +343,7 @@
       if (el.value) H.draft[pid] = el.value; else delete H.draft[pid];
       saveDraft(); $('#c-players').__html = null; render();
     } else if (el.matches && el.matches('input[data-opt]')) {
+      if (H.s && H.s.opts) H.s.opts[el.getAttribute('data-opt')] = el.checked;
       run('cfg', { key: el.getAttribute('data-opt'), value: el.checked });
     }
   });
