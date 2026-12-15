@@ -3,7 +3,7 @@
 (() => {
 'use strict';
 
-const VERSION = '2026.12.15b';
+const VERSION = '2026.12.15c';
 const FB = 'https://www.gstatic.com/firebasejs/10.14.1/';
 const LS = { auth: 'os.auth', lang: 'os.lang', read: 'os.read', cache: 'os.cache', ptok: 'os.ptok' };
 const WD = { ko: ['주일', '월', '화', '수', '목', '금', '토'], en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] };
@@ -1796,13 +1796,45 @@ function fitBook() {
   const bottom = WIDE() ? window.innerHeight : tabs.top;
   box.style.height = Math.max(320, bottom - box.getBoundingClientRect().top - 10) + 'px';
 }
+let bookConv = '';
+async function convertBook(i, key, doc, got, box) {
+  if (bookConv === key) return;
+  bookConv = key;
+  const N = doc.numPages, have = new Set(got || []);
+  let chip = null;
+  const show = t => { if (!box.isConnected) return; if (!chip) { chip = document.createElement('div'); chip.className = 'bk-conv'; box.appendChild(chip); } chip.textContent = t; };
+  try {
+    const p1 = await doc.getPage(1), v1 = p1.getViewport({ scale: 1 }), ratio = v1.width / v1.height;
+    for (let p = 1; p <= N; p++) {
+      if (have.has(p)) continue;
+      show(L(`다른 스텝용으로 그림 만드는 중 ${p}/${N}`, `Preparing fast view ${p}/${N}`));
+      const page = await doc.getPage(p), vp0 = page.getViewport({ scale: 1 }), vp = page.getViewport({ scale: 1600 / vp0.width });
+      const cv = document.createElement('canvas'); cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
+      const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height);
+      await page.render({ canvasContext: g, viewport: vp }).promise;
+      const img = cv.toDataURL('image/jpeg', 0.84); cv.width = cv.height = 0;
+      await api('book_pg', { i, key, n: N, p, r: ratio, img }, { timeout: 120000 });
+    }
+    show(L('✓ 다른 스텝은 이제 빠르게 볼 수 있어요', '✓ Fast view ready for everyone'));
+    setTimeout(() => chip && chip.remove(), 5000);
+  } catch (e) {
+    bookConv = '';
+    if (chip) chip.remove();
+    if (e && e.code !== 'stale') toast(L('책자 그림을 만들다 멈췄어요. 다시 열면 이어서 해요.', 'Paused preparing the fast view. It will resume next time.'), true);
+  }
+}
+function driveIdOf(u) { const m = String(u || '').match(/\/d\/([\w-]{20,})|[?&]id=([\w-]{20,})/); return m ? (m[1] || m[2]) : ''; }
 // 안내책자 PDF 저장: 폰은 공유 시트(「파일에 저장」 등), 컴퓨터는 바로 내려받기
 async function downloadBook(i, btn) {
   const b = ((S.app && S.app.books) || [])[i]; if (!b) return;
   const label = btn.innerHTML;
   btn.disabled = true; btn.innerHTML = '<span class="spin"></span>';
   try {
-    const r = await getBook(i, p => { btn.innerHTML = `<span class="spin"></span> ${Math.round(p * 100)}%`; });
+    // 폰에 받아 둔 PDF가 없으면 구글 드라이브에서 바로 내려받기 (큰 파일도 빠름)
+    const info = store.get('os.doc.b' + i, null), cached = info && await bookCached(info.key);
+    const did = driveIdOf(b.u);
+    if (!cached && did) { window.open(`https://drive.google.com/uc?export=download&id=${did}`, '_blank'); return; }
+    const r = cached ? Object.assign({ buf: cached }, info) : await getBook(i, p => { btn.innerHTML = `<span class="spin"></span> ${Math.round(p * 100)}%`; });
     if (r.ext) { window.open(b.u, '_blank'); return; }
     let name = (r.name || b.n || 'ONE SPIRIT 2027 안내책자').replace(/[\\/:*?"<>|]+/g, ' ').trim();
     if (!/\.pdf$/i.test(name)) name += '.pdf';
@@ -1821,6 +1853,17 @@ async function downloadBook(i, btn) {
 async function openBook(box, i, want) {
   const load = $('.bk-load', box), msg = $('.bk-msg', box), bar = $('.bk-bar i', box);
   try {
+    // 쪽 그림이 준비돼 있으면 PDF를 받지 않고 그림으로 바로 보여 줌
+    let meta = null;
+    try { meta = await api('book', { i, meta: true }, { timeout: 60000 }); } catch (e) {}
+    if (bookKey !== want || !box.isConnected) return;
+    if (meta && meta.pg) {
+      markBookSeen(S.app.books[i].u, meta.id + '-' + meta.mod);
+      if (load) load.remove();
+      pagerInit(box, { numPages: meta.pg.n, imgs: meta.pg.ids }, { width: (meta.pg.r || 0.707) * 1000, height: 1000 });
+      return;
+    }
+    if (meta && meta.size > 8e6) msg.textContent = L(`책자 파일이 커서(${Math.round(meta.size / 1e6)}MB) 처음 한 번은 오래 걸려요…`, `Large file (${Math.round(meta.size / 1e6)}MB), first load takes a while…`);
     const r = await getBook(i, p => { msg.textContent = L(`안내책자 받는 중… ${Math.round(p * 100)}%`, `Downloading… ${Math.round(p * 100)}%`); bar.style.width = Math.round(p * 100) + '%'; });
     if (bookKey !== want || !box.isConnected) return;
     markBookSeen(S.app.books[i].u, r.ext ? 'ext' : r.key);
@@ -1831,6 +1874,8 @@ async function openBook(box, i, want) {
       return;
     }
     await showPdf(box, r.buf, () => bookKey === want && box.isConnected, { pager: true });
+    // 관리자 · 진행팀 폰에서 한 번: 쪽마다 그림으로 바꿔 올려 두면 다른 스텝은 빠르게 봄
+    if ((isAdmin() || canPlan()) && box._doc && !box._doc.imgs) convertBook(i, r.key, box._doc, (meta && meta.pgPart && meta.pgPart.got) || [], box);
   } catch (e) {
     if (!box.isConnected) return;
     load.innerHTML = `<div class="bk-msg">${esc(e.message || String(e))}</div><button class="btn sec sm" style="margin-top:12px">${L('다시 시도', 'Retry')}</button>`;
@@ -1899,6 +1944,17 @@ function viewerUi(box, opt) {
   return ui;
 }
 async function renderPage(doc, p, el) {
+  if (doc.imgs) {   // 미리 만들어 둔 쪽 그림 (화면 크기에 맞는 크기로 받음)
+    const w = Math.min(2400, Math.round(el.clientWidth * Math.min(window.devicePixelRatio || 1, 2) * 1.15)) || 1200;
+    if ((el._rw || 0) >= w) return;
+    el._rw = w;
+    const img = new Image();
+    img.alt = L(`${p}쪽`, `Page ${p}`); img.draggable = false; img.decoding = 'async'; img.referrerPolicy = 'no-referrer';
+    img.src = imgUrl(doc.imgs[p - 1], Math.ceil(w / 100) * 100);
+    await img.decode().catch(() => {});
+    el.innerHTML = ''; el.appendChild(img);
+    return;
+  }
   const page = await doc.getPage(p);
   const w = Math.min(3200, Math.round(el.clientWidth * Math.min(window.devicePixelRatio || 1, 2) * 1.3)) || 1200;
   el._rw = w;
