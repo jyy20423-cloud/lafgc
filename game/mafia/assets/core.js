@@ -417,14 +417,13 @@
   stars();
 
   /* ── 효과음 ── */
-  var SND_BASE = 'https://cdn.creativeclaw.co/u/bd83ae96/audio/';
-  var SND = { night: '7c2a3664-dd2f-4930-a0ef-36df667f66fa', day: 'd1bf3636-4b92-4e99-a73c-a2af9616c2a0', flip: 'e80015de-11f4-4863-bf74-60a349abe31e',
-    death: 'c3a6707a-e733-46bb-ac31-7b6e6959504d', vote: 'fa8a3529-2595-46a7-b121-3237bc6d6c82', reveal: '7eb6b273-9c7e-42f7-84fe-0d186ceb9014', win: '1dee72bd-39d1-4371-940d-5b36b23c2399' };
+  var SND_BASE = ART.replace(/art\/$/, 'sfx/');
+  var SND = { night: 'night', day: 'day', flip: 'flip', death: 'death', vote: 'vote', reveal: 'reveal', win: 'win' };
   var sndCache = {}, sndUnlocked = false, sndMuted = LS.get('mute') === '1', sndOnly = null;
   function sndGet(n) { if (!sndCache[n]) { var a = new Audio(SND_BASE + SND[n] + '.mp3'); a.preload = 'auto'; sndCache[n] = a; } return sndCache[n]; }
   function sfx(n) {
     if (sndMuted || !SND[n] || (sndOnly && sndOnly.indexOf(n) < 0)) return;
-    try { var a = sndGet(n); a.currentTime = 0; a.volume = n === 'flip' ? .6 : .9; var p = a.play(); if (p && p.catch) p.catch(function () {}); } catch (e) {}
+    try { var a = sndGet(n); a.currentTime = 0; a.volume = n === 'flip' ? .7 : .85; var p = a.play(); if (p && p.catch) p.catch(function () {}); } catch (e) {}
   }
   function sndButtons() { Array.prototype.forEach.call(document.querySelectorAll('[data-snd]'), function (b) { b.textContent = sndMuted ? '🔇' : (sndUnlocked ? '🔊' : '🔈'); b.setAttribute('aria-label', t(sndMuted ? 'snd.off' : 'snd.on')); b.title = t(sndMuted ? 'snd.off' : (sndUnlocked ? 'snd.on' : 'snd.enable')); }); }
   function initSound(only) {
