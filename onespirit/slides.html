@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>ONE SPIRIT 2027 · 사진 미션</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+/* 사진 미션 슬라이드 — Yodeck 등 TV 화면용 (16:9 기준, 화면 크기에 맞춰 늘어남) */
+:root{--brand:#5B5BF0;--gold:#FFC93C;--u:min(1vw,1.778vh)}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#07081A;color:#fff;overflow:hidden;cursor:none;
+  font-family:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;word-break:keep-all;-webkit-font-smoothing:antialiased}
+.stage{position:fixed;inset:0}
+.slide{position:absolute;inset:0;opacity:0;transition:opacity 1.2s ease}
+.slide.on{opacity:1}
+.slide .bg{position:absolute;inset:-6%;background-size:cover;background-position:center;filter:blur(calc(var(--u)*4)) brightness(.45) saturate(1.2);transform:scale(1.05)}
+.slide .ph{position:absolute;inset:0;bottom:calc(var(--u)*15);background-size:contain;background-repeat:no-repeat;background-position:center;transform:scale(1.0);transition:transform 9s ease-out}
+.slide.on .ph{transform:scale(1.035)}
+.cap{position:absolute;left:0;right:0;bottom:0;padding:calc(var(--u)*7) calc(var(--u)*4) calc(var(--u)*3);
+  background:linear-gradient(to top,rgba(7,8,26,.96) 0%,rgba(7,8,26,.86) 55%,rgba(7,8,26,0) 100%);display:flex;align-items:flex-end;gap:calc(var(--u)*2.4)}
+.gchip{flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:calc(var(--u)*11);height:calc(var(--u)*11);padding:0 calc(var(--u)*1.4);border-radius:calc(var(--u)*2.6);background:var(--brand);box-shadow:0 calc(var(--u)*.6) calc(var(--u)*2.4) rgba(91,91,240,.45)}
+.gchip b{font-size:calc(var(--u)*4.6);font-weight:900;line-height:1;letter-spacing:-.03em}
+.gchip span{font-size:calc(var(--u)*1.25);font-weight:700;opacity:.85;margin-top:calc(var(--u)*.5);max-width:calc(var(--u)*16);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mt{flex:1;min-width:0}
+.mt .sec{font-size:calc(var(--u)*1.25);font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);margin-bottom:calc(var(--u)*.7)}
+.mt h1{font-size:calc(var(--u)*3.4);font-weight:800;line-height:1.22;letter-spacing:-.02em}
+.mt p{font-size:calc(var(--u)*1.7);font-weight:500;color:rgba(255,255,255,.72);margin-top:calc(var(--u)*.6);line-height:1.3}
+.pts{flex:none;text-align:right}
+.pts b{display:block;font-size:calc(var(--u)*4.4);font-weight:900;color:var(--gold);line-height:1;font-variant-numeric:tabular-nums}
+.pts span{font-size:calc(var(--u)*1.3);font-weight:700;color:rgba(255,255,255,.7);letter-spacing:.08em}
+.new{position:absolute;top:calc(var(--u)*3);right:calc(var(--u)*3.4);background:#FF4D6D;color:#fff;font-weight:900;font-size:calc(var(--u)*1.4);letter-spacing:.12em;padding:calc(var(--u)*.6) calc(var(--u)*1.4);border-radius:99px;box-shadow:0 calc(var(--u)*.4) calc(var(--u)*1.6) rgba(255,77,109,.5)}
+.brand{position:fixed;top:calc(var(--u)*2.6);left:calc(var(--u)*3.4);z-index:5;display:flex;align-items:center;gap:calc(var(--u)*1.2);
+  font-size:calc(var(--u)*1.35);font-weight:800;letter-spacing:.2em;text-shadow:0 2px 10px rgba(0,0,0,.6)}
+.brand i{width:calc(var(--u)*.9);height:calc(var(--u)*.9);border-radius:50%;background:var(--gold);box-shadow:0 0 calc(var(--u)*1.2) var(--gold)}
+.brand em{font-style:normal;font-weight:600;opacity:.7}
+.prog{position:fixed;left:0;bottom:0;height:calc(var(--u)*.45);background:var(--gold);width:0;z-index:6}
+.prog.run{transition:width linear}
+/* 점수판 · 안내 화면 */
+.board,.idle{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;padding:calc(var(--u)*7) calc(var(--u)*9);
+  background:radial-gradient(120% 90% at 20% 0%,#24206B 0%,#0B0D24 55%,#07081A 100%)}
+.board h2,.idle h2{font-size:calc(var(--u)*4.4);font-weight:900;letter-spacing:-.02em;margin-bottom:calc(var(--u)*.6)}
+.board .sub,.idle .sub{font-size:calc(var(--u)*1.6);color:rgba(255,255,255,.65);margin-bottom:calc(var(--u)*4);font-weight:600}
+.row{display:flex;align-items:center;gap:calc(var(--u)*2.2);margin:calc(var(--u)*1.1) 0}
+.row .rk{flex:none;width:calc(var(--u)*6);height:calc(var(--u)*6);border-radius:calc(var(--u)*1.6);display:grid;place-items:center;font-size:calc(var(--u)*2.8);font-weight:900;background:rgba(255,255,255,.1)}
+.row.r1 .rk{background:#FFD54A;color:#4A3600}.row.r2 .rk{background:#D7DCE6;color:#2B3140}.row.r3 .rk{background:#F0B98A;color:#4D280B}
+.row .nm{flex:none;width:calc(var(--u)*24);font-size:calc(var(--u)*2.6);font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .nm small{font-size:calc(var(--u)*1.6);font-weight:600;opacity:.65;margin-left:calc(var(--u)*.8)}
+.row .tr{flex:1;height:calc(var(--u)*3.2);border-radius:calc(var(--u)*1.6);background:rgba(255,255,255,.08);overflow:hidden}
+.row .tr i{display:block;height:100%;border-radius:calc(var(--u)*1.6);background:linear-gradient(90deg,#5B5BF0,#8B7BFF);width:0;transition:width 1.6s cubic-bezier(.2,.8,.2,1)}
+.row.r1 .tr i{background:linear-gradient(90deg,#F5A300,#FFD54A)}
+.row .sc{flex:none;width:calc(var(--u)*12);text-align:right;font-size:calc(var(--u)*3.6);font-weight:900;font-variant-numeric:tabular-nums}
+.row .sc small{font-size:calc(var(--u)*1.5);font-weight:700;opacity:.65;margin-left:calc(var(--u)*.4)}
+.idle ol{list-style:none;columns:2;column-gap:calc(var(--u)*5)}
+.idle li{break-inside:avoid;display:flex;gap:calc(var(--u)*1.2);align-items:baseline;font-size:calc(var(--u)*1.8);font-weight:700;margin-bottom:calc(var(--u)*1.4);line-height:1.35}
+.idle li b{flex:none;color:var(--gold);font-size:calc(var(--u)*1.6)}
+.idle li span{flex:1}
+.idle li em{flex:none;font-style:normal;color:rgba(255,255,255,.6);font-size:calc(var(--u)*1.5)}
+.msg{position:fixed;inset:0;display:grid;place-items:center;text-align:center;font-size:calc(var(--u)*2.2);font-weight:700;color:rgba(255,255,255,.75);padding:10%}
+</style>
+</head>
+<body>
+<div class="brand"><i></i>ONE SPIRIT 2027 <em>· PHOTO MISSION</em></div>
+<div class="stage" id="stage"></div>
+<div class="prog" id="prog"></div>
+<script src="config.js?v=1"></script>
+<script>
+(() => {
+  const P = new URLSearchParams(location.search);
+  const KEY = P.get('k') || '', SCORE = P.get('score') === '1', SEC = Math.max(4, Number(P.get('sec')) || 8), EVERY = Math.max(3, Number(P.get('every')) || 6);
+  const stage = document.getElementById('stage'), prog = document.getElementById('prog');
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const url = (id, w) => `https://lh3.googleusercontent.com/d/${encodeURIComponent(id)}=w${w || 1920}`;
+  let items = [], board = [], seen = new Set(), queue = [], order = [], pos = 0, shown = 0, timer = 0, first = true, ver = '';
+
+  async function load() {
+    try {
+      const r = await fetch(window.OS_API, { method: 'POST', body: JSON.stringify({ a: 'slides', k: KEY }), redirect: 'follow', cache: 'no-store' });
+      const j = await r.json();
+      if (!j.ok) { if (j.code === 'key') msg('슬라이드 주소가 올바르지 않습니다.<br>스텝 앱의 조 → 점수판에서 주소를 다시 복사해 주세요.'); return; }
+      board = j.board || [];
+      const fresh = (j.items || []).filter(x => !seen.has(x.i));
+      // 처음 불러온 목록은 순서대로, 그 뒤에 새로 올라온 사진은 바로 다음에 보여 줌
+      if (!first) fresh.forEach(x => queue.push(x));
+      items = j.items || [];
+      items.forEach(x => seen.add(x.i));
+      const ids = new Set(items.map(x => x.i));
+      order = order.filter(x => ids.has(x.i)); queue = queue.filter(x => ids.has(x.i));
+      if (first) { order = items.slice().reverse(); first = false; next(); }
+      else if (!order.length && items.length) { order = items.slice().reverse(); }
+    } catch (e) { if (first) setTimeout(load, 5000); }
+  }
+  function msg(h) { stage.innerHTML = `<div class="msg">${h}</div>`; }
+  function pick() {
+    if (queue.length) return { t: 'ph', x: queue.shift() };
+    if (SCORE && board.length && shown > 0 && shown % EVERY === 0) { shown++; return { t: 'board' }; }
+    if (!items.length) return { t: SCORE && board.some(b => b.p) ? 'board' : 'idle' };
+    if (!order.length) order = items.slice().reverse();
+    if (pos >= order.length) pos = 0;
+    return { t: 'ph', x: order[pos++] };
+  }
+  function next() {
+    clearTimeout(timer);
+    const s = pick();
+    if (s.t === 'ph') {
+      const im = new Image();
+      let done = false;
+      const go = ok => { if (done) return; done = true; if (!ok) { timer = setTimeout(next, 300); return; } show(photoHtml(s.x), SEC); shown++; };
+      im.onload = () => go(true); im.onerror = () => go(false);
+      im.referrerPolicy = 'no-referrer'; im.src = url(s.x.ph, 1920);
+      setTimeout(() => go(im.complete && im.naturalWidth > 0), 12000);
+    } else if (s.t === 'board') show(boardHtml(), Math.max(10, SEC + 2), true);
+    else show(idleHtml(), 15);
+  }
+  function show(html, secs, anim) {
+    const el = document.createElement('div');
+    el.className = 'slide'; el.innerHTML = html;
+    stage.appendChild(el);
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      el.classList.add('on');
+      if (anim) el.querySelectorAll('.tr i').forEach(i => i.style.width = i.dataset.w);
+    }));
+    const old = Array.from(stage.children).filter(c => c !== el);
+    setTimeout(() => old.forEach(o => o.remove()), 1400);
+    prog.classList.remove('run'); prog.style.transitionDuration = '0s'; prog.style.width = '0';
+    requestAnimationFrame(() => requestAnimationFrame(() => { prog.classList.add('run'); prog.style.transitionDuration = secs + 's'; prog.style.width = '100%'; }));
+    timer = setTimeout(next, secs * 1000);
+  }
+  function photoHtml(x) {
+    const u = url(x.ph, 1920), isNew = Date.now() - x.t < 15 * 60000;
+    const pt = x.pt ? `<div class="pts"><b>${esc(x.pt)}</b><span>POINTS</span></div>` : '';
+    return `<div class="bg" style="background-image:url('${u}')"></div><div class="ph" style="background-image:url('${u}')"></div>
+      ${isNew ? '<div class="new">NEW</div>' : ''}
+      <div class="cap"><div class="gchip"><b>${esc(x.g)}조</b>${x.gn ? `<span>${esc(x.gn)}</span>` : ''}</div>
+        <div class="mt"><div class="sec">MISSION ${esc(x.m)} · ${esc(x.sec || '')}</div><h1>${esc(x.ko)}</h1>${x.en ? `<p>${esc(x.en)}</p>` : ''}</div>${pt}</div>`;
+  }
+  function boardHtml() {
+    const rows = board.slice().sort((a, b) => b.p - a.p || a.g - b.g), max = Math.max(1, ...rows.map(r => r.p));
+    let rank = 0, last = null;
+    return `<div class="board"><h2>조별 점수</h2><div class="sub">SCOREBOARD · 사진 미션</div>
+      ${rows.map((r, i) => { if (r.p !== last) { rank = i + 1; last = r.p; } return `<div class="row r${rank}"><div class="rk">${rank}</div><div class="nm">${esc(r.g)}조${r.gn ? `<small>${esc(r.gn)}</small>` : ''}</div><div class="tr"><i data-w="${Math.max(2, Math.round(r.p / max * 100))}%"></i></div><div class="sc">${r.p}<small>점</small></div></div>`; }).join('')}</div>`;
+  }
+  function idleHtml() {
+    return `<div class="idle"><h2>사진 미션</h2><div class="sub">조별로 찍은 미션 사진이 여기에 올라와요 · Mission photos will appear here</div></div>`;
+  }
+  if (!window.OS_API) { msg('서버 주소(config.js)가 없습니다.'); return; }
+  if (!KEY) { msg('슬라이드 주소에 키(k=…)가 없습니다.'); return; }
+  load();
+  setInterval(load, 20000);
+  // 하루 종일 켜 두어도 가볍게: 6시간마다 새로 고침
+  setTimeout(() => location.reload(), 6 * 3600 * 1000);
+})();
+</script>
+</body>
+</html>

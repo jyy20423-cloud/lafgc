@@ -3,7 +3,7 @@
 (() => {
 'use strict';
 
-const VERSION = '2026.12.11c';
+const VERSION = '2026.12.15a';
 const FB = 'https://www.gstatic.com/firebasejs/10.14.1/';
 const LS = { auth: 'os.auth', lang: 'os.lang', read: 'os.read', cache: 'os.cache', ptok: 'os.ptok' };
 const WD = { ko: ['주일', '월', '화', '수', '목', '금', '토'], en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] };
@@ -43,6 +43,9 @@ const IC = {
   trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/>',
   clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
   pin: '<path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11Z"/><circle cx="12" cy="10" r="2.3"/>',
+  trophy: '<path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a2.5 2.5 0 0 0 3 4M16 6h3a2.5 2.5 0 0 1-3 4M12 13v4M8.5 20h7M9.5 17h5"/>',
+  flag: '<path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/>',
+  camera: '<path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.6l1.4-2h5l1.4 2h1.6A2.5 2.5 0 0 1 20 8.5v8a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5z"/><circle cx="12" cy="12.3" r="3.4"/>',
   team: '<circle cx="12" cy="8" r="3.3"/><path d="M5.5 20c.6-3.5 3.3-5.8 6.5-5.8s5.9 2.3 6.5 5.8"/>',
   refresh: '<path d="M20 11a8 8 0 0 0-14.8-3.6M4 4v4h4M4 13a8 8 0 0 0 14.8 3.6M20 20v-4h-4"/>',
   out: '<path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M10 8l-4 4 4 4M6 12h10"/>',
@@ -270,13 +273,13 @@ function saveCache() {
   saveT = setTimeout(() => {
     const msgs = {};
     Object.keys(S.msgs).forEach(c => { msgs[c] = S.msgs[c].slice(-120); });
-    store.set(cacheKey(), { meta: S.meta, tasks: S.tasks, msgs, notes: S.notes, rd: S.rd, vers: S.vers, at: Date.now() });
+    store.set(cacheKey(), { meta: S.meta, tasks: S.tasks, msgs, notes: S.notes, rd: S.rd, grp: S.grp, vers: S.vers, at: Date.now() });
   }, 600);
 }
 function loadCache() {
   const c = store.get(cacheKey(), null);
   if (!c) return false;
-  S.meta = c.meta; S.app = c.meta && c.meta.app; S.tasks = c.tasks || []; S.msgs = c.msgs || {}; S.notes = c.notes || []; S.rd = c.rd || {}; S.vers = c.rd ? (c.vers || {}) : Object.assign({}, c.vers || {}, { r: 0 });
+  S.meta = c.meta; S.app = c.meta && c.meta.app; S.tasks = c.tasks || []; S.msgs = c.msgs || {}; S.notes = c.notes || []; S.rd = c.rd || {}; S.grp = c.grp || null; S.vers = Object.assign({}, c.vers || {}, c.rd ? {} : { r: 0 }, c.grp ? {} : { g: 0 });
   return true;
 }
 
@@ -320,10 +323,12 @@ function apply(r) {
   if (r.notes) { S.notes = r.notes; noteCh = true; seenNotesInit(); }
   if (r.msgs && r.msgs.length) msgCh = mergeMsgs(r.msgs);
   const rdCh = !!r.rd && applyRd(r.rd);
+  const grpCh = !!r.grp; if (grpCh) S.grp = r.grp;
   if (r.v) S.vers = r.v;
-  if (metaCh || taskCh || msgCh || noteCh || rdCh) {
+  if (metaCh || taskCh || msgCh || noteCh || rdCh || grpCh) {
     saveCache();
     refresh({ meta: metaCh, tasks: taskCh, msgs: msgCh || rdCh, notes: noteCh });
+    if (grpCh && S.tab === 'groups' && !metaCh) renderView(false);
   }
 }
 function mergeMsgs(list) {
@@ -572,6 +577,7 @@ const TABS = [
   ['chat', 'chat', () => L('채팅', 'Chat')],
   ['tasks', 'tasks', () => L('할 일', 'Tasks')],
   ['schedule', 'cal', () => L('일정', 'Schedule')],
+  ['groups', 'flag', () => L('조', 'Groups')],
   ['notes', 'note', () => L('회의록', 'Minutes')],
   ['book', 'book', () => L('안내책자', 'Guide')],
   ['staff', 'users', () => L('스텝', 'Staff')],
@@ -723,6 +729,7 @@ function renderView(fresh) {
   if (t === 'chat') vChat();
   else if (t === 'tasks') vTasks();
   else if (t === 'schedule') vSched();
+  else if (t === 'groups') vGroups();
   else if (t === 'staff') vStaff(fresh);
   else if (t === 'notes') { bookKey = ''; if (S.note) vNote(S.note); else vNotes(); }
   else if (t === 'book') vBook(fresh);
@@ -1418,6 +1425,149 @@ function openTask(id) {
 }
 
 /* ───────── 일정 ───────── */
+/* ───────── 조 · 사진 미션 · 점수판 ───────── */
+const SECS = { '수련회 기간 내내': 'Throughout the retreat', '유니버설 스튜디오': 'At Universal Studios' };
+let gUp = {};   // 올리는 중인 미션: { '1|3': '1/3' }
+function grpOf(no) { return ((S.grp && S.grp.groups) || []).find(g => g.no === String(no)); }
+function gPhotos(g, m) { return ((S.grp && S.grp.photos) || []).filter(p => p.g === String(g) && (m == null || p.m === String(m))).sort((a, b) => b.t - a.t); }
+function gScore(g, m) { const x = ((S.grp && S.grp.scores) || []).find(s => s.g === String(g) && s.m === String(m)); return x ? x.p : null; }
+function gTotal(g) { return ((S.grp && S.grp.scores) || []).filter(s => s.g === String(g)).reduce((a, s) => a + s.p, 0); }
+function gDone(g) { const ms = (S.grp && S.grp.missions) || []; return ms.filter(m => gPhotos(g, m.id).length).length; }
+function gLabel(g) { return `${g.no}${L('조', '')}`; }
+function ptText(m) { if (!m.pt) return L('점수 미정', 'TBD'); return m.note ? L(`${m.pt}점씩`, `${m.pt} pts each`) : L(`${m.pt}점`, `${m.pt} pts`); }
+function vGroups() {
+  header(L('조', 'Groups'));
+  const v = $('#view');
+  if (!S.grp) { v.innerHTML = `<div class="empty"><span class="spin"></span></div>`; return; }
+  const gs = S.grp.groups || [];
+  if (S.gsel == null) {
+    const mine = gs.find(g => g.t && tok(g.t.replace(/\s+/g, ' ')).some(x => x === me() || x.split(' ')[0] === me().split(' ')[0]));
+    S.gsel = store.get('os.gsel', '') || (mine ? mine.no : 'board');
+  }
+  if (S.gsel !== 'board' && !grpOf(S.gsel)) S.gsel = 'board';
+  const keep = v.scrollTop, same = v._gsel === S.gsel;
+  v.innerHTML = `<div class="wrap grp"><div class="fchips gsel"><button data-g="board" class="${S.gsel === 'board' ? 'on' : ''}">${ic('trophy')} ${L('점수판', 'Scores')}</button>${gs.map(g => `<button data-g="${esc(g.no)}" class="${S.gsel === g.no ? 'on' : ''}">${esc(gLabel(g))}</button>`).join('')}</div>
+    ${S.gsel === 'board' ? boardHtml() : groupHtml(grpOf(S.gsel))}</div>`;
+  v.scrollTop = same ? keep : 0; v._gsel = S.gsel;
+  $$('[data-g]', v).forEach(b => b.onclick = () => { S.gsel = b.dataset.g; store.set('os.gsel', S.gsel); vGroups(); });
+  if (S.gsel === 'board') wireBoard(v); else wireGroup(v, grpOf(S.gsel));
+}
+function boardHtml() {
+  const gs = S.grp.groups || [], ms = S.grp.missions || [];
+  const rows = gs.map(g => ({ g, p: gTotal(g.no), d: gDone(g.no), n: gPhotos(g.no).length })).sort((a, b) => b.p - a.p || a.g.no - b.g.no);
+  const max = Math.max(1, ...rows.map(r => r.p));
+  let rank = 0, last = null;
+  const sk = S.meta && S.meta.me && S.meta.me.sk;
+  return `<div class="brd">${rows.map((r, i) => { if (r.p !== last) { rank = i + 1; last = r.p; } return `<button class="brow card" data-go="${esc(r.g.no)}">
+      <span class="rk r${rank}">${rank}</span>
+      <div class="bi"><b>${esc(gLabel(r.g))}${r.g.n ? ` · ${esc(r.g.n)}` : ''}</b><span>${r.g.t ? esc(r.g.t) + ' · ' : ''}${L(`미션 ${r.d}/${ms.length} · 사진 ${r.n}장`, `${r.d}/${ms.length} missions · ${r.n} photos`)}</span>
+        <i class="gbar"><i style="width:${Math.round(r.p / max * 100)}%"></i></i></div>
+      <span class="tp">${r.p}<small>${L('점', 'pts')}</small></span></button>`; }).join('')}</div>
+    <h3 class="sec-h">${L('미션별 점수', 'Points by mission')}</h3>
+    <div class="card bt-wrap"><table class="bt"><thead><tr><th>${L('미션', 'Mission')}</th>${gs.map(g => `<th>${esc(gLabel(g))}</th>`).join('')}</tr></thead><tbody>
+      ${ms.map(m => `<tr><td><b>${esc(m.id)}</b> ${esc(trPlain(m.ko))}</td>${gs.map(g => { const p = gScore(g.no, m.id), n = gPhotos(g.no, m.id).length; return `<td class="${p != null ? 'got' : n ? 'ph' : ''}">${p != null ? p : n ? ic('camera') : '·'}</td>`; }).join('')}</tr>`).join('')}
+      <tr class="sum"><td>${L('합계', 'Total')}</td>${gs.map(g => `<td>${gTotal(g.no)}</td>`).join('')}</tr></tbody></table></div>
+    <p class="hint">${ic('camera')} ${L('사진은 올렸지만 아직 점수를 안 준 미션', 'Photo uploaded, not scored yet')}</p>
+    ${sk ? `<div class="card sl-card"><b>${L('사진 슬라이드 (Yodeck)', 'Photo slides (Yodeck)')}</b><p>${L('올라온 미션 사진이 조 이름 · 미션과 함께 자동으로 넘어가요. Yodeck에 「웹 페이지」로 이 주소를 넣으세요.', 'Mission photos play automatically. Add this address to Yodeck as a web page.')}</p>
+      <div class="act"><button class="btn sec sm" data-sl="1">${ic('ext')} ${L('열어 보기', 'Open')}</button><button class="btn sec sm" data-sl="2">${ic('copy')} ${L('주소 복사', 'Copy link')}</button><button class="btn sec sm" data-sl="3">${ic('trophy')} ${L('점수판 포함 주소', 'With scores')}</button></div></div>` : ''}`;
+}
+function slideUrl(score) { const k = S.meta.me.sk; return new URL('slides.html?k=' + encodeURIComponent(k) + (score ? '&score=1' : ''), location.href).href; }
+function wireBoard(v) {
+  $$('[data-go]', v).forEach(b => b.onclick = () => { S.gsel = b.dataset.go; store.set('os.gsel', S.gsel); vGroups(); });
+  $$('[data-sl]', v).forEach(b => b.onclick = async () => {
+    const t = b.dataset.sl;
+    if (t === '1') { window.open(slideUrl(false), '_blank'); return; }
+    try { await navigator.clipboard.writeText(slideUrl(t === '3')); toast(L('주소를 복사했어요', 'Link copied')); } catch (e) { prompt('', slideUrl(t === '3')); }
+  });
+}
+function groupHtml(g) {
+  const ms = S.grp.missions || [], code = S.scoreCode;
+  const secs = []; ms.forEach(m => { if (!secs.includes(m.sec)) secs.push(m.sec); });
+  const canDel = p => p.u === me() || isAdmin() || canPlan();
+  return `<div class="card gi">
+      <div class="gh"><span class="gno">${esc(gLabel(g))}</span><div class="gn"><b>${g.n ? esc(g.n) : `<em>${L('조 이름 미정', 'Name TBD')}</em>`}</b><span>${ic('team')} ${L('담당 교사', 'Leader')} · ${g.t ? esc(g.t) : `<em>${L('미정', 'TBD')}</em>`}</span></div>
+        ${canPlan() ? `<button class="btn sec sm" data-ged>${ic('edit')} ${L('고치기', 'Edit')}</button>` : ''}</div>
+      <div class="gm-h">${L('조원', 'Members')} <b>${g.mb.length || ''}</b></div>
+      ${g.mb.length ? `<div class="gm">${g.mb.map(x => `<div class="gmr">${avatar(x.n, 'sm')}<div><b>${esc(x.n)}</b><span>${x.c ? esc(x.c) : '&nbsp;'}</span></div></div>`).join('')}</div>`
+        : `<div class="gm-empty">${L('아직 조원이 정해지지 않았어요. 이름과 교회가 여기 들어가요.', 'Members not set yet. Names and churches will appear here.')}</div>`}
+    </div>
+    <div class="gsum card"><div><span>${L('점수', 'Score')}</span><b>${gTotal(g.no)}<small>${L('점', 'pts')}</small></b></div><div><span>${L('미션', 'Missions')}</span><b>${gDone(g.no)}<small>/ ${ms.length}</small></b></div><div><span>${L('사진', 'Photos')}</span><b>${gPhotos(g.no).length}<small>${L('장', '')}</small></b></div>
+      <button class="btn ${code ? 'pri' : 'sec'} sm" data-score>${ic(code ? 'check' : 'lock')} ${code ? L('점수 주는 중', 'Scoring on') : L('점수 주기', 'Give points')}</button></div>
+    ${secs.map(sec => `<h3 class="sec-h">${esc(sec)}${SECS[sec] ? `<small>${SECS[sec]}</small>` : ''}</h3>
+      <div class="mis">${ms.filter(m => m.sec === sec).map(m => { const ph = gPhotos(g.no, m.id), sc = gScore(g.no, m.id), up = gUp[g.no + '|' + m.id];
+        return `<div class="card mi${ph.length ? ' has' : ''}" data-m="${esc(m.id)}">
+        <div class="mh"><span class="no">${esc(m.id)}</span><div class="mt"><b>${esc(trPlain(m.ko))}</b>${m.en ? `<small>${esc(m.en)}</small>` : ''}${m.note ? `<em>${esc(m.note)}</em>` : ''}</div><span class="pt">${esc(ptText(m))}</span></div>
+        <div class="ths">${ph.map(p => `<div class="th">${imgTag(p.ph, 'gth', 360)}${canDel(p) ? `<button class="tx" data-pdel="${esc(p.i)}" aria-label="${L('사진 지우기', 'Delete photo')}">${ic('x')}</button>` : ''}</div>`).join('')}
+          <button class="th up" data-up ${up ? 'disabled' : ''}>${up ? `<span class="spin"></span><small>${esc(up)}</small>` : `${ic('camera')}<small>${L('사진 올리기', 'Add photo')}</small>`}</button></div>
+        ${code ? `<div class="sc"><span>${L('점수', 'Points')}</span><input class="inp" type="number" inputmode="numeric" data-sv value="${sc != null ? sc : ''}" placeholder="${m.pt && !m.note && ph.length ? m.pt : ''}"><button class="btn pri sm" data-ss>${L('저장', 'Save')}</button></div>`
+          : sc != null ? `<div class="got">${ic('check')} ${sc}${L('점', ' pts')}</div>` : ''}
+      </div>`; }).join('')}</div>`).join('')}
+    <input type="file" accept="image/*" multiple hidden id="gF">`;
+}
+function wireGroup(v, g) {
+  const ed = $('[data-ged]', v); if (ed) ed.onclick = () => openGroupEdit(g);
+  $('[data-score]', v).onclick = () => { if (S.scoreCode) { S.scoreCode = ''; vGroups(); } else askScoreCode(); };
+  const f = $('#gF', v); let cur = null;
+  $$('[data-up]', v).forEach(b => b.onclick = () => { cur = b.closest('[data-m]').dataset.m; f.value = ''; f.click(); });
+  f.onchange = () => { const files = Array.from(f.files || []); if (files.length && cur) uploadMission(g.no, cur, files); };
+  $$('.gth', v).forEach(im => im.onclick = () => viewer(im.dataset.img));
+  $$('[data-pdel]', v).forEach(b => b.onclick = async e => {
+    e.stopPropagation();
+    if (!(await ask(L('이 사진을 지울까요?', 'Delete this photo?'), L('슬라이드에서도 빠져요.', 'It will also leave the slideshow.'), L('지우기', 'Delete'), true))) return;
+    try { S.grp = (await api('gph_del', { id: b.dataset.pdel })).grp; saveCache(); vGroups(); toast(L('지웠어요', 'Deleted')); } catch (err) { toast(err.message, true); }
+  });
+  $$('[data-ss]', v).forEach(b => b.onclick = async () => {
+    const box = b.closest('[data-m]'), inp = $('[data-sv]', box), m = box.dataset.m;
+    const val = inp.value.trim() === '' && inp.placeholder ? inp.placeholder : inp.value.trim();
+    b.disabled = true; b.innerHTML = '<span class="spin"></span>';
+    try { S.grp = (await api('score_set', { g: g.no, m, p: val, code: S.scoreCode })).grp; saveCache(); vGroups(); toast(val === '' ? L('점수를 지웠어요', 'Points cleared') : L(`${gLabel(g)}에 ${val}점`, `${val} pts to ${gLabel(g)}`)); }
+    catch (err) { toast(err.message, true); if (err.code === 'code') { S.scoreCode = ''; vGroups(); } else { b.disabled = false; b.textContent = L('저장', 'Save'); } }
+  });
+}
+async function uploadMission(g, m, files) {
+  const key = g + '|' + m;
+  for (let i = 0; i < files.length; i++) {
+    gUp[key] = `${i + 1}/${files.length}`; if (S.tab === 'groups') vGroups();
+    try { const data = await resize(files[i], 1800); S.grp = (await api('gph_add', { g, m, img: data }, { timeout: 90000 })).grp; saveCache(); }
+    catch (err) { toast(err.message || L('사진을 올리지 못했어요', 'Upload failed'), true); }
+  }
+  delete gUp[key];
+  if (S.tab === 'groups') vGroups();
+  toast(L(`사진 ${files.length}장을 올렸어요`, `Uploaded ${files.length} photo(s)`));
+}
+function askScoreCode() {
+  const pn = openSheet({
+    title: L('점수 주기', 'Give points'),
+    body: `<p style="margin:0 0 10px;color:var(--ink2);font-size:14px;line-height:1.6;word-break:keep-all">${L('점수 입력 코드를 넣으면 미션마다 점수를 줄 수 있어요. 앱을 닫으면 다시 잠겨요.', 'Enter the scoring code to give points. It locks again when you close the app.')}</p>
+      <input class="inp" id="scC" type="password" inputmode="numeric" autocomplete="off" placeholder="${L('점수 입력 코드', 'Scoring code')}">`,
+    foot: `<button class="btn pri" data-ok>${L('확인', 'OK')}</button>`
+  });
+  const inp = $('#scC', pn), ok = $('[data-ok]', pn);
+  setTimeout(() => inp.focus(), 300);
+  const go = async () => {
+    const code = inp.value.trim(); if (!code) return;
+    ok.disabled = true; ok.innerHTML = '<span class="spin"></span>';
+    try { await api('score_check', { code }); S.scoreCode = code; closeSheet(); vGroups(); toast(L('점수를 줄 수 있어요', 'Scoring unlocked')); }
+    catch (e) { toast(e.message, true); ok.disabled = false; ok.textContent = L('확인', 'OK'); inp.select(); }
+  };
+  ok.onclick = go; inp.onkeydown = e => { if (e.key === 'Enter') go(); };
+}
+function openGroupEdit(g) {
+  const pn = openSheet({
+    title: L(`${gLabel(g)} 정보`, `${gLabel(g)} info`),
+    body: `<label class="lbl">${L('조 이름', 'Group name')}</label><input class="inp" id="gN" maxlength="40" value="${esc(g.n)}" placeholder="${L('예: 빛의 자녀', 'e.g. Children of Light')}">
+      <label class="lbl">${L('담당 교사', 'Leader')}</label><input class="inp" id="gT" maxlength="80" value="${esc(g.t)}" placeholder="${L('예: 박새롬 선생님', 'e.g. Ms. Park')}">
+      <label class="lbl">${L('조원 · 한 줄에 한 명 (이름 / 교회)', 'Members · one per line (name / church)')}</label>
+      <textarea class="inp" id="gM" rows="9" placeholder="${L('김하늘 / 나성순복음교회\n이요한 / 호프웰 순복음교회', 'Name / Church')}">${esc(g.mb.map(x => x.n + (x.c ? ' / ' + x.c : '')).join('\n'))}</textarea>`,
+    foot: `<button class="btn pri" data-save>${L('저장', 'Save')}</button>`
+  });
+  $('[data-save]', pn).onclick = async e => {
+    const b = e.currentTarget, mb = $('#gM', pn).value.split('\n').map(l => l.trim()).filter(Boolean).map(l => { const x = l.split(/\s*[\/·|,]\s*/); return { n: x[0], c: x.slice(1).join(' ') }; });
+    b.disabled = true; b.innerHTML = '<span class="spin"></span>';
+    try { S.grp = (await api('grp_save', { no: g.no, n: $('#gN', pn).value.trim(), t: $('#gT', pn).value.trim(), mb })).grp; saveCache(); closeSheet(); vGroups(); toast(L('저장했어요', 'Saved')); }
+    catch (err) { toast(err.message, true); b.disabled = false; b.textContent = L('저장', 'Save'); }
+  };
+}
 function vSched() {
   header(L('일정', 'Schedule'), trBtn());
   const v = $('#view');
