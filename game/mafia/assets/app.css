@@ -411,3 +411,10 @@ body[data-phase="night"] .panel, body[data-phase="night"] details.panel { backgr
 .setrow .rtag i { width: 26px; height: 26px; }
 .roster li .nm { flex: 1 1 auto; min-width: 2.6em; }
 .roster .rtag { flex: 0 1 auto; min-width: 26px; overflow: hidden; white-space: nowrap; font-size: 11.5px; }
+
+/* 버튼 글씨는 줄바꿈하지 않는다 (넘치면 core.js가 글씨를 줄인다) */
+.btn, .chip, .pill, .seg button { white-space: nowrap; overflow: hidden; min-width: 0; }
+.btn { padding-left: 14px; padding-right: 14px; }
+.btn.xs { padding-left: 9px; padding-right: 9px; }
+.btn-row .btn { flex: 1 1 0; min-width: 0; }
+.hrow .sp { flex: 0 1 auto; min-width: 0; }

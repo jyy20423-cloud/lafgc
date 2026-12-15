@@ -447,6 +447,25 @@
 
   function roleTag(role, extra) { return '<span class="rtag" data-role="' + role + '"><i style="background-image:url(' + art(role, true) + ')"></i>' + esc(t('role.' + role)) + (extra || '') + '</span>'; }
 
+  /* ── 버튼 글씨: 줄바꿈 대신 한 줄에 맞게 자동으로 줄인다 ── */
+  var fitTimer = null;
+  function fitButtons() {
+    Array.prototype.forEach.call(document.querySelectorAll('.btn, .seg button, .chip, .pill, .gate b'), function (b) {
+      if (!b.offsetParent) return;
+      b.style.fontSize = '';
+      var size = parseFloat(getComputedStyle(b).fontSize), n = 0;
+      while (b.scrollWidth > b.clientWidth + 1 && size > 10 && n < 24) { size -= 0.5; b.style.fontSize = size + 'px'; n++; }
+    });
+  }
+  function fitSoon() { clearTimeout(fitTimer); fitTimer = setTimeout(fitButtons, 60); }
+  try {
+    new MutationObserver(function (list) { for (var i = 0; i < list.length; i++) { if (list[i].type === 'childList' || list[i].attributeName === 'hidden') { fitSoon(); return; } } })
+      .observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
+  } catch (e) {}
+  window.addEventListener('resize', fitSoon);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitSoon);
+  fitSoon();
+
   window.M = {
     roleTag: roleTag, sfx: sfx, initSound: initSound, voteSound: voteSound,
     avatar: avatar, syncAvatars: syncAvatars, scene: scene, art: art,
