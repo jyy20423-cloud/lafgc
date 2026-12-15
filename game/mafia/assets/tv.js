@@ -102,7 +102,8 @@
       parts = M.ROLES.filter(function (k) { return c[k] > 0; }).map(function (k) { return '<span>' + esc(t('role.' + k)) + ' <b>' + c[k] + '</b></span>'; });
       if (c.citizen < 0) parts.push('<span class="warn">' + esc(t('comp.short', { n: -c.citizen })) + '</span>');
     }
-    return '<div class="comp">' + parts.join('') + '</div><span></span>';
+    var cap = (c && s.compAt && parts.length) ? '<span class="cap">' + esc(s.compAt.live ? t('comp.live') : t('comp.asof', { r: s.compAt.r, n: s.compAt.next })) + '</span>' : '';
+    return '<div class="comp">' + cap + parts.join('') + '</div><span></span>';
   }
 
   function flashNext() {

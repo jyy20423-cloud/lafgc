@@ -80,6 +80,8 @@ function newState_(old) {
   };
 }
 var ADDED_SETTINGS = {
+  compMode: ['남은 역할 공개', '비공개 / 공개 / 3판마다 중 하나. 공개: 살아 있는 역할별 인원을 항상 보여 줍니다. 3판마다: 1·4·7번째 밤이 시작될 때의 인원만 알려 줍니다.'],
+  allChat: ['전체 대화', 'TRUE면 참가자 모두가 쓰는 전체 대화창이 열립니다. 게임 중에는 낮에만 쓸 수 있고, 사망자는 읽기만 합니다.'],
   dayLimit: ['낮 제한 시간 (분)', '0이면 제한 없음. 진행자 없는 모드에서는 시간이 끝나면 투표를 자동으로 마감하고 밤으로 넘어갑니다. 진행자 있는 모드에서는 남은 시간만 보여 줍니다.']
 };
 function newNight_() { return { kill: {}, protect: {}, shoot: {}, guess: {}, inv: {} }; }
@@ -152,6 +154,10 @@ function refreshCfg_() {
     },
     dayLimit: Math.min(60, int_(m.dayLimit))
   };
+  /* 남은 역할 공개: off(비공개) / on(공개) / every3(3판마다). 예전 시트에는 '역할 구성 공개' 체크만 있다 */
+  var cm = String(m.compMode == null ? '' : m.compMode).trim();
+  cfg.comp = /3|every/i.test(cm) ? 'every3' : (/비공개|off|숨/i.test(cm) ? 'off' : (cm ? 'on' : (cfg.opts.showComp ? 'on' : 'off')));
+  cfg.opts.allChat = bool_(m.allChat, false);
   SPECIAL.forEach(function (k) { cfg.counts[k] = int_(m[k]); });
   cfg.h = hash_(JSON.stringify(cfg));
   try { cache_().put('cfg', JSON.stringify(cfg), CFG_TTL); } catch (e) {}
@@ -232,17 +238,27 @@ function tally_(vt) {
 
 /* ───────────── 화면에 내려 주는 정보 ───────────── */
 
-function comp_(st, cfg) {
-  if (!cfg.opts.showComp && st.status !== 'ended') return null;
+function aliveComp_(st) {
   var c = { mafia: 0, police: 0, doctor: 0, vigilante: 0, lover: 0, citizen: 0 };
+  st.players.forEach(function (p) { if (pubAlive_(st, p) && c[p.role] != null) c[p.role]++; });
+  return c;
+}
+/** 1·4·7…번째 밤이 시작될 때 남은 역할 인원을 적어 둔다. ('3판마다' 공개용) */
+function snapComp_(st) {
+  if (st.status === 'playing' && (st.round - 1) % 3 === 0 && !(st.compSnap && st.compSnap.r === st.round)) st.compSnap = { r: st.round, c: aliveComp_(st) };
+}
+function comp_(st, cfg) {
+  var c = { mafia: 0, police: 0, doctor: 0, vigilante: 0, lover: 0, citizen: 0 };
+  if (st.status === 'ended') { st.players.forEach(function (p) { if (c[p.role] != null) c[p.role]++; }); return c; }
+  if (cfg.comp === 'off') return null;
   if (st.status === 'lobby') {
     var sum = 0;
     SPECIAL.forEach(function (k) { c[k] = cfg.counts[k]; sum += cfg.counts[k]; });
     c.citizen = st.players.length - sum;
-  } else {
-    st.players.forEach(function (p) { if (c[p.role] != null) c[p.role]++; });
+    return c;
   }
-  return c;
+  if (cfg.comp === 'every3') return st.compSnap ? st.compSnap.c : null;
+  return aliveComp_(st);
 }
 
 function voteView_(st, host) {
@@ -292,6 +308,7 @@ function publicView_(st, cfg) {
     status: st.status, mode: mode, round: st.round, phase: st.phase, winner: st.winner || '', game: st.game || 0,
     players: players, comp: comp_(st, cfg), vote: voteView_(st, false), news: news_(st), reveal: cfg.opts.reveal
   };
+  if (st.status === 'playing' && cfg.comp !== 'off' && o.comp) o.compAt = cfg.comp === 'every3' ? { r: st.compSnap.r, next: st.compSnap.r + 3 } : { live: true };
   if (st.status === 'playing') {
     if (st.intro) o.intro = true;
     if (st.phase === 'day' && !st.intro && st.dayEnd) { o.left = Math.max(0, st.dayEnd - Date.now()); o.limit = cfg.dayLimit; }
@@ -382,6 +399,11 @@ function privateView_(st, me, cfg) {
     }
   }
   if (st.status === 'playing' && st.intro && me.alive) { o.ready = !!st.ready[me.id]; o.canReady = true; }
+  if (cfg.opts.allChat) {
+    o.pub = (st.pub || []).map(function (c) { var w = byId_(st, c.b); return { i: c.i, n: w ? w.name : '?', t: c.t, me: c.b === me.id }; });
+    o.canPub = canPub_(st, me);
+    if (!o.canPub) o.pubWhy = (st.status === 'playing' && !me.alive) ? 'dead' : 'night';
+  }
   return o;
 }
 
@@ -398,7 +420,7 @@ function hostView_(st, cfg) {
       };
     }),
     counts: cfg.counts, opts: cfg.opts, cfgMode: cfg.mode, vote: voteView_(st, true), news: news_(st),
-    dayLimit: cfg.dayLimit, intro: st.status === 'playing' && !!st.intro
+    dayLimit: cfg.dayLimit, comp: cfg.comp, intro: st.status === 'playing' && !!st.intro
   };
   if (st.status === 'playing' && st.phase === 'day' && !st.intro && st.dayEnd) o.left = Math.max(0, st.dayEnd - Date.now());
   return o;
@@ -568,6 +590,11 @@ function ready_(q) {
   });
 }
 
+/** 전체 대화를 쓸 수 있는 때: 대기실·역할 확인·낮·게임 종료. 밤에는 잠기고, 사망자는 읽기만 한다. */
+function canPub_(st, me) {
+  if (st.status !== 'playing') return true;
+  return !!me.alive && (!!st.intro || st.phase === 'day');
+}
 function chat_(q) {
   var text = String(q.text || '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 140);
   if (!text) throw fail_('EMPTY');
@@ -576,6 +603,15 @@ function chat_(q) {
     var st = loadState_();
     var me = findPlayer_(st, q.pid, q.key);
     if (!me) throw fail_('NO_PLAYER');
+    if (q.to === 'all') {
+      if (!cfg.opts.allChat || !canPub_(st, me)) throw fail_('NO_CHAT');
+      st.chatSeq = (st.chatSeq || 0) + 1;
+      if (!st.pub) st.pub = [];
+      st.pub.push({ i: st.chatSeq, b: me.id, t: text });
+      if (st.pub.length > 80) st.pub = st.pub.slice(-80);
+      saveState_(st);
+      return pollResult_(st, me, cfg);
+    }
     var grp = groupOf_(st, me, cfg);
     if (st.status !== 'playing' || !grp || !me.alive) throw fail_('NO_CHAT');
     st.chatSeq = (st.chatSeq || 0) + 1;
@@ -676,7 +712,7 @@ function advanceAuto_(st, cfg, logs) {
     if (vt) { appendVotes_(st, vt); }
     logs.push(log_(st, dead.length ? '투표로 처형: ' + names_(dead) : '투표 결과 처형 없음'));
     st.ready = {}; st.dayEnd = 0;
-    if (!winCheck_(st, logs)) { st.round++; st.phase = 'night'; st.night = newNight_(); }
+    if (!winCheck_(st, logs)) { st.round++; st.phase = 'night'; st.night = newNight_(); snapComp_(st); }
   }
 }
 
@@ -751,6 +787,10 @@ function hostOp_(q) {
       writeSetting_(key, val);
     } else if (['reveal', 'mafiaKnow', 'showComp', 'autoPub', 'loverDie'].indexOf(key) >= 0) {
       writeSetting_(key, !!val);
+    } else if (key === 'compMode') {
+      writeSetting_('compMode', val === 'every3' ? '3판마다' : (val === 'off' ? '비공개' : '공개'));
+    } else if (key === 'allChat') {
+      writeSetting_('allChat', !!val);
     } else if (key === 'dayLimit') {
       writeSetting_('dayLimit', Math.min(60, int_(val)));
     } else if (key === 'mode') {
@@ -798,7 +838,7 @@ function hostOp_(q) {
           if (mc < 1 || mc * 2 >= st.players.length) throw fail_('BALANCE');
         }
         st.status = 'playing'; st.round = 1; st.phase = 'night'; st.winner = ''; st.vote = null;
-        st.intro = true; st.dayEnd = 0;
+        st.intro = true; st.dayEnd = 0; st.pub = []; st.compSnap = null; snapComp_(st);
         st.game = (st.game || 0) + 1;
         st.night = newNight_(); st.ready = {}; st.inv = []; st.shot = {}; st.chat = []; st.chatSeq = 0;
         logs.push(log_(st, '게임 시작 (' + (st.mode === 'auto' ? '진행자 없음' : '진행자 있음') + ', ' + st.players.length + '명)'));
@@ -822,7 +862,7 @@ function hostOp_(q) {
         if (st.status !== 'playing') throw fail_('STATE');
         if (st.mode === 'auto') { advanceAuto_(st, cfg, logs); sync = true; break; }
         if (st.intro) { endIntro_(st, logs); break; }
-        if (st.phase === 'night') { st.phase = 'day'; startDay_(st, cfg); } else { st.round++; st.phase = 'night'; st.dayEnd = 0; }
+        if (st.phase === 'night') { st.phase = 'day'; startDay_(st, cfg); } else { st.round++; st.phase = 'night'; st.dayEnd = 0; snapComp_(st); }
         if (st.vote && !st.vote.open) st.vote = null;
         logs.push(log_(st, st.round + '번째 ' + PHASE_KO[st.phase] + ' 시작'));
         break;
@@ -1021,7 +1061,9 @@ function setup() {
       ['역할 구성 공개', true, '체크하면 마피아 몇 명, 경찰 몇 명인지 모두에게 보입니다.', 'showComp'],
       ['진행자 없는 모드: 낮 투표 공개', true, '체크하면 누가 누구에게 투표했는지 결과에 보입니다. 해제하면 득표수만 보입니다.', 'autoPub'],
       ['진행자 없는 모드: 러버 함께 죽음', true, '체크하면 러버 한 명이 죽을 때 짝도 함께 죽습니다.', 'loverDie'],
-      [ADDED_SETTINGS.dayLimit[0], 0, ADDED_SETTINGS.dayLimit[1], 'dayLimit']
+      [ADDED_SETTINGS.dayLimit[0], 0, ADDED_SETTINGS.dayLimit[1], 'dayLimit'],
+      [ADDED_SETTINGS.compMode[0], '공개', ADDED_SETTINGS.compMode[1], 'compMode'],
+      [ADDED_SETTINGS.allChat[0], false, ADDED_SETTINGS.allChat[1], 'allChat']
     ];
     s.getRange(1, 1, rows.length, 4).setValues(rows);
     s.getRange(1, 1, s.getMaxRows(), 4).setFontFamily(FONT).setVerticalAlignment('middle').setWrap(true);
@@ -1029,14 +1071,14 @@ function setup() {
     s.getRange('A2').setFontColor('#6B6790');
     s.getRange('A1:C1').merge(); s.getRange('A2:C2').merge();
     [7, 16].forEach(function (r) { s.getRange(r, 1, 1, 3).setFontWeight('bold').setBackground(INK).setFontColor('#FFFFFF'); });
-    s.getRange('A4:A5').setFontWeight('bold'); s.getRange('A8:A14').setFontWeight('bold'); s.getRange('A17:A22').setFontWeight('bold');
+    s.getRange('A4:A5').setFontWeight('bold'); s.getRange('A8:A14').setFontWeight('bold'); s.getRange('A17:A24').setFontWeight('bold');
     s.getRange('B4').setNumberFormat('@').setValue('0000');
     s.getRange('B4:B5').setBackground(PAPER).setHorizontalAlignment('center').setFontWeight('bold');
     s.getRange('B8:B12').setBackground(PAPER).setHorizontalAlignment('center').setFontWeight('bold').setFontSize(13);
     s.getRange('B13:B14').setBackground(SOFT).setHorizontalAlignment('center').setFontWeight('bold').setFontSize(13);
     s.getRange('B17:B21').insertCheckboxes().setBackground(PAPER).setHorizontalAlignment('center');
-    s.getRange('B22').setBackground(PAPER).setHorizontalAlignment('center').setFontWeight('bold');
-    s.getRange('C4:C22').setFontColor('#6B6790').setFontSize(10);
+    s.getRange('B22:B24').setBackground(PAPER).setHorizontalAlignment('center').setFontWeight('bold');
+    s.getRange('C4:C24').setFontColor('#6B6790').setFontSize(10);
     s.getRange('B5').setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(['진행자 있음', '진행자 없음'], true).setAllowInvalid(false).build());
     s.getRange('B8:B11').setDataValidation(SpreadsheetApp.newDataValidation().requireNumberGreaterThanOrEqualTo(0).setAllowInvalid(false).setHelpText('0 이상의 숫자를 입력하세요.').build());
     s.getRange('B12').setDataValidation(SpreadsheetApp.newDataValidation().requireFormulaSatisfied('=AND(ISNUMBER(B12),B12>=0,MOD(B12,2)=0)').setAllowInvalid(false).setHelpText('러버는 2의 배수로 입력하세요 (0, 2, 4 …).').build());

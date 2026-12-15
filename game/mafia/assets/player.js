@@ -180,9 +180,10 @@
 
   function compHTML(s) {
     var c = s.comp; if (!c) return '';
+    var cap = s.compAt ? '<span class="cap">' + esc(s.compAt.live ? t('comp.live') : t('comp.asof', { r: s.compAt.r, n: s.compAt.next })) + '</span>' : '';
     var parts = M.ROLES.filter(function (k) { return c[k] > 0; }).map(function (k) { return '<span>' + esc(t('role.' + k)) + ' <b>' + c[k] + '</b></span>'; });
     if (c.citizen < 0) parts.push('<span class="warn">' + esc(t('comp.short', { n: -c.citizen })) + '</span>');
-    return parts.length ? '<div class="comp">' + parts.join('') + '</div>' : '';
+    return parts.length ? '<div class="comp">' + cap + parts.join('') + '</div>' : '';
   }
 
   function rosterHTML(s) {
@@ -269,6 +270,24 @@
         if (has && M.patch($('#chatlog'), chatHTML())) { var cl = $('#chatlog'); cl.scrollTop = cl.scrollHeight; }
       }
     }
+    // 전체 대화: 진행자가 켰을 때만 보인다
+    var pub = S.me.pub, hasPub = !!pub;
+    $('#pubbox').hidden = !hasPub;
+    if (hasPub) {
+      var pl = pub.length ? pub[pub.length - 1].i : 0;
+      if (S.pubGame !== s.game) { S.pubGame = s.game; S.pubSeen = 0; }
+      if (S.pubOpen) S.pubSeen = pl;
+      $('#pubbody').hidden = !S.pubOpen;
+      $('#pubcaret').textContent = S.pubOpen ? '−' : '+';
+      $('#pubtoggle').setAttribute('aria-expanded', S.pubOpen ? 'true' : 'false');
+      $('#pubdot').hidden = !(!S.pubOpen && pl > (S.pubSeen || 0) && !pub[pub.length - 1].me);
+      if (S.pubOpen) {
+        $('#pubhint').textContent = S.me.canPub ? t('pub.on') : t(S.me.pubWhy === 'dead' ? 'pub.dead' : 'pub.night');
+        $('#pubform').hidden = !S.me.canPub;
+        var ph = pub.length ? pub.map(function (m) { return '<div class="msg' + (m.me ? ' me' : '') + '">' + (m.me ? '' : '<b>' + esc(m.n) + '</b>') + esc(m.t) + '</div>'; }).join('') : '<p class="hint">' + esc(t('chat.empty')) + '</p>';
+        if (M.patch($('#publog'), ph)) { var pg = $('#publog'); pg.scrollTop = pg.scrollHeight; }
+      }
+    }
     M.patch($('#roster'), rosterHTML(s)); S.rostered = true;
     M.patch($('#foot'), footHTML(s));
     M.patch($('#dock'), dockHTML(s));
@@ -316,6 +335,17 @@
     if (!text) return;
     inp.value = '';
     send('chat', { text: text }).catch(function () { inp.value = text; });
+  });
+
+  $('#pubtoggle').addEventListener('click', function () { S.pubOpen = !S.pubOpen; render(); if (S.pubOpen) { var pg = $('#publog'); pg.scrollTop = pg.scrollHeight; } });
+  $('#pubform').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var inp = $('#pubin'), text = inp.value.trim();
+    if (!text || !S.me) return;
+    inp.value = '';
+    /* 보낸 말은 바로 화면에 올린다 */
+    if (S.me.pub) { S.me.pub.push({ i: (S.me.pub.length ? S.me.pub[S.me.pub.length - 1].i : 0) + 0.5, n: S.me.name, t: text, me: true }); render(); }
+    send('chat', { text: text, to: 'all' }).catch(function () { inp.value = text; });
   });
 
   function doJoin() {

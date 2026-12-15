@@ -504,3 +504,11 @@ input, textarea, .selectable { -webkit-user-select: text; user-select: text; }
 .roster li.dead .deadtag + .st { margin-left: auto; }
 .timer { margin-bottom: 10px; }
 .roster li.dead .st { transform: translateY(6px); } .roster .deadtag { top: -11px; }
+
+.comp .cap { color: var(--mute); font-weight: 600; flex-basis: 100%; font-size: 13.5px; }
+#pubbox .chatlog { max-height: 46vh; }
+
+.setrow.stack { flex-direction: column; align-items: stretch; gap: 10px; }
+.setrow.stack .seg { display: flex; }
+.setrow.stack .seg button { flex: 1; }
+.chatform .btn { white-space: nowrap; overflow: visible; padding: 0 16px; }

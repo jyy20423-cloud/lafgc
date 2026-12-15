@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="icons/player-180.png">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/player-32.png">
 <link rel="stylesheet" href="../shared/fonts/fonts.css">
-<link rel="stylesheet" href="assets/app.css?v=22">
+<link rel="stylesheet" href="assets/app.css?v=23">
 </head>
 <body data-phase="night">
 <div class="wrap">
@@ -68,7 +68,20 @@
             <div id="chatlog" class="chatlog"></div>
             <form id="chatform" class="chatform" autocomplete="off">
               <input class="input" id="chatin" maxlength="140" data-i18n-ph="chat.ph" enterkeyhint="send" aria-label="message">
-              <button class="btn" type="submit" data-i18n="chat.send">보내기</button>
+              <button class="btn nofit" type="submit" data-i18n="chat.send">보내기</button>
+            </form>
+          </div>
+        </section>
+      </div>
+      <div id="pubbox" hidden>
+        <section class="panel">
+          <button type="button" class="chathead" id="pubtoggle" aria-expanded="false"><span data-i18n="pub.h">전체 대화</span><i id="pubdot" hidden></i><b id="pubcaret">+</b></button>
+          <div id="pubbody" hidden>
+            <p class="hint" id="pubhint"></p>
+            <div id="publog" class="chatlog"></div>
+            <form id="pubform" class="chatform" autocomplete="off">
+              <input class="input" id="pubin" maxlength="140" data-i18n-ph="chat.ph" enterkeyhint="send" aria-label="message">
+              <button class="btn nofit" type="submit" data-i18n="chat.send">보내기</button>
             </form>
           </div>
         </section>
@@ -79,8 +92,8 @@
     </section>
   </main>
 </div>
-<script src="assets/config.js?v=22"></script>
-<script src="assets/core.js?v=22"></script>
-<script src="assets/player.js?v=22"></script>
+<script src="assets/config.js?v=23"></script>
+<script src="assets/core.js?v=23"></script>
+<script src="assets/player.js?v=23"></script>
 </body>
 </html>

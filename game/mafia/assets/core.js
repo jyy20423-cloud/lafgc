@@ -66,7 +66,7 @@
       'night.saved': '선택했습니다. 밤이 끝나기 전까지 바꿀 수 있습니다.',
       'night.matepick': '{name}: {target}', 'night.matepick.none': '{name}: 고르는 중',
       'inv.h': '조사 기록', 'inv.yes': '{name} 님은 마피아입니다.', 'inv.no': '{name} 님은 마피아가 아닙니다.',
-      'chat.h': '비밀 대화', 'chat.with': '같은 역할끼리만 보입니다. 상대: {names}', 'chat.none': '지금은 대화할 상대가 없습니다.', 'card.team': '같은 역할: {names}', 'chat.ph': '메시지', 'chat.send': '보내기', 'chat.empty': '아직 대화가 없습니다.',
+      'chat.h': '비밀 대화', 'pub.h': '전체 대화', 'pub.on': '모든 참가자에게 보입니다.', 'pub.night': '밤에는 전체 대화가 잠깁니다. 낮이 되면 다시 열립니다.', 'pub.dead': '사망자는 읽기만 할 수 있습니다.', 'comp.live': '남은 역할', 'comp.asof': '{r}번째 밤 기준 (다음 공개: {n}번째 밤)', 'h.comp': '남은 역할 공개', 'h.comp.note': '3판마다: 1·4·7번째 밤이 시작될 때의 인원만 공개', 'h.comp.off': '비공개', 'h.comp.every3': '3판마다', 'h.comp.on': '공개', 'h.opt.allChat': '전체 대화 (낮에만, 사망자는 읽기만)', 'chat.with': '같은 역할끼리만 보입니다. 상대: {names}', 'chat.none': '지금은 대화할 상대가 없습니다.', 'card.team': '같은 역할: {names}', 'chat.ph': '메시지', 'chat.send': '보내기', 'chat.empty': '아직 대화가 없습니다.',
       'ready.night': '밤 끝내기에 동의', 'ready.day': '낮 끝내기에 동의', 'ready.on': '동의했습니다 (누르면 취소)',
       'ready.progress': '{t}명 중 {n}명 동의', 'ready.first.night': '먼저 밤의 선택을 해 주세요.', 'ready.first.day': '먼저 투표해 주세요.',
       'ready.wait': '기다리는 중: {names}',
@@ -166,7 +166,7 @@
       'night.saved': 'Saved. You can change it until the night ends.',
       'night.matepick': '{name}: {target}', 'night.matepick.none': '{name}: choosing',
       'inv.h': 'Investigation log', 'inv.yes': '{name} is Mafia.', 'inv.no': '{name} is not Mafia.',
-      'chat.h': 'Private chat', 'chat.with': 'Only your own role can see this. With: {names}', 'chat.none': 'No one to chat with right now.', 'card.team': 'Same role: {names}', 'chat.ph': 'Message', 'chat.send': 'Send', 'chat.empty': 'No messages yet.',
+      'chat.h': 'Private chat', 'pub.h': 'Everyone chat', 'pub.on': 'Everyone in the game can see this.', 'pub.night': 'Everyone chat is locked at night. It opens again in the day.', 'pub.dead': 'Players who are out can only read.', 'comp.live': 'Roles left', 'comp.asof': 'As of night {r} (next update: night {n})', 'h.comp': 'Show roles left', 'h.comp.note': 'Every 3: only the counts at the start of nights 1, 4, 7', 'h.comp.off': 'Hidden', 'h.comp.every3': 'Every 3', 'h.comp.on': 'Shown', 'h.opt.allChat': 'Everyone chat (day only, read-only when out)', 'chat.with': 'Only your own role can see this. With: {names}', 'chat.none': 'No one to chat with right now.', 'card.team': 'Same role: {names}', 'chat.ph': 'Message', 'chat.send': 'Send', 'chat.empty': 'No messages yet.',
       'ready.night': 'Agree to end the night', 'ready.day': 'Agree to end the day', 'ready.on': 'Agreed (tap to undo)',
       'ready.progress': '{n} of {t} agreed', 'ready.first.night': 'Make your night choice first.', 'ready.first.day': 'Vote first.',
       'ready.wait': 'Waiting for: {names}',
@@ -472,7 +472,7 @@
   /* ── 버튼 글씨: 줄바꿈 대신 한 줄에 맞게 자동으로 줄인다 ── */
   var fitTimer = null;
   function fitButtons() {
-    Array.prototype.forEach.call(document.querySelectorAll('.btn, .seg button, .chip, .pill, .gate b'), function (b) {
+    Array.prototype.forEach.call(document.querySelectorAll('.btn:not(.nofit), .seg button, .chip, .pill, .gate b'), function (b) {
       if (!b.offsetParent) return;
       b.style.fontSize = '';
       var size = parseFloat(getComputedStyle(b).fontSize), n = 0;
