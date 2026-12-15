@@ -1,5 +1,5 @@
 /* LIFT game — app shell cache. 화면 파일은 항상 새 것을 먼저 받고, 끊겼을 때만 저장본을 씁니다. */
-var CACHE = 'lift-game-v18';
+var CACHE = 'lift-game-v19';
 var HEAVY = /\/(fonts|art|sfx|icons)\//;
 
 self.addEventListener('install', function () { self.skipWaiting(); });
@@ -28,7 +28,9 @@ self.addEventListener('fetch', function (e) {
     return;
   }
 
-  e.respondWith(fetch(req).then(function (res) {
+  /* 화면(HTML)은 브라우저 저장본을 거치지 않고 항상 서버에 새로 물어본다 */
+  var fresh = req.mode === 'navigate' ? fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' }) : fetch(req);
+  e.respondWith(fresh.then(function (res) {
     if (res.ok && res.status === 200) { var copy = res.clone(); caches.open(CACHE).then(function (c) { c.put(req, copy); }); }
     return res;
   }).catch(function () {

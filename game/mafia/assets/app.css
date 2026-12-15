@@ -478,3 +478,9 @@ input, textarea, .selectable { -webkit-user-select: text; user-select: text; }
 .setrow .lbl:has(.rtag) { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
 .setrow .rtag { font-size: 15.5px; padding: 3px 12px 3px 3px; gap: 7px; line-height: 1.2; }
 .setrow .lbl:has(.rtag) small { margin: 0; }
+
+/* 역할 인원: 남는 자리를 써서 더 크게 */
+.setrow .rtag { font-size: 18px; font-weight: 700; padding: 4px 16px 4px 4px; gap: 9px; }
+.setrow .rtag i { width: 34px; height: 34px; }
+.setrow .lbl { font-size: 18px; }
+.setrow .lbl small { font-size: 14.5px; }
