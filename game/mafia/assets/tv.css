@@ -132,3 +132,16 @@ body[data-phase="day"] .tv-left .tale { text-shadow: none; }
 .tv-grid li.dead { background: color-mix(in srgb, var(--danger) 22%, var(--bg-2)); border: 2px solid var(--danger); }
 .tv-grid li.dead .nm { opacity: .75; }
 .tv-grid .deadtag { font-size: .62em; padding: .15em .7em; }
+
+/* 참가자 칸: "사망"은 칸 모서리에 붙여서 어떤 크기에서도 잘리지 않고 이름 자리를 빼앗지 않는다 */
+.tv-grid { row-gap: .85em; padding-top: .4em; }
+.tv-grid li { position: relative; overflow: visible; }
+.tv-grid .av { flex: none; }
+.tv-grid li .nm { flex: 0 1 auto; min-width: 1.6em; }
+.tv-grid li .st { flex: 0 100 auto; min-width: 0; margin-left: auto; overflow: hidden; white-space: nowrap; }
+.tv-grid .deadtag { position: absolute; top: -.8em; right: -.4em; margin: 0; flex: none; white-space: nowrap; font-size: .56em; padding: .14em .65em; box-shadow: 0 2px 6px rgba(0,0,0,.35); z-index: 1; }
+.tv-grid li.dead .deadtag + .st { margin-left: auto; }
+/* 투표 중처럼 칸이 작을 때 */
+.tv-grid.compact li { gap: .4em; padding: .5em .6em; }
+.tv-grid.compact li .st { display: none; }
+.tv-grid.compact .rtag { flex: none; min-width: 0; max-width: 2.14em; gap: .5em; padding-right: .12em; }

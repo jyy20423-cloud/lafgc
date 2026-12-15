@@ -45,7 +45,7 @@
       return '<li class="' + (p.alive ? '' : 'dead') + (T.prevIds[p.id] ? '' : ' new') + '">' + M.avatar(p) + '<span class="nm">' + esc(p.name) + '</span>' +
         (p.role ? M.roleTag(p.role) : '') + deadtag + (st ? '<span class="st">' + esc(st) + '</span>' : '') + '</li>';
     }).join('');
-    return '<ul class="tv-grid" style="--cols:' + cols + ';--fs:' + fs + 'em">' + li + '</ul>';
+    return '<ul class="tv-grid' + (compact ? ' compact' : '') + '" style="--cols:' + cols + ';--fs:' + fs + 'em">' + li + '</ul>';
   }
 
   function voteHTML(s) {
