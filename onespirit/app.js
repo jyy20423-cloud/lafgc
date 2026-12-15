@@ -3,7 +3,7 @@
 (() => {
 'use strict';
 
-const VERSION = '2026.12.15a';
+const VERSION = '2026.12.15b';
 const FB = 'https://www.gstatic.com/firebasejs/10.14.1/';
 const LS = { auth: 'os.auth', lang: 'os.lang', read: 'os.read', cache: 'os.cache', ptok: 'os.ptok' };
 const WD = { ko: ['주일', '월', '화', '수', '목', '금', '토'], en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] };
@@ -1741,7 +1741,9 @@ function markBookSeen(u, key) {
 }
 let bookIdx = 0, bookKey = '';
 function vBook(fresh) {
-  header(L('안내책자', 'Guide'));
+  const hasBook = ((S.app && S.app.books) || []).length > 0;
+  header(L('안내책자', 'Guide'), hasBook ? `<button class="btn sec sm" data-bdl>${ic('down')} ${L('다운로드', 'Download')}</button>` : '');
+  const dl = $('#hd [data-bdl]'); if (dl) dl.onclick = () => downloadBook(bookIdx, dl);
   const v = $('#view');
   const books = (S.app && S.app.books) || [];
   if (!books.length) {
@@ -1793,6 +1795,28 @@ function fitBook() {
   const tabs = $('#tabs').getBoundingClientRect();
   const bottom = WIDE() ? window.innerHeight : tabs.top;
   box.style.height = Math.max(320, bottom - box.getBoundingClientRect().top - 10) + 'px';
+}
+// 안내책자 PDF 저장: 폰은 공유 시트(「파일에 저장」 등), 컴퓨터는 바로 내려받기
+async function downloadBook(i, btn) {
+  const b = ((S.app && S.app.books) || [])[i]; if (!b) return;
+  const label = btn.innerHTML;
+  btn.disabled = true; btn.innerHTML = '<span class="spin"></span>';
+  try {
+    const r = await getBook(i, p => { btn.innerHTML = `<span class="spin"></span> ${Math.round(p * 100)}%`; });
+    if (r.ext) { window.open(b.u, '_blank'); return; }
+    let name = (r.name || b.n || 'ONE SPIRIT 2027 안내책자').replace(/[\\/:*?"<>|]+/g, ' ').trim();
+    if (!/\.pdf$/i.test(name)) name += '.pdf';
+    const blob = new Blob([r.buf], { type: r.mime || 'application/pdf' });
+    const file = typeof File === 'function' ? new File([blob], name, { type: blob.type }) : null;
+    if (MOBILE && file && navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: b.n }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
+    }
+    const url = URL.createObjectURL(blob), a = document.createElement('a');
+    a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    toast(L('안내책자를 내려받았어요', 'Guidebook downloaded'));
+  } catch (e) { toast(e.message || L('내려받지 못했어요', 'Download failed'), true); }
+  finally { btn.disabled = false; btn.innerHTML = label; }
 }
 async function openBook(box, i, want) {
   const load = $('.bk-load', box), msg = $('.bk-msg', box), bar = $('.bk-bar i', box);
