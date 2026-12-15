@@ -23,7 +23,7 @@
   function leftHTML(s) {
     var tl = M.taleOf(s), html = '<p class="when">' + esc(tl.when) + '</p><h1 class="tale">' + esc(tl.tale) + '</h1>';
     if (s.status === 'lobby') {
-      html += '<div class="tv-qr"><div class="code">' + qrSvg + '</div><p>' + esc(t('tv.join')) + '<small>' + esc(JOIN_URL.replace(/^https?:\/\//, '').replace(/\/$/, '')) + '</small></p></div>';
+      html += '<div class="tv-qr"><div class="code">' + qrSvg + '</div><p>' + esc(t('tv.join')) + '</p></div>';
     } else if (s.status === 'playing') {
       var news = M.newsOf(s);
       if (news) html += '<p class="news">' + esc(news) + '</p>';
@@ -101,7 +101,7 @@
       parts = M.ROLES.filter(function (k) { return c[k] > 0; }).map(function (k) { return '<span>' + esc(t('role.' + k)) + ' <b>' + c[k] + '</b></span>'; });
       if (c.citizen < 0) parts.push('<span class="warn">' + esc(t('comp.short', { n: -c.citizen })) + '</span>');
     }
-    return '<div class="comp">' + parts.join('') + '</div><span>' + (s.status === 'lobby' ? '' : esc(JOIN_URL.replace(/^https?:\/\//, '').replace(/\/$/, ''))) + '</span>';
+    return '<div class="comp">' + parts.join('') + '</div><span></span>';
   }
 
   function flashNext() {

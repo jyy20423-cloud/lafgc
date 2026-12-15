@@ -222,7 +222,7 @@
 
   function linksHTML() {
     var player = new URL('../', location.href).href, tv = new URL('../tv/', location.href).href;
-    function row(label, url) { return '<div class="linkrow"><div><b>' + esc(label) + '</b><a href="' + esc(url) + '" target="_blank" rel="noopener">' + esc(url.replace(/^https?:\/\//, '')) + '</a></div><button type="button" class="btn xs ghost" data-act="copy" data-id="' + esc(url) + '">' + esc(t('h.copy')) + '</button></div>'; }
+    function row(label, url) { return '<div class="linkrow"><div><b>' + esc(label) + '</b></div><button type="button" class="btn sm ghost" style="width:auto" data-act="copy" data-id="' + esc(url) + '">' + esc(t('h.copy.addr')) + '</button></div>'; }
     return '<section class="panel"><h2>' + esc(t('h.links')) + '</h2>' + row(t('h.link.player'), player) + row(t('h.link.tv'), tv) + '</section>';
   }
 
@@ -282,8 +282,14 @@
 
   function copy(text) {
     var done = function () { M.toast(t('copied')); };
-    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, function () { window.prompt('', text); });
-    else window.prompt('', text);
+    /* 주소는 화면에 보여 주지 않는다. 복사가 막힌 브라우저에서는 보이지 않는 칸으로 복사한다 */
+    var old = function () {
+      var ta = document.createElement('textarea'); ta.value = text; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
+      document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, text.length);
+      var ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
+      ta.remove(); M.toast(t(ok ? 'copied' : 'copy.fail'));
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, old); else old();
   }
 
   document.addEventListener('click', function (e) {
