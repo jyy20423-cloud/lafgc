@@ -3,7 +3,7 @@
 (() => {
 'use strict';
 
-const VERSION = '2026.12.15c';
+const VERSION = '2026.12.15d';
 const FB = 'https://www.gstatic.com/firebasejs/10.14.1/';
 const LS = { auth: 'os.auth', lang: 'os.lang', read: 'os.read', cache: 'os.cache', ptok: 'os.ptok' };
 const WD = { ko: ['주일', '월', '화', '수', '목', '금', '토'], en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] };
@@ -100,6 +100,19 @@ const ANDROID = /Android/i.test(UA);
 const STANDALONE = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const WIDE = () => window.matchMedia('(min-width: 860px)').matches;
 const MOBILE = IOS || ANDROID;
+// 앱 화면은 확대 · 축소되지 않게 (안내책자 · 사진 보기는 자체 확대 기능을 씀)
+(() => {
+  const own = e => e.target && e.target.closest && e.target.closest('.bk-scroll, #viewer');
+  ['gesturestart', 'gesturechange', 'gestureend'].forEach(t => document.addEventListener(t, e => { if (!own(e)) e.preventDefault(); }, { passive: false }));
+  document.addEventListener('touchmove', e => { if (e.touches.length > 1 && !own(e)) e.preventDefault(); }, { passive: false });
+  let last = 0;
+  document.addEventListener('touchend', e => {   // 두 번 탭 확대 막기 (입력칸은 그대로)
+    const now = Date.now();
+    if (now - last < 300 && !own(e) && !(e.target.closest && e.target.closest('input, textarea, [contenteditable], select'))) e.preventDefault();
+    last = now;
+  }, { passive: false });
+  document.addEventListener('wheel', e => { if (e.ctrlKey && !own(e)) e.preventDefault(); }, { passive: false });
+})();
 
 /* ───────── 서버 ───────── */
 async function api(a, body, opt) {
@@ -262,7 +275,27 @@ function viewer(id) {
   const v = $('#viewer');
   v.innerHTML = `<a href="${imgUrl(id, 2400)}" target="_blank" rel="noopener">${L('원본 열기', 'Open original')}</a><button aria-label="${L('닫기', 'Close')}">${ic('x')}</button>${imgTag(id, '', 2000)}`;
   v.hidden = false;
-  v.onclick = e => { if (e.target.tagName !== 'A') { v.hidden = true; v.innerHTML = ''; } };
+  // 사진은 두 손가락 · 두 번 탭으로 확대 (앱 화면 확대는 막아 두었으므로 직접 처리)
+  const im = $('img', v); let z = 1, x = 0, y = 0, d0 = 0, z0 = 1, p0 = null, moved = false, lastTap = 0;
+  const set = () => { if (im) { im.style.transform = `translate(${x}px,${y}px) scale(${z})`; im.style.transition = 'none'; } };
+  const dist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  v.ontouchstart = e => {
+    moved = false;
+    if (e.touches.length === 2) { d0 = dist(e.touches); z0 = z; }
+    else if (e.touches.length === 1) {
+      p0 = { x: e.touches[0].clientX - x, y: e.touches[0].clientY - y };
+      const now = Date.now();
+      if (now - lastTap < 300 && e.target === im) { e.preventDefault(); z = z > 1 ? 1 : 2.5; if (z === 1) { x = y = 0; } if (im) im.style.transition = 'transform .2s'; im.style.transform = `translate(${x}px,${y}px) scale(${z})`; moved = true; lastTap = 0; return; }
+      lastTap = now;
+    }
+  };
+  v.ontouchmove = e => {
+    e.preventDefault(); moved = true;
+    if (e.touches.length === 2 && d0) { z = Math.max(1, Math.min(5, z0 * dist(e.touches) / d0)); if (z === 1) { x = y = 0; } set(); }
+    else if (e.touches.length === 1 && z > 1 && p0) { x = e.touches[0].clientX - p0.x; y = e.touches[0].clientY - p0.y; set(); }
+  };
+  v.ontouchend = e => { if (e.touches.length < 2) d0 = 0; };
+  v.onclick = e => { if (moved || z > 1 && e.target === im) return; if (e.target.tagName !== 'A') { v.hidden = true; v.innerHTML = ''; } };
 }
 
 /* ───────── 저장본 (껐다 켜도 바로 보이게) ───────── */
