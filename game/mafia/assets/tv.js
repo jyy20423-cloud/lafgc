@@ -25,10 +25,11 @@
     if (s.status === 'lobby') {
       html += '<div class="tv-qr"><div class="code">' + qrSvg + '</div><p>' + esc(t('tv.join')) + '</p></div>';
     } else if (s.status === 'playing') {
-      var news = M.newsOf(s);
+      var news = s.intro ? '' : M.newsOf(s);
+      html += M.timerHTML(s);
       if (news) html += '<p class="news">' + esc(news) + '</p>';
-      html += '<p class="sub">' + esc(t('sub.' + s.phase + '.' + (s.mode === 'auto' ? 'auto' : 'host'))) + '</p>';
-      if (s.ready) html += meter(s.ready.n, s.ready.total, t('ready.progress', { n: s.ready.n, t: s.ready.total }));
+      html += '<p class="sub">' + esc(s.intro ? t(s.mode === 'auto' ? 'sub.intro.tv' : 'sub.intro.tv.host') : t('sub.' + s.phase + '.' + (s.mode === 'auto' ? 'auto' : 'host'))) + '</p>';
+      if (s.ready) html += meter(s.ready.n, s.ready.total, t(s.intro ? 'intro.progress' : 'ready.progress', { n: s.ready.n, t: s.ready.total }));
     } else {
       html += '<p class="sub">' + esc(t('sub.end')) + '</p>';
     }

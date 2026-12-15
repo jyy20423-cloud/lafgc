@@ -18,7 +18,7 @@
       title: 'LIFT 마피아', hostTag: '진행자', langBtn: 'EN',
       'tale.lobby': '곧 밤이 찾아옵니다.', 'tale.night': '밤이 되었습니다.', 'tale.day': '아침이 밝았습니다.',
       'tale.end.citizen': '시민이 이겼습니다.', 'tale.end.mafia': '마피아가 이겼습니다.', 'tale.end.lover': '러버가 이겼습니다.', 'tale.end.': '게임이 끝났습니다.',
-      'when.lobby': '대기실', 'when.night': '{n}번째 밤', 'when.day': '{n}번째 낮', 'when.end': '게임 종료',
+      'when.lobby': '대기실', 'when.intro': '게임 시작', 'tale.intro': '내 역할을 확인하세요.', 'sub.intro': '카드를 꾹 눌러 내 역할을 확인한 뒤, 아래 버튼을 눌러 주세요.', 'sub.intro.tv': '각자 휴대폰에서 카드를 꾹 눌러 역할을 확인하세요. 모두 확인하면 첫 번째 밤이 시작됩니다.', 'sub.intro.tv.host': '각자 휴대폰에서 카드를 꾹 눌러 역할을 확인하세요. 진행자가 첫 번째 밤을 시작합니다.', 'ready.intro': '역할 확인했습니다', 'ready.intro.on': '확인했습니다 (누르면 취소)', 'intro.progress': '{t}명 중 {n}명 확인', 'h.next.first': '1번째 밤 시작', 'h.intro': '참가자들이 역할을 확인하는 중입니다.', 'timer.left': '남은 시간 {t}', 'timer.over': '시간 종료', 'h.opt.dayLimit': '낮 제한 시간', 'h.opt.dayLimit.note': '진행자 없는 모드는 시간이 끝나면 투표를 자동 마감', 'h.min': '{n}분', 'h.nolimit': '없음', 'when.night': '{n}번째 밤', 'when.day': '{n}번째 낮', 'when.end': '게임 종료',
       'sub.lobby': '게임이 시작되면 이 화면에 내 역할이 나타납니다.',
       'sub.night.host': '모두 눈을 감고 진행자의 안내를 기다려 주세요.',
       'sub.day.host': '이야기를 나누고 마피아를 찾아내세요.',
@@ -118,7 +118,7 @@
       title: 'LIFT Mafia', hostTag: 'Host', langBtn: '한국어',
       'tale.lobby': 'Night is coming.', 'tale.night': 'Night has fallen.', 'tale.day': 'Morning has come.',
       'tale.end.citizen': 'The citizens win.', 'tale.end.mafia': 'The Mafia wins.', 'tale.end.lover': 'The lovers win.', 'tale.end.': 'The game is over.',
-      'when.lobby': 'Lobby', 'when.night': 'Night {n}', 'when.day': 'Day {n}', 'when.end': 'Game over',
+      'when.lobby': 'Lobby', 'when.intro': 'Game start', 'tale.intro': 'Check your role.', 'sub.intro': 'Press and hold the card to see your role, then tap the button below.', 'sub.intro.tv': 'Press and hold the card on your phone to see your role. Night 1 starts when everyone has checked.', 'sub.intro.tv.host': 'Press and hold the card on your phone to see your role. The host will start night 1.', 'ready.intro': 'I checked my role', 'ready.intro.on': 'Checked (tap to undo)', 'intro.progress': '{n} of {t} checked', 'h.next.first': 'Start night 1', 'h.intro': 'Players are checking their roles.', 'timer.left': '{t} left', 'timer.over': 'Time is up', 'h.opt.dayLimit': 'Day time limit', 'h.opt.dayLimit.note': 'Hostless mode closes the vote when time runs out', 'h.min': '{n} min', 'h.nolimit': 'Off', 'when.night': 'Night {n}', 'when.day': 'Day {n}', 'when.end': 'Game over',
       'sub.lobby': 'Your role will appear here when the game starts.',
       'sub.night.host': 'Close your eyes and wait for the host.',
       'sub.day.host': 'Talk it over and find the Mafia.',
@@ -328,6 +328,7 @@
   function taleOf(s) {
     if (s.status === 'lobby') return { when: t('when.lobby'), tale: t('tale.lobby') };
     if (s.status === 'ended') return { when: t('when.end'), tale: t('tale.end.' + (s.winner || '')) };
+    if (s.intro) return { when: t('when.intro'), tale: t('tale.intro') };
     return { when: t('when.' + s.phase, { n: s.round }), tale: t('tale.' + s.phase) };
   }
   function newsOf(s) {
@@ -335,6 +336,24 @@
     var k = 'news.' + s.news.t;
     return s.news.dead.length ? t(k, { names: list(s.news.dead) }) : t(k + '.none');
   }
+
+  /* ── 낮 제한 시간: 서버가 알려 준 남은 시간을 받은 순간부터 이 기기에서 센다 ── */
+  var tmState = null, tmEnd = 0;
+  function timerHTML(s) {
+    if (s !== tmState) { tmState = s; tmEnd = (s.status === 'playing' && s.left != null) ? Date.now() + s.left : 0; }
+    return tmEnd ? '<p class="timer" data-timer aria-live="off"></p>' : '';
+  }
+  function tickTimer() {
+    var els = document.querySelectorAll('[data-timer]');
+    if (!els.length || !tmEnd) return;
+    var left = Math.max(0, Math.ceil((tmEnd - Date.now()) / 1000));
+    var txt = left > 0 ? t('timer.left', { t: Math.floor(left / 60) + ':' + ('0' + (left % 60)).slice(-2) }) : t('timer.over');
+    Array.prototype.forEach.call(els, function (el) {
+      if (el.textContent !== txt) el.textContent = txt;
+      el.classList.toggle('urgent', left <= 30); el.classList.toggle('over', left <= 0);
+    });
+  }
+  setInterval(tickTimer, 250);
 
   /** 투표 선택지 목록과 이름표 */
   function voteChoices(s) {
@@ -396,7 +415,7 @@
   }
   var sceneKey = null, sceneAt = 0;
   function scene(s) {
-    var key = [s.game, s.status, s.round, s.phase].join('|');
+    var key = [s.game, s.status, s.round, s.phase, s.intro ? 'i' : ''].join('|');
     var first = sceneKey === null, changed = key !== sceneKey;
     sceneKey = key;
     if (first || !changed || s.status === 'lobby') return;
@@ -506,6 +525,7 @@
     avatar: avatar, syncAvatars: syncAvatars, scene: scene, art: art,
     CFG: CFG, LS: LS, t: t, initLang: initLang, setLang: setLang, getLang: function () { return lang; },
     api: api, errText: errText, poller: poller, $: $, esc: esc, patch: patch, toast: toast, nameOf: nameOf, list: list,
+    timerHTML: timerHTML,
     icon: icon, ROLES: ROLES, setPhase: setPhase, taleOf: taleOf, newsOf: newsOf, voteChoices: voteChoices, voteBars: voteBars
   };
 })();

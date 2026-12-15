@@ -145,3 +145,5 @@ body[data-phase="day"] .tv-left .tale { text-shadow: none; }
 .tv-grid.compact li { gap: .4em; padding: .5em .6em; }
 .tv-grid.compact li .st { display: none; }
 .tv-grid.compact .rtag { flex: none; min-width: 0; max-width: 2.14em; gap: .5em; padding-right: .12em; }
+
+.tv-left .timer { font-size: 1.7em; padding: .25em .8em; margin: .6em 0 0; }

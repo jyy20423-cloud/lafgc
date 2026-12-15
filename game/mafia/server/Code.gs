@@ -79,6 +79,9 @@ function newState_(old) {
     night: newNight_(), ready: {}, inv: [], shot: {}, chat: [], chatSeq: 0
   };
 }
+var ADDED_SETTINGS = {
+  dayLimit: ['낮 제한 시간 (분)', '0이면 제한 없음. 진행자 없는 모드에서는 시간이 끝나면 투표를 자동으로 마감하고 밤으로 넘어갑니다. 진행자 있는 모드에서는 남은 시간만 보여 줍니다.']
+};
 function newNight_() { return { kill: {}, protect: {}, shoot: {}, guess: {}, inv: {} }; }
 
 function loadState_() {
@@ -90,8 +93,27 @@ function loadState_() {
   var st = null;
   if (s) { try { st = JSON.parse(s); } catch (e) {} }
   if (!st) { st = newState_(); s = JSON.stringify(st); }
-  try { cache_().putAll({ st: s, v: String(st.v) }, ST_TTL); } catch (e) {}
+  try { cache_().putAll({ st: s, v: String(st.v), dl: String(autoDeadline_(st)) }, ST_TTL); } catch (e) {}
   return st;
+}
+
+/** 진행자 없는 모드에서 낮이 자동으로 끝나야 하는 시각(ms). 없으면 0. */
+function autoDeadline_(st) {
+  return (st.status === 'playing' && st.mode === 'auto' && st.phase === 'day' && !st.intro && st.dayEnd) ? st.dayEnd : 0;
+}
+function startDay_(st, cfg) { st.dayEnd = cfg.dayLimit > 0 ? Date.now() + cfg.dayLimit * 60000 : 0; }
+function endIntro_(st, logs) { st.intro = false; st.ready = {}; logs.push(log_(st, '역할 확인 끝 · 1번째 밤 시작')); }
+/** 낮 제한 시간이 지났으면 투표를 마감하고 넘어간다. (진행자 없는 모드) */
+function expireDay_(cfg) {
+  try {
+    withLock_(function () {
+      var st = loadState_(), dl = autoDeadline_(st);
+      if (!dl || Date.now() < dl) return;
+      var logs = [log_(st, '낮 제한 시간 종료')];
+      advanceAuto_(st, cfg, logs);
+      saveState_(st); syncSheets_(st); appendLogs_(logs);
+    });
+  } catch (e) {}
 }
 
 function saveState_(st) {
@@ -100,8 +122,8 @@ function saveState_(st) {
   for (var i = 0; i < n; i++) obj['st_' + i] = s.substr(i * CHUNK, CHUNK);
   obj.st_n = String(n);
   props_().setProperties(obj);
-  try { cache_().putAll({ st: s, v: String(st.v) }, ST_TTL); }
-  catch (e) { cache_().removeAll(['st', 'v']); }
+  try { cache_().putAll({ st: s, v: String(st.v), dl: String(autoDeadline_(st)) }, ST_TTL); }
+  catch (e) { cache_().removeAll(['st', 'v', 'dl']); }
 }
 
 function withLock_(fn) {
@@ -127,7 +149,8 @@ function refreshCfg_() {
     opts: {
       reveal: bool_(m.reveal, false), mafiaKnow: bool_(m.mafiaKnow, true), showComp: bool_(m.showComp, true),
       autoPub: bool_(m.autoPub, true), loverDie: bool_(m.loverDie, true)
-    }
+    },
+    dayLimit: Math.min(60, int_(m.dayLimit))
   };
   SPECIAL.forEach(function (k) { cfg.counts[k] = int_(m[k]); });
   cfg.h = hash_(JSON.stringify(cfg));
@@ -148,6 +171,15 @@ function writeSetting_(key, value) {
   var keys = sh.getRange(1, 4, Math.max(sh.getLastRow(), 1), 1).getDisplayValues();
   for (var i = 0; i < keys.length; i++) {
     if (String(keys[i][0]).trim() === key) { sh.getRange(i + 1, 2).setValue(value); return; }
+  }
+  /* 나중에 생긴 설정은 시트에 줄이 없으면 맨 아래에 새로 만든다 */
+  if (ADDED_SETTINGS[key]) {
+    var row = sh.getLastRow() + 1, d = ADDED_SETTINGS[key];
+    sh.getRange(row, 1, 1, 4).setValues([[d[0], value, d[1], key]]);
+    sh.getRange(row, 1).setFontWeight('bold');
+    sh.getRange(row, 2).setHorizontalAlignment('center').setFontWeight('bold');
+    sh.getRange(row, 3).setFontColor('#6B6790').setFontSize(10);
+    return;
   }
   throw fail_('NO_SETTING');
 }
@@ -260,10 +292,14 @@ function publicView_(st, cfg) {
     status: st.status, mode: mode, round: st.round, phase: st.phase, winner: st.winner || '', game: st.game || 0,
     players: players, comp: comp_(st, cfg), vote: voteView_(st, false), news: news_(st), reveal: cfg.opts.reveal
   };
-  if (mode === 'auto' && st.status === 'playing') {
+  if (st.status === 'playing') {
+    if (st.intro) o.intro = true;
+    if (st.phase === 'day' && !st.intro && st.dayEnd) { o.left = Math.max(0, st.dayEnd - Date.now()); o.limit = cfg.dayLimit; }
+  }
+  if ((mode === 'auto' || st.intro) && st.status === 'playing') {
     var alive = st.players.filter(function (p) { return p.alive; });
     o.ready = { n: alive.filter(function (p) { return st.ready[p.id]; }).length, total: alive.length };
-    if (st.phase === 'day') o.ready.wait = alive.filter(function (p) { return !st.ready[p.id]; }).map(function (p) { return p.id; });
+    if (st.phase === 'day' || st.intro) o.ready.wait = alive.filter(function (p) { return !st.ready[p.id]; }).map(function (p) { return p.id; });
   }
   return o;
 }
@@ -332,7 +368,7 @@ function privateView_(st, me, cfg) {
         var t = byId_(st, x.g); return { r: x.r, n: t ? t.name : '?', m: !!x.m };
       });
     }
-    if (st.status === 'playing' && me.alive) {
+    if (st.status === 'playing' && me.alive && !st.intro) {
       o.ready = !!st.ready[me.id];
       o.canReady = canReady_(st, me);
       if (st.phase === 'night') {
@@ -345,6 +381,7 @@ function privateView_(st, me, cfg) {
       }
     }
   }
+  if (st.status === 'playing' && st.intro && me.alive) { o.ready = !!st.ready[me.id]; o.canReady = true; }
   return o;
 }
 
@@ -360,8 +397,10 @@ function hostView_(st, cfg) {
         ready: !!st.ready[p.id]
       };
     }),
-    counts: cfg.counts, opts: cfg.opts, cfgMode: cfg.mode, vote: voteView_(st, true), news: news_(st)
+    counts: cfg.counts, opts: cfg.opts, cfgMode: cfg.mode, vote: voteView_(st, true), news: news_(st),
+    dayLimit: cfg.dayLimit, intro: st.status === 'playing' && !!st.intro
   };
+  if (st.status === 'playing' && st.phase === 'day' && !st.intro && st.dayEnd) o.left = Math.max(0, st.dayEnd - Date.now());
   return o;
 }
 
@@ -372,11 +411,13 @@ function pollResult_(st, me, cfg) {
 /* ───────────── 플레이어 ───────────── */
 
 function poll_(q) {
-  var c = cache_().getAll(['v', 'cfg']), cfg = null;
+  var c = cache_().getAll(['v', 'cfg', 'dl']), cfg = null;
   if (c.cfg) { try { cfg = JSON.parse(c.cfg); } catch (e) {} }
   if (!cfg) cfg = refreshCfg_();
-  if (q.v && c.v && String(q.v) === c.v + '.' + cfg.h) return { ok: true, same: true };
+  var due = Number(c.dl || 0) > 0 && Date.now() >= Number(c.dl);
+  if (!due && q.v && c.v && String(q.v) === c.v + '.' + cfg.h) return { ok: true, same: true };
   var st = loadState_();
+  if (autoDeadline_(st) && Date.now() >= autoDeadline_(st)) { expireDay_(cfg); st = loadState_(); }
   var me = q.pid ? findPlayer_(st, q.pid, q.key) : null;
   var r = pollResult_(st, me, cfg);
   r.gone = !!(q.pid && !me);
@@ -482,7 +523,7 @@ function act_(q) {
     var st = loadState_();
     var me = findPlayer_(st, q.pid, q.key);
     if (!me) throw fail_('NO_PLAYER');
-    if (st.status !== 'playing' || st.mode !== 'auto' || st.phase !== 'night') throw fail_('NO_ACT');
+    if (st.status !== 'playing' || st.mode !== 'auto' || st.phase !== 'night' || st.intro) throw fail_('NO_ACT');
     if (!me.alive) throw fail_('DEAD');
     var kind = actKind_(st, me), tg = String(q.target || ''), N = st.night;
     if (kind === 'shoot' && tg === 'skip') {
@@ -508,11 +549,14 @@ function ready_(q) {
     var st = loadState_();
     var me = findPlayer_(st, q.pid, q.key);
     if (!me) throw fail_('NO_PLAYER');
-    if (st.status !== 'playing' || st.mode !== 'auto') throw fail_('NO_ACT');
+    if (st.status !== 'playing' || (st.mode !== 'auto' && !st.intro)) throw fail_('NO_ACT');
     if (!me.alive) throw fail_('DEAD');
     var logs = [], moved = false;
     if (q.on === false) {
       delete st.ready[me.id];
+    } else if (st.intro) {
+      st.ready[me.id] = 1;
+      if (st.mode === 'auto' && allReady_(st)) { endIntro_(st, logs); moved = true; }
     } else {
       if (!canReady_(st, me)) throw fail_('ACT_FIRST');
       st.ready[me.id] = 1;
@@ -613,11 +657,13 @@ function winCheck_(st, logs) {
 
 function advanceAuto_(st, cfg, logs) {
   var dead;
+  if (st.intro) { endIntro_(st, logs); return; }
   if (st.phase === 'night') {
     dead = resolveNight_(st, cfg);
     logs.push(log_(st, dead.length ? '밤사이 사망: ' + names_(dead) : '밤사이 사망자 없음'));
-    st.phase = 'day'; st.ready = {};
+    st.phase = 'day'; st.ready = {}; st.dayEnd = 0;
     if (!winCheck_(st, logs)) {
+      startDay_(st, cfg);
       st.voteSeq = (st.voteSeq || 0) + 1;
       st.vote = {
         id: st.voteSeq, round: st.round, phase: 'day', open: true, pub: !!cfg.opts.autoPub, yn: false, skip: true, auto: true,
@@ -629,7 +675,7 @@ function advanceAuto_(st, cfg, logs) {
     dead = resolveDay_(st, cfg);
     if (vt) { appendVotes_(st, vt); }
     logs.push(log_(st, dead.length ? '투표로 처형: ' + names_(dead) : '투표 결과 처형 없음'));
-    st.ready = {};
+    st.ready = {}; st.dayEnd = 0;
     if (!winCheck_(st, logs)) { st.round++; st.phase = 'night'; st.night = newNight_(); }
   }
 }
@@ -682,9 +728,11 @@ function hostPoll_(q) {
     var lock = LockService.getScriptLock();
     if (lock.tryLock(1500)) { try { syncSheets_(loadState_()); } finally { lock.releaseLock(); } }
   }
-  var cv = cache_().get('v');
-  if (q.v && cv && String(q.v) === cv + '.' + cfg.h) return { ok: true, same: true };
+  var hc = cache_().getAll(['v', 'dl']), cv = hc.v;
+  var due = Number(hc.dl || 0) > 0 && Date.now() >= Number(hc.dl);
+  if (!due && q.v && cv && String(q.v) === cv + '.' + cfg.h) return { ok: true, same: true };
   var st = loadState_();
+  if (autoDeadline_(st) && Date.now() >= autoDeadline_(st)) { expireDay_(cfg); st = loadState_(); }
   return { ok: true, v: ver_(st, cfg), s: hostView_(st, cfg) };
 }
 
@@ -703,6 +751,8 @@ function hostOp_(q) {
       writeSetting_(key, val);
     } else if (['reveal', 'mafiaKnow', 'showComp', 'autoPub', 'loverDie'].indexOf(key) >= 0) {
       writeSetting_(key, !!val);
+    } else if (key === 'dayLimit') {
+      writeSetting_('dayLimit', Math.min(60, int_(val)));
     } else if (key === 'mode') {
       writeSetting_('mode', val === 'auto' ? '진행자 없음' : '진행자 있음');
     } else throw fail_('NO_SETTING');
@@ -748,6 +798,7 @@ function hostOp_(q) {
           if (mc < 1 || mc * 2 >= st.players.length) throw fail_('BALANCE');
         }
         st.status = 'playing'; st.round = 1; st.phase = 'night'; st.winner = ''; st.vote = null;
+        st.intro = true; st.dayEnd = 0;
         st.game = (st.game || 0) + 1;
         st.night = newNight_(); st.ready = {}; st.inv = []; st.shot = {}; st.chat = []; st.chatSeq = 0;
         logs.push(log_(st, '게임 시작 (' + (st.mode === 'auto' ? '진행자 없음' : '진행자 있음') + ', ' + st.players.length + '명)'));
@@ -770,15 +821,16 @@ function hostOp_(q) {
       case 'next':
         if (st.status !== 'playing') throw fail_('STATE');
         if (st.mode === 'auto') { advanceAuto_(st, cfg, logs); sync = true; break; }
-        if (st.phase === 'night') st.phase = 'day'; else { st.round++; st.phase = 'night'; }
+        if (st.intro) { endIntro_(st, logs); break; }
+        if (st.phase === 'night') { st.phase = 'day'; startDay_(st, cfg); } else { st.round++; st.phase = 'night'; st.dayEnd = 0; }
         if (st.vote && !st.vote.open) st.vote = null;
         logs.push(log_(st, st.round + '번째 ' + PHASE_KO[st.phase] + ' 시작'));
         break;
 
       case 'prev':
-        if (st.status !== 'playing' || st.mode === 'auto') throw fail_('STATE');
-        if (st.phase === 'day') st.phase = 'night';
-        else if (st.round > 1) { st.round--; st.phase = 'day'; }
+        if (st.status !== 'playing' || st.mode === 'auto' || st.intro) throw fail_('STATE');
+        if (st.phase === 'day') { st.phase = 'night'; st.dayEnd = 0; }
+        else if (st.round > 1) { st.round--; st.phase = 'day'; startDay_(st, cfg); }
         break;
 
       case 'openVote':
@@ -968,7 +1020,8 @@ function setup() {
       ['마피아끼리 서로 확인', true, '체크하면 마피아가 자기 화면에서 동료 마피아를 볼 수 있습니다. (진행자 없는 모드에서는 항상 보입니다)', 'mafiaKnow'],
       ['역할 구성 공개', true, '체크하면 마피아 몇 명, 경찰 몇 명인지 모두에게 보입니다.', 'showComp'],
       ['진행자 없는 모드: 낮 투표 공개', true, '체크하면 누가 누구에게 투표했는지 결과에 보입니다. 해제하면 득표수만 보입니다.', 'autoPub'],
-      ['진행자 없는 모드: 러버 함께 죽음', true, '체크하면 러버 한 명이 죽을 때 짝도 함께 죽습니다.', 'loverDie']
+      ['진행자 없는 모드: 러버 함께 죽음', true, '체크하면 러버 한 명이 죽을 때 짝도 함께 죽습니다.', 'loverDie'],
+      [ADDED_SETTINGS.dayLimit[0], 0, ADDED_SETTINGS.dayLimit[1], 'dayLimit']
     ];
     s.getRange(1, 1, rows.length, 4).setValues(rows);
     s.getRange(1, 1, s.getMaxRows(), 4).setFontFamily(FONT).setVerticalAlignment('middle').setWrap(true);
@@ -976,13 +1029,14 @@ function setup() {
     s.getRange('A2').setFontColor('#6B6790');
     s.getRange('A1:C1').merge(); s.getRange('A2:C2').merge();
     [7, 16].forEach(function (r) { s.getRange(r, 1, 1, 3).setFontWeight('bold').setBackground(INK).setFontColor('#FFFFFF'); });
-    s.getRange('A4:A5').setFontWeight('bold'); s.getRange('A8:A14').setFontWeight('bold'); s.getRange('A17:A21').setFontWeight('bold');
+    s.getRange('A4:A5').setFontWeight('bold'); s.getRange('A8:A14').setFontWeight('bold'); s.getRange('A17:A22').setFontWeight('bold');
     s.getRange('B4').setNumberFormat('@').setValue('0000');
     s.getRange('B4:B5').setBackground(PAPER).setHorizontalAlignment('center').setFontWeight('bold');
     s.getRange('B8:B12').setBackground(PAPER).setHorizontalAlignment('center').setFontWeight('bold').setFontSize(13);
     s.getRange('B13:B14').setBackground(SOFT).setHorizontalAlignment('center').setFontWeight('bold').setFontSize(13);
     s.getRange('B17:B21').insertCheckboxes().setBackground(PAPER).setHorizontalAlignment('center');
-    s.getRange('C4:C21').setFontColor('#6B6790').setFontSize(10);
+    s.getRange('B22').setBackground(PAPER).setHorizontalAlignment('center').setFontWeight('bold');
+    s.getRange('C4:C22').setFontColor('#6B6790').setFontSize(10);
     s.getRange('B5').setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(['진행자 있음', '진행자 없음'], true).setAllowInvalid(false).build());
     s.getRange('B8:B11').setDataValidation(SpreadsheetApp.newDataValidation().requireNumberGreaterThanOrEqualTo(0).setAllowInvalid(false).setHelpText('0 이상의 숫자를 입력하세요.').build());
     s.getRange('B12').setDataValidation(SpreadsheetApp.newDataValidation().requireFormulaSatisfied('=AND(ISNUMBER(B12),B12>=0,MOD(B12,2)=0)').setAllowInvalid(false).setHelpText('러버는 2의 배수로 입력하세요 (0, 2, 4 …).').build());

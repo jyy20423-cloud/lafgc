@@ -80,10 +80,11 @@
     var tl = M.taleOf(s), sub, me = S.me;
     if (s.status === 'lobby') sub = t('sub.lobby');
     else if (s.status === 'ended') sub = t('sub.end');
+    else if (s.intro) sub = t('sub.intro');
     else sub = t('sub.' + s.phase + '.' + (s.mode === 'auto' ? 'auto' : 'host'));
-    var news = s.status === 'playing' ? M.newsOf(s) : '';
+    var news = (s.status === 'playing' && !s.intro) ? M.newsOf(s) : '';
     var mine = (me && s.status === 'playing' && !me.alive) ? '<p class="mine"><b>' + esc(t('dead.badge')) + '</b>' + esc(t('dead.bar')) + '</p>' : '';
-    return '<div class="hero"><div class="orb"><i></i></div><p class="when">' + esc(tl.when) + '</p><h1 class="tale">' + esc(tl.tale) + '</h1>' +
+    return '<div class="hero"><div class="orb"><i></i></div><p class="when">' + esc(tl.when) + '</p><h1 class="tale">' + esc(tl.tale) + '</h1>' + M.timerHTML(s) +
       (news ? '<p class="news">' + esc(news) + '</p>' : '') + '<p class="sub">' + esc(sub) + '</p>' + mine + '</div>';
   }
 
@@ -201,12 +202,12 @@
 
   function dockHTML(s) {
     var me = S.me;
-    if (s.mode !== 'auto' || s.status !== 'playing' || me.ready === undefined || !s.ready) return '';
+    if ((s.mode !== 'auto' && !s.intro) || s.status !== 'playing' || me.ready === undefined || !s.ready) return '';
     var dis = !me.ready && !me.canReady;
     var wait = '';
     if (s.ready.wait && s.ready.wait.length && s.ready.wait.length <= 4) wait = '<br>' + esc(t('ready.wait', { names: M.list(s.ready.wait.map(function (id) { return M.nameOf(s, id); })) }));
-    return '<div class="dock"><button type="button" class="btn' + (me.ready ? ' on' : '') + '" data-act="ready"' + (dis ? ' disabled' : '') + '>' + esc(me.ready ? t('ready.on') : t('ready.' + s.phase)) + '</button>' +
-      '<p class="progress">' + (dis ? esc(t('ready.first.' + s.phase)) + ' ' : '') + esc(t('ready.progress', { n: s.ready.n, t: s.ready.total })) + wait + '</p></div>';
+    return '<div class="dock"><button type="button" class="btn' + (me.ready ? ' on' : '') + '" data-act="ready"' + (dis ? ' disabled' : '') + '>' + esc(me.ready ? t(s.intro ? 'ready.intro.on' : 'ready.on') : t(s.intro ? 'ready.intro' : 'ready.' + s.phase)) + '</button>' +
+      '<p class="progress">' + (dis ? esc(t('ready.first.' + s.phase)) + ' ' : '') + esc(t(s.intro ? 'intro.progress' : 'ready.progress', { n: s.ready.n, t: s.ready.total })) + wait + '</p></div>';
   }
 
   function installHTML() {

@@ -19,7 +19,7 @@
   function apply(r) {
     if (r.same) return;
     H.v = r.v; H.s = r.s;
-    Object.keys(cq).forEach(function (k) { if (H.s.counts[k] != null) H.s.counts[k] = cq[k]; });
+    Object.keys(cq).forEach(function (k) { if (k === 'dayLimit') H.s.dayLimit = cq[k]; else if (H.s.counts[k] != null) H.s.counts[k] = cq[k]; });
     if (H.draftGame !== H.s.game) { H.draft = {}; H.draftGame = H.s.game; saveDraft(); }
     render();
   }
@@ -82,7 +82,12 @@
   /* ── 그리기 ── */
   function heroHTML(s) {
     var tl = M.taleOf(s), html = '<div class="hero"><div class="orb"><i></i></div><p class="when">' + esc(tl.when) + '</p><h1 class="tale">' + esc(tl.tale) + '</h1>';
-    if (s.status === 'playing') {
+    if (s.status === 'playing' && s.intro) {
+      var ia = s.players.filter(function (p) { return p.alive; });
+      html += '<p class="sub">' + esc(t('h.intro')) + '</p><div class="statline"><span>' + esc(t('intro.progress', { n: ia.filter(function (p) { return p.ready; }).length, t: ia.length })) + '</span></div>';
+      html += '<div style="margin-top:18px"><button type="button" class="btn' + (s.mode === 'auto' ? ' ghost' : '') + '" data-act="next">' + esc(t('h.next.first')) + '</button></div>';
+    } else if (s.status === 'playing') {
+      html += M.timerHTML(s);
       var news = M.newsOf(s); if (news) html += '<p class="news">' + esc(news) + '</p>';
       if (s.mode === 'auto') {
         var al = s.players.filter(function (p) { return p.alive; });
@@ -172,6 +177,7 @@
 
   function voteHTML(s) {
     var v = s.vote, html;
+    if (s.status === 'playing' && s.intro) return '';
     if (s.status !== 'playing' || s.mode === 'auto') {
       if (!v || s.status === 'lobby') return '';
       if (v.open) return '<section class="panel"><h2>' + esc(t('h.vote.live')) + '</h2><p class="progress">' + esc(t('vote.progress', { n: v.voted, t: v.total })) + '</p></section>';
@@ -227,7 +233,10 @@
   }
 
   function optsHTML(s) {
-    return '<details class="panel" id="optsbox"' + (H.optsOpen ? ' open' : '') + '><summary>' + esc(t('h.opts')) + '</summary>' + OPTS.map(function (k) {
+    return '<details class="panel" id="optsbox"' + (H.optsOpen ? ' open' : '') + '><summary>' + esc(t('h.opts')) + '</summary>' +
+      '<div class="setrow"><div class="lbl">' + esc(t('h.opt.dayLimit')) + '<small>' + esc(t('h.opt.dayLimit.note')) + '</small></div>' +
+      '<div class="stepper"><button type="button" data-act="tdec" aria-label="-"' + (!(s.dayLimit > 0) ? ' disabled' : '') + '>−</button><output style="min-width:3.4em">' + esc(s.dayLimit > 0 ? t('h.min', { n: s.dayLimit }) : t('h.nolimit')) + '</output><button type="button" data-act="tinc" aria-label="+"' + (s.dayLimit >= 60 ? ' disabled' : '') + '>+</button></div></div>' +
+      OPTS.map(function (k) {
       return '<div class="setrow"><div class="lbl">' + esc(t('h.opt.' + k)) + '</div><label class="switch"><input type="checkbox" data-opt="' + k + '"' + (s.opts[k] ? ' checked' : '') + ' aria-label="' + esc(t('h.opt.' + k)) + '"><i></i></label></div>';
     }).join('') + '</details>';
   }
@@ -306,12 +315,16 @@
         var step = id === 'lover' ? 2 : 1, val = Math.max(0, s.counts[id] + (act === 'inc' ? step : -step));
         s.counts[id] = val; render();
         queueCfg(id, val); break;
+      case 'tinc': case 'tdec':
+        var lim = Math.max(0, Math.min(60, (s.dayLimit || 0) + (act === 'tinc' ? 1 : -1)));
+        s.dayLimit = lim; render(); queueCfg('dayLimit', lim); break;
       case 'kick': if (p && window.confirm(t('h.remove.q', { name: p.name }))) { delete H.draft[id]; saveDraft(); run('kick', { pid: id }); } break;
       case 'random': randomDraft(); break;
       case 'cleardraft': H.draft = {}; saveDraft(); $('#c-players').__html = null; render(); break;
       case 'start': mark(b); startGame(); break;
       case 'next':
-        if (s.mode !== 'auto' && s.status === 'playing') { if (s.phase === 'night') s.phase = 'day'; else { s.phase = 'night'; s.round++; } render(); }
+        if (s.status === 'playing' && s.intro) { s.intro = false; render(); }
+        else if (s.mode !== 'auto' && s.status === 'playing') { if (s.phase === 'night') s.phase = 'day'; else { s.phase = 'night'; s.round++; } delete s.left; render(); }
         else mark(b);
         run('next', {}); break;
       case 'prev': mark(b); run('prev', {}); break;

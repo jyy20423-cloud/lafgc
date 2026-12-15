@@ -484,3 +484,23 @@ input, textarea, .selectable { -webkit-user-select: text; user-select: text; }
 .setrow .rtag i { width: 34px; height: 34px; }
 .setrow .lbl { font-size: 18px; }
 .setrow .lbl small { font-size: 14.5px; }
+
+/* 낮 제한 시간 */
+.timer { display: inline-block; margin: 10px 0 2px; padding: 6px 14px; border-radius: 99px; font-weight: 750; font-size: 17px; font-variant-numeric: tabular-nums; background: var(--bg-3); color: var(--ink); border: 1px solid var(--line); }
+.timer:empty { display: none; }
+.timer.urgent { background: var(--danger); color: #fff; border-color: transparent; }
+
+/* 머리줄: 글씨가 커져도 한 줄 유지 */
+.bar { gap: 8px; }
+.brand { white-space: nowrap; min-width: 0; flex: 0 1 auto; gap: 6px; }
+.brand small { white-space: nowrap; flex: none; font-size: 12.5px; padding: 2px 7px; }
+.bar-actions { flex: none; gap: 6px; }
+@media (max-width: 400px) { .bar .pill { padding: 6px 10px; font-size: 14px; } .brand { font-size: 16px; } }
+
+/* 참가자 목록(휴대폰): "사망"은 칸 모서리에 붙여 잘리지 않게, 사망 시점은 자리가 모자라면 먼저 줄어든다 */
+.roster li { position: relative; overflow: visible; }
+.roster .deadtag { position: absolute; top: -9px; right: -5px; margin: 0; font-size: 12px; padding: 1px 8px; box-shadow: 0 2px 5px rgba(0,0,0,.3); z-index: 1; }
+.roster li .st { flex: 0 100 auto; min-width: 0; margin-left: auto; overflow: hidden; white-space: nowrap; }
+.roster li.dead .deadtag + .st { margin-left: auto; }
+.timer { margin-bottom: 10px; }
+.roster li.dead .st { transform: translateY(6px); } .roster .deadtag { top: -11px; }
