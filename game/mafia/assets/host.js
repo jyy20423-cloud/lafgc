@@ -109,7 +109,7 @@
       '<div class="seg" role="group"><button type="button" data-act="mode" data-id="host" aria-pressed="' + (!auto) + '">' + esc(t('h.mode.host')) + '</button><button type="button" data-act="mode" data-id="auto" aria-pressed="' + auto + '">' + esc(t('h.mode.auto')) + '</button></div></div></section>';
     html += '<section class="panel"><h2>' + esc(t('h.counts')) + '</h2>';
     SPECIAL.forEach(function (k) {
-      html += '<div class="setrow"><div class="lbl"><span class="rtag" data-role="' + k + '">' + esc(t('role.' + k)) + '</span>' + (k === 'lover' ? ' <small style="display:inline">' + esc(t('h.lover.note')) + '</small>' : '') + '</div>' +
+      html += '<div class="setrow"><div class="lbl">' + M.roleTag(k) + (k === 'lover' ? ' <small style="display:inline">' + esc(t('h.lover.note')) + '</small>' : '') + '</div>' +
         '<div class="stepper"><button type="button" data-act="dec" data-id="' + k + '" aria-label="-"' + (s.counts[k] <= 0 ? ' disabled' : '') + '>−</button><output>' + s.counts[k] + '</output><button type="button" data-act="inc" data-id="' + k + '" aria-label="+">+</button></div></div>';
     });
     html += '<div class="setrow"><div class="lbl">' + esc(t('h.citizen')) + '<small>' + esc(t('h.players.total', { n: n })) + '</small></div><div class="stepper"><output' + (cit < 0 ? ' style="color:var(--danger)"' : '') + '>' + cit + '</output></div></div>';

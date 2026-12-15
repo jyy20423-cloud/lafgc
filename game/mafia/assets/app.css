@@ -473,3 +473,8 @@ input, textarea, .selectable { -webkit-user-select: text; user-select: text; }
 .wait::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(100deg, transparent 30%, rgba(255,255,255,.35) 50%, transparent 70%); background-size: 220% 100%; animation: waitsheen .9s linear infinite; }
 @keyframes waitsheen { from { background-position: 120% 0; } to { background-position: -100% 0; } }
 @media (prefers-reduced-motion: reduce) { .wait::after { animation: none; background: rgba(255,255,255,.18); } }
+
+/* 역할 인원: 역할 그림 + 이름을 한 줄에, 가운데 높이로 */
+.setrow .lbl:has(.rtag) { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
+.setrow .rtag { font-size: 14px; padding: 3px 12px 3px 3px; gap: 7px; line-height: 1.2; }
+.setrow .lbl:has(.rtag) small { margin: 0; }
