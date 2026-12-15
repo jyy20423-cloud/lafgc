@@ -418,3 +418,42 @@ body[data-phase="night"] .panel, body[data-phase="night"] details.panel { backgr
 .btn.xs { padding-left: 9px; padding-right: 9px; }
 .btn-row .btn { flex: 1 1 0; min-width: 0; }
 .hrow .sp { flex: 0 1 auto; min-width: 0; }
+
+/* ───── 사망: 한눈에 보이게 ───── */
+.roster li.dead, .tv-grid li.dead { background: color-mix(in srgb, var(--danger) 16%, transparent); border: 1px solid var(--danger); border-style: solid; color: var(--ink); box-shadow: none; }
+.roster li.dead .nm, .tv-grid li.dead .nm { opacity: .7; }
+li.dead .av { position: relative; filter: grayscale(1); }
+li.dead .av::after { content: "✕"; position: absolute; inset: 0; display: grid; place-items: center; background: rgba(150, 28, 48, .72); color: #fff; font-size: 15px; font-weight: 800; font-family: var(--font-ui); }
+.deadtag { flex: none; margin-left: auto; padding: 2px 9px; border-radius: 5px; background: var(--danger); color: #fff; font-size: 12px; font-weight: 800; letter-spacing: .04em; }
+li.dead .deadtag + .st { margin-left: 6px; }
+.hero .mine { display: flex; align-items: center; gap: 12px; padding: 16px 18px; border-radius: var(--r-card); background: linear-gradient(180deg, #D0596D, #9E3147); color: #fff; font-size: 16.5px; font-weight: 700; box-shadow: 0 14px 28px -12px rgba(200,89,108,.7); }
+.hero .mine b { flex: none; padding: 4px 12px; border-radius: 6px; background: rgba(0,0,0,.28); font-size: 18px; font-weight: 800; letter-spacing: .06em; }
+body.im-dead .wrap::before { content: ""; position: fixed; inset: 0; border: 4px solid var(--danger); pointer-events: none; z-index: 30; }
+body.im-dead .rolecard { filter: grayscale(1) brightness(.7); }
+
+.deathfx { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; text-align: center; padding: 24px; opacity: 0; pointer-events: none; color: #F6EDE4;
+  background: radial-gradient(70% 55% at 50% 42%, rgba(120, 22, 40, .96) 0%, rgba(22, 6, 12, .98) 70%, #070306 100%); transition: opacity .45s; }
+.deathfx.show { opacity: 1; pointer-events: auto; }
+.d-in { position: relative; display: grid; justify-items: center; gap: min(2.2vh, 18px); }
+.d-kind { font-size: clamp(15px, 2.2vw, 30px); font-weight: 650; letter-spacing: .08em; opacity: .8; }
+.d-av .av { width: min(34vw, 30vh, 260px); height: min(34vw, 30vh, 260px); font-size: min(18vw, 16vh, 140px); filter: grayscale(1) brightness(.8); box-shadow: 0 0 0 6px rgba(255,255,255,.14), 0 0 0 12px rgba(200, 60, 80, .5), 0 30px 60px rgba(0,0,0,.6); }
+.d-av .av.init { font-size: min(14vw, 12vh, 110px); color: #ddd; }
+.d-name { font-family: var(--font-tale); font-weight: 700; font-size: clamp(38px, 9vw, 120px); line-height: 1.15; letter-spacing: -.02em; text-shadow: 0 4px 30px rgba(0,0,0,.6); }
+.d-sub { font-size: clamp(15px, 2vw, 24px); opacity: .85; max-width: 22em; }
+.d-role .rtag { font-size: clamp(14px, 1.6vw, 24px); }
+.d-stamp { position: absolute; top: 30%; left: 50%; padding: .12em .5em; border: .11em solid #FF5A73; border-radius: .14em; color: #FF5A73; font-family: var(--font-ui); font-weight: 900; font-size: clamp(44px, 11vw, 150px); letter-spacing: .08em; line-height: 1.1; transform: translate(-50%, -50%) rotate(-12deg) scale(3); opacity: 0; mix-blend-mode: screen; text-shadow: 0 0 24px rgba(255, 90, 115, .5); }
+.deathfx.show .d-stamp { animation: stamp .5s .55s cubic-bezier(.2, 1.6, .4, 1) forwards; }
+@keyframes stamp { from { transform: translate(-50%, -50%) rotate(-12deg) scale(3); opacity: 0; } to { transform: translate(-50%, -50%) rotate(-12deg) scale(1); opacity: .95; } }
+.deathfx.show .d-av { animation: dshake .5s .58s; }
+@keyframes dshake { 0%, 100% { transform: none; } 20% { transform: translate(-6px, 3px); } 40% { transform: translate(5px, -4px); } 60% { transform: translate(-3px, 2px); } 80% { transform: translate(2px, -1px); } }
+.deathfx.show .d-name, .deathfx.show .d-kind { animation: rise .8s cubic-bezier(.2,.8,.2,1) both; }
+
+.chathead { display: flex; align-items: center; gap: 10px; width: 100%; background: none; border: 0; padding: 0; font-size: 17px; font-weight: 750; color: var(--ink); text-align: left; }
+.chathead b { margin-left: auto; font-size: 22px; font-weight: 500; color: var(--mute); }
+.chathead i { width: 10px; height: 10px; border-radius: 50%; background: var(--danger); box-shadow: 0 0 10px var(--danger); }
+#chatbody { margin-top: 10px; }
+.msg b { color: var(--accent); }
+body[data-phase="day"] .msg b { color: var(--mute); }
+.msg.me { background: color-mix(in srgb, var(--accent) 18%, var(--bg-3)); }
+.roster li.dead { background: color-mix(in srgb, var(--danger) 18%, var(--bg-2)); border: 1.5px solid var(--danger); }
+.d-stamp { white-space: nowrap; top: 34%; }

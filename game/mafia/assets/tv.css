@@ -125,3 +125,10 @@ body[data-phase="day"] .tv-left .tale { text-shadow: none; }
 .tv-cast figcaption b { display: block; font-size: 1.15em; font-weight: 750; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tv-cast figcaption span { display: block; font-size: .82em; font-weight: 650; color: var(--rc); margin-top: .1em; }
 .tv-cast figure:nth-child(n) { animation-delay: calc(var(--i, 0) * 1ms); }
+
+.tv-grid li.dead .av::after { font-size: .8em; }
+.tv-grid .deadtag { font-size: .58em; padding: .1em .6em; }
+.tv-flash { display: none; }
+.tv-grid li.dead { background: color-mix(in srgb, var(--danger) 22%, var(--bg-2)); border: 2px solid var(--danger); }
+.tv-grid li.dead .nm { opacity: .75; }
+.tv-grid .deadtag { font-size: .62em; padding: .15em .7em; }

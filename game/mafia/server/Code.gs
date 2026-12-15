@@ -295,6 +295,15 @@ function canReady_(st, me) {
   return !(st.vote && st.vote.open) || !!st.vote.ballots[me.id];
 }
 
+/** 같은 역할이 두 명 이상이면 그들끼리만 쓰는 대화방 이름을 돌려줍니다. 없으면 ''. */
+function groupOf_(st, me, cfg) {
+  if (st.status === 'lobby' || !me.role || me.role === 'citizen') return '';
+  if (me.role === 'mafia' && st.mode !== 'auto' && !cfg.opts.mafiaKnow) return '';
+  var g = me.role === 'lover' ? 'lover:' + me.pair : me.role;
+  var n = st.players.filter(function (p) { return (p.role === 'lover' ? 'lover:' + p.pair : p.role) === g; }).length;
+  return n >= 2 ? g : '';
+}
+
 function privateView_(st, me, cfg) {
   var o = { id: me.id, name: me.name, alive: pubAlive_(st, me), role: '', partner: '', mates: [] };
   if (st.status !== 'lobby' && me.role) {
@@ -307,15 +316,20 @@ function privateView_(st, me, cfg) {
     }
   }
   if (st.vote) o.vote = st.vote.ballots[me.id] || '';
+  var grp = groupOf_(st, me, cfg);
+  if (grp) {
+    if (me.role !== 'mafia' && me.role !== 'lover') {
+      o.mates = st.players.filter(function (p) { return p.id !== me.id && p.role === me.role; }).map(function (p) { return p.name; });
+    }
+    o.chat = (st.chat || []).filter(function (c) { return (c.g || 'mafia') === grp; }).map(function (c) {
+      var w = byId_(st, c.b); return { i: c.i, n: w ? w.name : '?', t: c.t, me: c.b === me.id };
+    });
+    o.canChat = st.status === 'playing' && !!me.alive;
+  }
   if (st.mode === 'auto' && st.status !== 'lobby') {
     if (me.role === 'police') {
       o.inv = st.inv.filter(function (x) { return x.b === me.id; }).map(function (x) {
         var t = byId_(st, x.g); return { r: x.r, n: t ? t.name : '?', m: !!x.m };
-      });
-    }
-    if (me.role === 'mafia') {
-      o.chat = (st.chat || []).map(function (c) {
-        var w = byId_(st, c.b); return { i: c.i, n: w ? w.name : '?', t: c.t, me: c.b === me.id };
       });
     }
     if (st.status === 'playing' && me.alive) {
@@ -518,10 +532,12 @@ function chat_(q) {
     var st = loadState_();
     var me = findPlayer_(st, q.pid, q.key);
     if (!me) throw fail_('NO_PLAYER');
-    if (st.status !== 'playing' || st.mode !== 'auto' || me.role !== 'mafia' || !me.alive) throw fail_('NO_CHAT');
+    var grp = groupOf_(st, me, cfg);
+    if (st.status !== 'playing' || !grp || !me.alive) throw fail_('NO_CHAT');
     st.chatSeq = (st.chatSeq || 0) + 1;
-    st.chat.push({ i: st.chatSeq, b: me.id, t: text });
-    if (st.chat.length > 60) st.chat = st.chat.slice(-60);
+    if (!st.chat) st.chat = [];
+    st.chat.push({ i: st.chatSeq, b: me.id, t: text, g: grp });
+    if (st.chat.length > 120) st.chat = st.chat.slice(-120);
     saveState_(st);
     return pollResult_(st, me, cfg);
   });

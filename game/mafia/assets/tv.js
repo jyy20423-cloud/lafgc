@@ -41,8 +41,9 @@
     if (compact) { cols = Math.min(6, cols + 2); fs = Math.min(fs, n <= 18 ? 1.25 : 1.05); }
     var li = alive.concat(dead).map(function (p) {
       var st = (!p.alive && p.dr) ? t('died.' + p.dp, { n: p.dr }) : '';
+      var deadtag = p.alive ? '' : '<span class="deadtag">' + esc(t('dead.badge')) + '</span>';
       return '<li class="' + (p.alive ? '' : 'dead') + (T.prevIds[p.id] ? '' : ' new') + '">' + M.avatar(p) + '<span class="nm">' + esc(p.name) + '</span>' +
-        (p.role ? M.roleTag(p.role) : '') + (st ? '<span class="st">' + esc(st) + '</span>' : '') + '</li>';
+        (p.role ? M.roleTag(p.role) : '') + deadtag + (st ? '<span class="st">' + esc(st) + '</span>' : '') + '</li>';
     }).join('');
     return '<ul class="tv-grid" style="--cols:' + cols + ';--fs:' + fs + 'em">' + li + '</ul>';
   }
@@ -117,19 +118,11 @@
     M.setPhase(s);
     M.scene(s); M.voteSound(s);
     M.syncAvatars(s, function () { $('#t-right').__html = null; render(); });
-    // 새로 죽은 사람이 있으면 화면 가운데에 알린다 (처음 켰을 때는 제외)
-    var aliveNow = {};
-    s.players.forEach(function (p) { aliveNow[p.id] = p.alive; });
-    if (T.prevAlive && T.game === s.game && s.status === 'playing') {
-      var before = T.flashQ.length;
-      s.players.forEach(function (p) { if (T.prevAlive[p.id] === true && !p.alive) T.flashQ.push(t('tv.died', { name: p.name })); });
-      if (T.flashQ.length > before) setTimeout(function () { M.sfx('death'); }, s.phase === 'day' && s.news && s.news.t === 'night' ? 3000 : 0);
-      flashNext();
-    }
+    M.deaths(s, '', true);
     M.patch($('#t-left'), leftHTML(s));
     M.patch($('#t-right'), rightHTML(s));
     M.patch($('#t-foot'), footHTML(s));
-    T.prevAlive = aliveNow; T.game = s.game;
+    T.game = s.game;
     T.prevIds = {}; s.players.forEach(function (p) { T.prevIds[p.id] = 1; });
   }
 

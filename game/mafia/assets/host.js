@@ -230,7 +230,7 @@
     if (!s) return;
     $('#login').hidden = true; $('#console').hidden = false; $('#logout').hidden = false;
     M.setPhase(s);
-    M.scene(s); M.voteSound(s);
+    M.scene(s); M.voteSound(s); M.deaths(s, '', false);
     M.syncAvatars(s, function () { $('#c-players').__html = null; render(); });
     if (s.status !== 'playing') H.endOpen = false;
     M.patch($('#c-hero'), heroHTML(s));

@@ -75,7 +75,7 @@
     else if (s.status === 'ended') sub = t('sub.end');
     else sub = t('sub.' + s.phase + '.' + (s.mode === 'auto' ? 'auto' : 'host'));
     var news = s.status === 'playing' ? M.newsOf(s) : '';
-    var mine = (me && s.status === 'playing' && !me.alive) ? '<p class="mine">' + esc(t('you.dead')) + '</p>' : '';
+    var mine = (me && s.status === 'playing' && !me.alive) ? '<p class="mine"><b>' + esc(t('dead.badge')) + '</b>' + esc(t('dead.bar')) + '</p>' : '';
     return '<div class="hero"><div class="orb"><i></i></div><p class="when">' + esc(tl.when) + '</p><h1 class="tale">' + esc(tl.tale) + '</h1>' +
       (news ? '<p class="news">' + esc(news) + '</p>' : '') + '<p class="sub">' + esc(sub) + '</p>' + mine + '</div>';
   }
@@ -87,6 +87,7 @@
     var extra = '';
     if (me.role === 'mafia') extra = me.mates && me.mates.length ? t('card.mates', { names: M.list(me.mates) }) : (s.mode === 'auto' ? t('card.alone') : '');
     if (me.role === 'lover' && me.partner) extra = t('card.partner', { name: me.partner });
+    if (me.role !== 'mafia' && me.role !== 'lover' && me.mates && me.mates.length) extra = t('card.team', { names: M.list(me.mates) });
     return '<button type="button" class="rolecard" id="rolecard" data-role="' + me.role + '" aria-label="' + esc(t('card.aria')) + '"><span class="rc-inner">' + back +
       '<span class="rc-face rc-front" style="background-image:url(' + M.art(me.role) + ')"><span class="rc-plate">' + M.icon(me.role) + '<strong>' + esc(t('role.' + me.role)) + '</strong><span class="desc">' + esc(t('desc.' + me.role)) + '</span>' +
       (extra ? '<span class="extra">' + esc(extra) + '</span>' : '') + '</span><span class="rc-shine"></span></span></span></button>';
@@ -181,10 +182,11 @@
     var count = s.status === 'lobby' ? t('players.count', { n: s.players.length }) : t('players.alive', { a: alive.length, d: dead.length });
     var li = alive.concat(dead).map(function (p) {
       var st = '', fresh = !seen[p.id]; seen[p.id] = 1;
+      var deadtag = p.alive ? '' : '<span class="deadtag">' + esc(t('dead.badge')) + '</span>';
       if (!p.alive && p.dr) st = t('died.' + p.dp, { n: p.dr });
       else if (me && p.id === me.id) st = t('me');
       return '<li class="' + (p.alive ? '' : 'dead') + (me && p.id === me.id ? ' me' : '') + (fresh && S.rostered ? ' new' : '') + '">' + M.avatar(p) + '<span class="nm">' + esc(p.name) + '</span>' +
-        (p.role ? M.roleTag(p.role) : '') +
+        (p.role ? M.roleTag(p.role) : '') + deadtag +
         (st ? '<span class="st">' + esc(st) + '</span>' : '') + '</li>';
     }).join('');
     return '<section class="sect"><h2>' + esc(t('players.h')) + '<span>' + esc(count) + '</span></h2>' + compHTML(s) + '<ul class="roster">' + li + '</ul></section>';
@@ -222,6 +224,8 @@
     S.booted = true; $('#boot').hidden = true;
     M.setPhase(s);
     M.scene(s);
+    M.deaths(s, S.me ? S.me.id : '', false);
+    document.body.classList.toggle('im-dead', !!(S.me && s.status === 'playing' && !S.me.alive));
     M.syncAvatars(s, function () { $('#roster').__html = null; render(); });
     var joined = !!S.me;
     $('#join').hidden = joined; $('#game').hidden = !joined;
@@ -238,11 +242,24 @@
     if (M.patch($('#role'), roleHTML(s))) { bindCard(); var rc = $('#rolecard'); if (rc && S.dealt !== s.game) { S.dealt = s.game; rc.classList.add('deal'); } }
     M.patch($('#night'), nightHTML(s));
     M.patch($('#vote'), voteHTML(s));
-    var showChat = !!(S.me.chat && S.me.mates && S.me.mates.length);
-    $('#chatbox').hidden = !showChat;
-    if (showChat) {
-      $('#chatform').hidden = !(S.me.alive && s.status === 'playing');
-      if (M.patch($('#chatlog'), chatHTML())) { var cl = $('#chatlog'); cl.scrollTop = cl.scrollHeight; }
+    // 비밀 대화: 역할이 드러나지 않도록 모두에게 같은 모양으로 보이고, 기본은 닫혀 있다
+    var inGame = s.status === 'playing';
+    $('#chatbox').hidden = !inGame;
+    if (inGame) {
+      var has = !!S.me.chat, msgs = S.me.chat || [], lastId = msgs.length ? msgs[msgs.length - 1].i : 0;
+      if (S.chatGame !== s.game) { S.chatGame = s.game; S.chatSeen = 0; S.chatOpen = false; }
+      if (S.chatOpen) S.chatSeen = lastId;
+      $('#chatbody').hidden = !S.chatOpen;
+      $('#chatcaret').textContent = S.chatOpen ? '−' : '+';
+      $('#chattoggle').setAttribute('aria-expanded', S.chatOpen ? 'true' : 'false');
+      $('#chatdot').hidden = !(has && !S.chatOpen && lastId > (S.chatSeen || 0) && !msgs[msgs.length - 1].me);
+      if (S.chatOpen) {
+        var others = (S.me.mates && S.me.mates.length) ? S.me.mates : (S.me.partner ? [S.me.partner] : []);
+        $('#chathint').textContent = has ? t('chat.with', { names: M.list(others) }) : t('chat.none');
+        $('#chatlog').hidden = !has;
+        $('#chatform').hidden = !(has && S.me.canChat);
+        if (has && M.patch($('#chatlog'), chatHTML())) { var cl = $('#chatlog'); cl.scrollTop = cl.scrollHeight; }
+      }
     }
     M.patch($('#roster'), rosterHTML(s)); S.rostered = true;
     M.patch($('#foot'), footHTML(s));
@@ -280,6 +297,7 @@
     }
   });
 
+  $('#chattoggle').addEventListener('click', function () { S.chatOpen = !S.chatOpen; render(); if (S.chatOpen) { var cl = $('#chatlog'); cl.scrollTop = cl.scrollHeight; } });
   $('#chatform').addEventListener('submit', function (e) {
     e.preventDefault();
     var inp = $('#chatin'), text = inp.value.trim();

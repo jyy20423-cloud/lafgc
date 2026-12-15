@@ -66,10 +66,11 @@
       'night.saved': '선택했습니다. 밤이 끝나기 전까지 바꿀 수 있습니다.',
       'night.matepick': '{name}: {target}', 'night.matepick.none': '{name}: 고르는 중',
       'inv.h': '조사 기록', 'inv.yes': '{name} 님은 마피아입니다.', 'inv.no': '{name} 님은 마피아가 아닙니다.',
-      'chat.h': '마피아 대화', 'chat.hint': '마피아에게만 보입니다.', 'chat.ph': '메시지', 'chat.send': '보내기', 'chat.empty': '아직 대화가 없습니다.',
+      'chat.h': '비밀 대화', 'chat.with': '같은 역할끼리만 보입니다. 상대: {names}', 'chat.none': '지금은 대화할 상대가 없습니다.', 'card.team': '같은 역할: {names}', 'chat.ph': '메시지', 'chat.send': '보내기', 'chat.empty': '아직 대화가 없습니다.',
       'ready.night': '밤 끝내기에 동의', 'ready.day': '낮 끝내기에 동의', 'ready.on': '동의했습니다 (누르면 취소)',
       'ready.progress': '{t}명 중 {n}명 동의', 'ready.first.night': '먼저 밤의 선택을 해 주세요.', 'ready.first.day': '먼저 투표해 주세요.',
       'ready.wait': '기다리는 중: {names}',
+      'dead.night': '밤사이 사망', 'dead.day': '투표로 처형', 'dead.stamp.night': '사망', 'dead.stamp.day': '처형', 'dead.you': '당신은 사망했습니다', 'dead.you.sub': '남은 게임은 조용히 지켜봐 주세요. 화면을 누르면 닫힙니다.', 'dead.badge': '사망', 'dead.bar': '사망했습니다. 관전 중입니다.',
       'snd.on': '소리 켜짐', 'snd.off': '소리 꺼짐', 'snd.enable': '소리 켜기', 'win.team': '승리',
       'net.down': '연결이 끊겼습니다. 다시 연결하는 중…', 'copied': '복사했습니다', 'ok': '확인', 'cancel': '취소',
       'e.NAME': '이름을 입력해 주세요.', 'e.NAME_TAKEN': '이미 쓰고 있는 이름입니다.', 'e.NAME_LOCKED': '이미 참가한 이름입니다. 진행자에게 "재접속 허용"을 부탁하세요.',
@@ -165,10 +166,11 @@
       'night.saved': 'Saved. You can change it until the night ends.',
       'night.matepick': '{name}: {target}', 'night.matepick.none': '{name}: choosing',
       'inv.h': 'Investigation log', 'inv.yes': '{name} is Mafia.', 'inv.no': '{name} is not Mafia.',
-      'chat.h': 'Mafia chat', 'chat.hint': 'Only the Mafia can see this.', 'chat.ph': 'Message', 'chat.send': 'Send', 'chat.empty': 'No messages yet.',
+      'chat.h': 'Private chat', 'chat.with': 'Only your own role can see this. With: {names}', 'chat.none': 'No one to chat with right now.', 'card.team': 'Same role: {names}', 'chat.ph': 'Message', 'chat.send': 'Send', 'chat.empty': 'No messages yet.',
       'ready.night': 'Agree to end the night', 'ready.day': 'Agree to end the day', 'ready.on': 'Agreed (tap to undo)',
       'ready.progress': '{n} of {t} agreed', 'ready.first.night': 'Make your night choice first.', 'ready.first.day': 'Vote first.',
       'ready.wait': 'Waiting for: {names}',
+      'dead.night': 'Died in the night', 'dead.day': 'Voted out', 'dead.stamp.night': 'DEAD', 'dead.stamp.day': 'OUT', 'dead.you': 'You have died', 'dead.you.sub': 'Watch the rest of the game quietly. Tap to close.', 'dead.badge': 'Dead', 'dead.bar': 'You are dead. Spectating.',
       'snd.on': 'Sound on', 'snd.off': 'Sound off', 'snd.enable': 'Turn sound on', 'win.team': 'Winner',
       'net.down': 'Connection lost. Reconnecting…', 'copied': 'Copied', 'ok': 'OK', 'cancel': 'Cancel',
       'e.NAME': 'Please enter a name.', 'e.NAME_TAKEN': 'That name is already in use.', 'e.NAME_LOCKED': 'That name has already joined. Ask the host to allow a rejoin.',
@@ -392,12 +394,13 @@
     }
     d.innerHTML = h; document.body.appendChild(d);
   }
-  var sceneKey = null;
+  var sceneKey = null, sceneAt = 0;
   function scene(s) {
     var key = [s.game, s.status, s.round, s.phase].join('|');
     var first = sceneKey === null, changed = key !== sceneKey;
     sceneKey = key;
     if (first || !changed || s.status === 'lobby') return;
+    sceneAt = Date.now();
     var tl = taleOf(s), kind = s.status === 'ended' ? 'end' : s.phase;
     var el = $('#scene');
     if (!el) { el = document.createElement('div'); el.id = 'scene'; el.className = 'scene'; el.setAttribute('aria-hidden', 'true'); document.body.appendChild(el); }
@@ -466,7 +469,39 @@
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitSoon);
   fitSoon();
 
+  /* ── 사망·처형: 화면 전체로 한 명씩 알린다 ── */
+  var dPrev = null, dGame = -1, dQ = [], dBusy = false, dLong = false;
+  function deaths(s, meId, long) {
+    dLong = !!long;
+    var now = {}, fresh = [];
+    s.players.forEach(function (p) { now[p.id] = p.alive; });
+    if (dPrev && dGame === s.game && s.status !== 'lobby') s.players.forEach(function (p) { if (dPrev[p.id] === true && !p.alive) fresh.push(p); });
+    dPrev = now; dGame = s.game;
+    if (!fresh.length) return;
+    fresh.sort(function (a, b) { return (a.id === meId ? 1 : 0) - (b.id === meId ? 1 : 0); });
+    fresh.forEach(function (p) { dQ.push({ p: p, me: p.id === meId }); });
+    var wait = Math.max(0, 2900 - (Date.now() - sceneAt));
+    setTimeout(deathNext, wait);
+  }
+  function deathNext() {
+    if (dBusy || !dQ.length) return;
+    dBusy = true;
+    var it = dQ.shift(), p = it.p, kind = p.dp === 'day' ? 'day' : 'night';
+    var el = $('#deathfx');
+    if (!el) { el = document.createElement('div'); el.id = 'deathfx'; el.className = 'deathfx'; el.setAttribute('role', 'alert'); document.body.appendChild(el); }
+    el.className = 'deathfx' + (it.me ? ' me' : '');
+    el.innerHTML = '<div class="d-in"><p class="d-kind">' + esc((p.dr ? t('when.' + kind, { n: p.dr }) + '  ' : '') + t('dead.' + kind)) + '</p><div class="d-av">' + avatar(p) + '</div>' +
+      '<p class="d-name">' + esc(it.me ? t('dead.you') : p.name) + '</p>' + (p.role ? '<p class="d-role">' + roleTag(p.role) + '</p>' : '') +
+      (it.me ? '<p class="d-sub">' + esc(t('dead.you.sub')) + '</p>' : '') + '<span class="d-stamp">' + esc(t('dead.stamp.' + kind)) + '</span></div>';
+    void el.offsetWidth; el.classList.add('show');
+    sfx('death');
+    var done = false, close = function () { if (done) return; done = true; el.classList.remove('show'); el.removeEventListener('click', close); setTimeout(function () { dBusy = false; deathNext(); }, 550); };
+    if (it.me) { setTimeout(function () { el.addEventListener('click', close); }, 1200); setTimeout(close, 15000); }
+    else setTimeout(close, dLong ? 5200 : 3200);
+  }
+
   window.M = {
+    deaths: deaths,
     roleTag: roleTag, sfx: sfx, initSound: initSound, voteSound: voteSound,
     avatar: avatar, syncAvatars: syncAvatars, scene: scene, art: art,
     CFG: CFG, LS: LS, t: t, initLang: initLang, setLang: setLang, getLang: function () { return lang; },
