@@ -89,6 +89,7 @@
     } else if (s.status === 'playing') {
       html += M.timerHTML(s);
       var news = M.newsOf(s); if (news) html += '<p class="news">' + esc(news) + '</p>';
+      html += M.hintLatest(s);
       if (s.mode === 'auto') {
         var al = s.players.filter(function (p) { return p.alive; });
         html += '<p class="sub">' + esc(t('h.secret')) + '</p><div class="statline"><span>' + esc(t('ready.progress', { n: al.filter(function (p) { return p.ready; }).length, t: al.length })) + '</span></div>';
@@ -238,6 +239,8 @@
       '<div class="stepper"><button type="button" data-act="tdec" aria-label="-"' + (!(s.dayLimit > 0) ? ' disabled' : '') + '>−</button><output style="min-width:3.4em">' + esc(s.dayLimit > 0 ? t('h.min', { n: s.dayLimit }) : t('h.nolimit')) + '</output><button type="button" data-act="tinc" aria-label="+"' + (s.dayLimit >= 60 ? ' disabled' : '') + '>+</button></div></div>' +
       '<div class="setrow stack"><div class="lbl">' + esc(t('h.comp')) + '<small>' + esc(t('h.comp.note')) + '</small></div><div class="seg" role="group">' +
       ['off', 'every3', 'on'].map(function (k) { return '<button type="button" data-act="comp" data-id="' + k + '" aria-pressed="' + (s.comp === k) + '">' + esc(t('h.comp.' + k)) + '</button>'; }).join('') + '</div></div>' +
+      '<div class="setrow stack"><div class="lbl">' + esc(t('h.hint')) + '<small>' + esc(t('h.hint.note')) + '</small></div><div class="seg" role="group">' +
+      ['off', 'alt', 'daily'].map(function (k) { return '<button type="button" data-act="hintmode" data-id="' + k + '" aria-pressed="' + (s.hint === k) + '">' + esc(t('h.hint.' + k)) + '</button>'; }).join('') + '</div></div>' +
       OPTS.map(function (k) {
       return '<div class="setrow"><div class="lbl">' + esc(t('h.opt.' + k)) + '</div><label class="switch"><input type="checkbox" data-opt="' + k + '"' + (s.opts[k] ? ' checked' : '') + ' aria-label="' + esc(t('h.opt.' + k)) + '"><i></i></label></div>';
     }).join('') + '</details>';
@@ -317,6 +320,7 @@
         var step = id === 'lover' ? 2 : 1, val = Math.max(0, s.counts[id] + (act === 'inc' ? step : -step));
         s.counts[id] = val; render();
         queueCfg(id, val); break;
+      case 'hintmode': if (s.hint !== id) { s.hint = id; render(); run('cfg', { key: 'hintMode', value: id }); } break;
       case 'comp': if (s.comp !== id) { s.comp = id; render(); run('cfg', { key: 'compMode', value: id }); } break;
       case 'tinc': case 'tdec':
         var lim = Math.max(0, Math.min(60, (s.dayLimit || 0) + (act === 'tinc' ? 1 : -1)));

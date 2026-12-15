@@ -85,7 +85,7 @@
     var news = (s.status === 'playing' && !s.intro) ? M.newsOf(s) : '';
     var mine = (me && s.status === 'playing' && !me.alive) ? '<p class="mine"><b>' + esc(t('dead.badge')) + '</b>' + esc(t('dead.bar')) + '</p>' : '';
     return '<div class="hero"><div class="orb"><i></i></div><p class="when">' + esc(tl.when) + '</p><h1 class="tale">' + esc(tl.tale) + '</h1>' + M.timerHTML(s) +
-      (news ? '<p class="news">' + esc(news) + '</p>' : '') + '<p class="sub">' + esc(sub) + '</p>' + mine + '</div>';
+      (news ? '<p class="news">' + esc(news) + '</p>' : '') + M.hintLatest(s) + '<p class="sub">' + esc(sub) + '</p>' + mine + '</div>';
   }
 
   function roleHTML(s) {
@@ -250,6 +250,7 @@
     M.patch($('#hero'), heroHTML(s));
     if (M.patch($('#role'), roleHTML(s))) { bindCard(); var rc = $('#rolecard'); if (rc && S.dealt !== s.game) { S.dealt = s.game; rc.classList.add('deal'); } }
     M.patch($('#night'), nightHTML(s));
+    M.patch($('#hints'), M.hintList(s));
     M.patch($('#vote'), voteHTML(s));
     // 비밀 대화: 역할이 드러나지 않도록 모두에게 같은 모양으로 보이고, 기본은 닫혀 있다
     var inGame = s.status === 'playing';

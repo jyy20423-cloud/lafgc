@@ -149,3 +149,10 @@ body[data-phase="day"] .tv-left .tale { text-shadow: none; }
 .tv-left .timer { font-size: 1.7em; padding: .25em .8em; margin: .6em 0 0; }
 
 .comp .cap { flex-basis: auto; font-size: .85em; margin-right: .4em; }
+
+.tv-left .hintline { font-size: 1.5em; padding: .5em .7em; margin-top: .8em; max-width: 24em; }
+.tv-left .hintline b { font-size: .6em; }
+
+.tv-left .timer { width: fit-content; align-self: flex-start; }
+.tv-left:has(.hintline) .tale { font-size: min(4.2vw, 7.8vh); }
+.tv-left:has(.hintline) .news { font-size: 1.6em; margin-top: .6em; }

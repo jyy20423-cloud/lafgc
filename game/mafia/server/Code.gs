@@ -80,6 +80,7 @@ function newState_(old) {
   };
 }
 var ADDED_SETTINGS = {
+  hintMode: ['마피아 힌트', '없음 / 매일 / 이틀마다 중 하나. 아침마다 "세 사람 중 마피아가 정확히 1명" 같은 힌트를 모두에게 보여 줍니다. 3판마다 한 번은 지난 밤·낮의 마피아 행동 힌트가 나옵니다.'],
   compMode: ['남은 역할 공개', '비공개 / 공개 / 3판마다 중 하나. 공개: 살아 있는 역할별 인원을 항상 보여 줍니다. 3판마다: 1·4·7번째 밤이 시작될 때의 인원만 알려 줍니다.'],
   allChat: ['전체 대화', 'TRUE면 참가자 모두가 쓰는 전체 대화창이 열립니다. 게임 중에는 낮에만 쓸 수 있고, 사망자는 읽기만 합니다.'],
   dayLimit: ['낮 제한 시간 (분)', '0이면 제한 없음. 진행자 없는 모드에서는 시간이 끝나면 투표를 자동으로 마감하고 밤으로 넘어갑니다. 진행자 있는 모드에서는 남은 시간만 보여 줍니다.']
@@ -158,6 +159,9 @@ function refreshCfg_() {
   var cm = String(m.compMode == null ? '' : m.compMode).trim();
   cfg.comp = /3|every/i.test(cm) ? 'every3' : (/비공개|off|숨/i.test(cm) ? 'off' : (cm ? 'on' : (cfg.opts.showComp ? 'on' : 'off')));
   cfg.opts.allChat = bool_(m.allChat, false);
+  /* 마피아 힌트: off(없음) / daily(매일 아침) / alt(이틀마다: 1·3·5번째 낮) */
+  var hm = String(m.hintMode == null ? '' : m.hintMode).trim();
+  cfg.hint = /이틀|alt|2/i.test(hm) ? 'alt' : (/매일|daily|every/i.test(hm) ? 'daily' : 'off');
   SPECIAL.forEach(function (k) { cfg.counts[k] = int_(m[k]); });
   cfg.h = hash_(JSON.stringify(cfg));
   try { cache_().put('cfg', JSON.stringify(cfg), CFG_TTL); } catch (e) {}
@@ -309,6 +313,7 @@ function publicView_(st, cfg) {
     players: players, comp: comp_(st, cfg), vote: voteView_(st, false), news: news_(st), reveal: cfg.opts.reveal
   };
   if (st.status === 'playing' && cfg.comp !== 'off' && o.comp) o.compAt = cfg.comp === 'every3' ? { r: st.compSnap.r, next: st.compSnap.r + 3 } : { live: true };
+  var hv = hintsView_(st); if (hv) o.hints = hv;
   if (st.status === 'playing') {
     if (st.intro) o.intro = true;
     if (st.phase === 'day' && !st.intro && st.dayEnd) { o.left = Math.max(0, st.dayEnd - Date.now()); o.limit = cfg.dayLimit; }
@@ -420,7 +425,7 @@ function hostView_(st, cfg) {
       };
     }),
     counts: cfg.counts, opts: cfg.opts, cfgMode: cfg.mode, vote: voteView_(st, true), news: news_(st),
-    dayLimit: cfg.dayLimit, comp: cfg.comp, intro: st.status === 'playing' && !!st.intro
+    dayLimit: cfg.dayLimit, comp: cfg.comp, hint: cfg.hint, hints: hintsView_(st), intro: st.status === 'playing' && !!st.intro
   };
   if (st.status === 'playing' && st.phase === 'day' && !st.intro && st.dayEnd) o.left = Math.max(0, st.dayEnd - Date.now());
   return o;
@@ -659,9 +664,65 @@ function resolveNight_(st, cfg) {
   return dead;
 }
 
+/* ───────────── 마피아 힌트 ───────────── */
+
+/**
+ * 낮이 시작될 때 힌트 하나를 만든다. 좁혀 주되 확정은 못 하게 한다.
+ *  - 기본: 살아 있는 사람 몇 명을 묶어 "이 중 마피아가 정확히 1명"
+ *  - 3·6·9번째 낮: 지난 밤(마피아의 선택이 같았는지)·지난 낮 투표(마피아의 표)에서 만든 행동 힌트. 만들 수 없으면 기본 힌트.
+ */
+function makeHint_(st, cfg, killPicks) {
+  if (cfg.hint === 'off' || st.status !== 'playing') return;
+  if (cfg.hint === 'alt' && st.round % 2 === 0) return;
+  var alive = st.players.filter(function (p) { return p.alive; });
+  var maf = alive.filter(function (p) { return p.role === 'mafia'; }), oth = alive.filter(function (p) { return p.role !== 'mafia'; });
+  var h = null;
+  if (st.round % 3 === 0) {
+    var opts = [];
+    if (killPicks && killPicks.length >= 2) {
+      var same = killPicks.every(function (g) { return g === killPicks[0]; });
+      opts.push({ k: 'kill', v: same ? 'same' : 'split' });
+    }
+    var lv = st.lastVote;
+    if (lv && !lv.yn && lv.r === st.round - 1) {
+      var mb = st.players.filter(function (p) { return p.role === 'mafia' && lv.b[p.id]; }).map(function (p) { return lv.b[p.id]; });
+      if (mb.length >= 2) opts.push({ k: 'vote', v: mb.every(function (c) { return c === mb[0]; }) ? 'same' : 'split' });
+      else if (mb.length === 1 && lv.top) opts.push({ k: 'votetop', v: mb[0] === lv.top ? 'yes' : 'no' });
+    }
+    if (opts.length) h = opts[Math.floor(Math.random() * opts.length)];
+  }
+  if (!h) {
+    var size = alive.length >= 10 ? 4 : 3;
+    if (!maf.length || oth.length < size - 1 || alive.length <= size) return;   // 너무 적게 남으면 힌트가 곧 정답이 된다
+    var last = (st.hints || []).filter(function (x) { return x.k === 'group'; }).pop(), ids, tries = 0;
+    do {
+      ids = [shuffle_(maf.slice())[0].id].concat(shuffle_(oth.slice()).slice(0, size - 1).map(function (p) { return p.id; }));
+      ids = shuffle_(ids);
+    } while (last && ids.slice().sort().join() === last.ids.slice().sort().join() && ++tries < 6);
+    h = { k: 'group', ids: ids, n: 1 };
+  }
+  h.r = st.round;
+  if (!st.hints) st.hints = [];
+  st.hints.push(h);
+  if (st.hints.length > 12) st.hints = st.hints.slice(-12);
+}
+function hintsView_(st) {
+  if (st.status === 'lobby' || !st.hints || !st.hints.length) return null;
+  return st.hints.map(function (h) {
+    var o = { r: h.r, k: h.k };
+    if (h.k === 'group') { o.n = h.n; o.names = h.ids.map(function (id) { var p = byId_(st, id); return p ? p.name : '?'; }); } else o.v = h.v;
+    return o;
+  });
+}
+
 function closeVote_(st) {
   var vt = st.vote;
   vt.open = false;
+  /* 힌트용: 마지막 투표의 표와 최다 득표자를 적어 둔다 */
+  var tl = tally_(vt), best = 0, tops = [];
+  Object.keys(tl).forEach(function (k) { if (tl[k] > best) { best = tl[k]; tops = [k]; } else if (tl[k] === best && best > 0) tops.push(k); });
+  var bcopy = {}; Object.keys(vt.ballots).forEach(function (k) { bcopy[k] = vt.ballots[k]; });
+  st.lastVote = { r: vt.round, yn: !!vt.yn, b: bcopy, top: tops.length === 1 && tops[0] !== 'none' ? tops[0] : '' };
   vt.total = st.players.filter(function (p) { return pubAlive_(st, p); }).length;
   return vt;
 }
@@ -695,11 +756,12 @@ function advanceAuto_(st, cfg, logs) {
   var dead;
   if (st.intro) { endIntro_(st, logs); return; }
   if (st.phase === 'night') {
+    var kp = st.players.filter(function (p) { return p.alive && p.role === 'mafia' && (st.night.kill || {})[p.id]; }).map(function (p) { return st.night.kill[p.id]; });
     dead = resolveNight_(st, cfg);
     logs.push(log_(st, dead.length ? '밤사이 사망: ' + names_(dead) : '밤사이 사망자 없음'));
     st.phase = 'day'; st.ready = {}; st.dayEnd = 0;
     if (!winCheck_(st, logs)) {
-      startDay_(st, cfg);
+      startDay_(st, cfg); makeHint_(st, cfg, kp);
       st.voteSeq = (st.voteSeq || 0) + 1;
       st.vote = {
         id: st.voteSeq, round: st.round, phase: 'day', open: true, pub: !!cfg.opts.autoPub, yn: false, skip: true, auto: true,
@@ -789,6 +851,8 @@ function hostOp_(q) {
       writeSetting_(key, !!val);
     } else if (key === 'compMode') {
       writeSetting_('compMode', val === 'every3' ? '3판마다' : (val === 'off' ? '비공개' : '공개'));
+    } else if (key === 'hintMode') {
+      writeSetting_('hintMode', val === 'daily' ? '매일' : (val === 'alt' ? '이틀마다' : '없음'));
     } else if (key === 'allChat') {
       writeSetting_('allChat', !!val);
     } else if (key === 'dayLimit') {
@@ -838,7 +902,7 @@ function hostOp_(q) {
           if (mc < 1 || mc * 2 >= st.players.length) throw fail_('BALANCE');
         }
         st.status = 'playing'; st.round = 1; st.phase = 'night'; st.winner = ''; st.vote = null;
-        st.intro = true; st.dayEnd = 0; st.pub = []; st.compSnap = null; snapComp_(st);
+        st.intro = true; st.dayEnd = 0; st.pub = []; st.hints = []; st.lastVote = null; st.compSnap = null; snapComp_(st);
         st.game = (st.game || 0) + 1;
         st.night = newNight_(); st.ready = {}; st.inv = []; st.shot = {}; st.chat = []; st.chatSeq = 0;
         logs.push(log_(st, '게임 시작 (' + (st.mode === 'auto' ? '진행자 없음' : '진행자 있음') + ', ' + st.players.length + '명)'));
@@ -862,7 +926,7 @@ function hostOp_(q) {
         if (st.status !== 'playing') throw fail_('STATE');
         if (st.mode === 'auto') { advanceAuto_(st, cfg, logs); sync = true; break; }
         if (st.intro) { endIntro_(st, logs); break; }
-        if (st.phase === 'night') { st.phase = 'day'; startDay_(st, cfg); } else { st.round++; st.phase = 'night'; st.dayEnd = 0; snapComp_(st); }
+        if (st.phase === 'night') { st.phase = 'day'; startDay_(st, cfg); if (!(st.hints || []).some(function (x) { return x.r === st.round; })) makeHint_(st, cfg, null); } else { st.round++; st.phase = 'night'; st.dayEnd = 0; snapComp_(st); }
         if (st.vote && !st.vote.open) st.vote = null;
         logs.push(log_(st, st.round + '번째 ' + PHASE_KO[st.phase] + ' 시작'));
         break;
@@ -1063,7 +1127,8 @@ function setup() {
       ['진행자 없는 모드: 러버 함께 죽음', true, '체크하면 러버 한 명이 죽을 때 짝도 함께 죽습니다.', 'loverDie'],
       [ADDED_SETTINGS.dayLimit[0], 0, ADDED_SETTINGS.dayLimit[1], 'dayLimit'],
       [ADDED_SETTINGS.compMode[0], '공개', ADDED_SETTINGS.compMode[1], 'compMode'],
-      [ADDED_SETTINGS.allChat[0], false, ADDED_SETTINGS.allChat[1], 'allChat']
+      [ADDED_SETTINGS.allChat[0], false, ADDED_SETTINGS.allChat[1], 'allChat'],
+      [ADDED_SETTINGS.hintMode[0], '없음', ADDED_SETTINGS.hintMode[1], 'hintMode']
     ];
     s.getRange(1, 1, rows.length, 4).setValues(rows);
     s.getRange(1, 1, s.getMaxRows(), 4).setFontFamily(FONT).setVerticalAlignment('middle').setWrap(true);
@@ -1071,14 +1136,14 @@ function setup() {
     s.getRange('A2').setFontColor('#6B6790');
     s.getRange('A1:C1').merge(); s.getRange('A2:C2').merge();
     [7, 16].forEach(function (r) { s.getRange(r, 1, 1, 3).setFontWeight('bold').setBackground(INK).setFontColor('#FFFFFF'); });
-    s.getRange('A4:A5').setFontWeight('bold'); s.getRange('A8:A14').setFontWeight('bold'); s.getRange('A17:A24').setFontWeight('bold');
+    s.getRange('A4:A5').setFontWeight('bold'); s.getRange('A8:A14').setFontWeight('bold'); s.getRange('A17:A25').setFontWeight('bold');
     s.getRange('B4').setNumberFormat('@').setValue('0000');
     s.getRange('B4:B5').setBackground(PAPER).setHorizontalAlignment('center').setFontWeight('bold');
     s.getRange('B8:B12').setBackground(PAPER).setHorizontalAlignment('center').setFontWeight('bold').setFontSize(13);
     s.getRange('B13:B14').setBackground(SOFT).setHorizontalAlignment('center').setFontWeight('bold').setFontSize(13);
     s.getRange('B17:B21').insertCheckboxes().setBackground(PAPER).setHorizontalAlignment('center');
-    s.getRange('B22:B24').setBackground(PAPER).setHorizontalAlignment('center').setFontWeight('bold');
-    s.getRange('C4:C24').setFontColor('#6B6790').setFontSize(10);
+    s.getRange('B22:B25').setBackground(PAPER).setHorizontalAlignment('center').setFontWeight('bold');
+    s.getRange('C4:C25').setFontColor('#6B6790').setFontSize(10);
     s.getRange('B5').setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(['진행자 있음', '진행자 없음'], true).setAllowInvalid(false).build());
     s.getRange('B8:B11').setDataValidation(SpreadsheetApp.newDataValidation().requireNumberGreaterThanOrEqualTo(0).setAllowInvalid(false).setHelpText('0 이상의 숫자를 입력하세요.').build());
     s.getRange('B12').setDataValidation(SpreadsheetApp.newDataValidation().requireFormulaSatisfied('=AND(ISNUMBER(B12),B12>=0,MOD(B12,2)=0)').setAllowInvalid(false).setHelpText('러버는 2의 배수로 입력하세요 (0, 2, 4 …).').build());

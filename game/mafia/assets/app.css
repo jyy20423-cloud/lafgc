@@ -512,3 +512,12 @@ input, textarea, .selectable { -webkit-user-select: text; user-select: text; }
 .setrow.stack .seg { display: flex; }
 .setrow.stack .seg button { flex: 1; }
 .chatform .btn { white-space: nowrap; overflow: visible; padding: 0 16px; }
+
+/* 마피아 힌트 */
+.hintline { margin: 12px 0 2px; padding: 12px 14px; border-radius: var(--r-row); background: color-mix(in srgb, var(--accent) 14%, var(--bg-2)); border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); font-size: 16.5px; font-weight: 600; line-height: 1.5; word-break: keep-all; }
+.hintline b { display: block; font-size: 13.5px; font-weight: 750; color: var(--mute); margin-bottom: 2px; }
+.hintrow { align-items: flex-start; gap: 12px; }
+.hintrow .meta { flex: none; white-space: nowrap; }
+.hintrow span:last-child { word-break: keep-all; line-height: 1.5; }
+
+body[data-phase="day"] .hintline { background: #fff; border-color: var(--line); box-shadow: inset 4px 0 0 #C9AB6E, var(--lift-sm); }

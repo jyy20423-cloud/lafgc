@@ -66,7 +66,7 @@
       'night.saved': '선택했습니다. 밤이 끝나기 전까지 바꿀 수 있습니다.',
       'night.matepick': '{name}: {target}', 'night.matepick.none': '{name}: 고르는 중',
       'inv.h': '조사 기록', 'inv.yes': '{name} 님은 마피아입니다.', 'inv.no': '{name} 님은 마피아가 아닙니다.',
-      'chat.h': '비밀 대화', 'pub.h': '전체 대화', 'pub.on': '모든 참가자에게 보입니다.', 'pub.night': '밤에는 전체 대화가 잠깁니다. 낮이 되면 다시 열립니다.', 'pub.dead': '사망자는 읽기만 할 수 있습니다.', 'comp.live': '남은 역할', 'comp.asof': '{r}번째 밤 기준 (다음 공개: {n}번째 밤)', 'h.comp': '남은 역할 공개', 'h.comp.note': '3판마다: 1·4·7번째 밤이 시작될 때의 인원만 공개', 'h.comp.off': '비공개', 'h.comp.every3': '3판마다', 'h.comp.on': '공개', 'h.opt.allChat': '전체 대화 (낮에만, 사망자는 읽기만)', 'chat.with': '같은 역할끼리만 보입니다. 상대: {names}', 'chat.none': '지금은 대화할 상대가 없습니다.', 'card.team': '같은 역할: {names}', 'chat.ph': '메시지', 'chat.send': '보내기', 'chat.empty': '아직 대화가 없습니다.',
+      'chat.h': '비밀 대화', 'pub.h': '전체 대화', 'hint.h': '힌트', 'hint.when': '{n}번째 낮', 'hint.group': '{names} 중 마피아가 정확히 {n}명 있습니다.', 'hint.kill.same': '어젯밤 마피아들은 모두 같은 사람을 골랐습니다.', 'hint.kill.split': '어젯밤 마피아들의 선택이 서로 갈렸습니다.', 'hint.vote.same': '어제 낮 투표에서 마피아들은 모두 같은 곳에 투표했습니다.', 'hint.vote.split': '어제 낮 투표에서 마피아들의 표가 서로 갈렸습니다.', 'hint.votetop.yes': '어제 낮 투표에서 마피아는 가장 많은 표를 받은 사람에게 투표했습니다.', 'hint.votetop.no': '어제 낮 투표에서 마피아는 가장 많은 표를 받은 사람에게 투표하지 않았습니다.', 'h.hint': '마피아 힌트', 'h.hint.note': '아침마다 "세 사람 중 마피아가 정확히 1명" 같은 힌트를 모두에게 공개', 'h.hint.off': '없음', 'h.hint.daily': '매일', 'h.hint.alt': '이틀마다', 'pub.on': '모든 참가자에게 보입니다.', 'pub.night': '밤에는 전체 대화가 잠깁니다. 낮이 되면 다시 열립니다.', 'pub.dead': '사망자는 읽기만 할 수 있습니다.', 'comp.live': '남은 역할', 'comp.asof': '{r}번째 밤 기준 (다음 공개: {n}번째 밤)', 'h.comp': '남은 역할 공개', 'h.comp.note': '3판마다: 1·4·7번째 밤이 시작될 때의 인원만 공개', 'h.comp.off': '비공개', 'h.comp.every3': '3판마다', 'h.comp.on': '공개', 'h.opt.allChat': '전체 대화 (낮에만, 사망자는 읽기만)', 'chat.with': '같은 역할끼리만 보입니다. 상대: {names}', 'chat.none': '지금은 대화할 상대가 없습니다.', 'card.team': '같은 역할: {names}', 'chat.ph': '메시지', 'chat.send': '보내기', 'chat.empty': '아직 대화가 없습니다.',
       'ready.night': '밤 끝내기에 동의', 'ready.day': '낮 끝내기에 동의', 'ready.on': '동의했습니다 (누르면 취소)',
       'ready.progress': '{t}명 중 {n}명 동의', 'ready.first.night': '먼저 밤의 선택을 해 주세요.', 'ready.first.day': '먼저 투표해 주세요.',
       'ready.wait': '기다리는 중: {names}',
@@ -166,7 +166,7 @@
       'night.saved': 'Saved. You can change it until the night ends.',
       'night.matepick': '{name}: {target}', 'night.matepick.none': '{name}: choosing',
       'inv.h': 'Investigation log', 'inv.yes': '{name} is Mafia.', 'inv.no': '{name} is not Mafia.',
-      'chat.h': 'Private chat', 'pub.h': 'Everyone chat', 'pub.on': 'Everyone in the game can see this.', 'pub.night': 'Everyone chat is locked at night. It opens again in the day.', 'pub.dead': 'Players who are out can only read.', 'comp.live': 'Roles left', 'comp.asof': 'As of night {r} (next update: night {n})', 'h.comp': 'Show roles left', 'h.comp.note': 'Every 3: only the counts at the start of nights 1, 4, 7', 'h.comp.off': 'Hidden', 'h.comp.every3': 'Every 3', 'h.comp.on': 'Shown', 'h.opt.allChat': 'Everyone chat (day only, read-only when out)', 'chat.with': 'Only your own role can see this. With: {names}', 'chat.none': 'No one to chat with right now.', 'card.team': 'Same role: {names}', 'chat.ph': 'Message', 'chat.send': 'Send', 'chat.empty': 'No messages yet.',
+      'chat.h': 'Private chat', 'pub.h': 'Everyone chat', 'hint.h': 'Hints', 'hint.when': 'Day {n}', 'hint.group': 'Exactly {n} of {names} is mafia.', 'hint.kill.same': 'Last night the mafia all picked the same person.', 'hint.kill.split': 'Last night the mafia disagreed on who to pick.', 'hint.vote.same': 'In yesterday\'s vote the mafia all voted the same way.', 'hint.vote.split': 'In yesterday\'s vote the mafia split their votes.', 'hint.votetop.yes': 'In yesterday\'s vote the mafia voted for the person with the most votes.', 'hint.votetop.no': 'In yesterday\'s vote the mafia did not vote for the person with the most votes.', 'h.hint': 'Mafia hints', 'h.hint.note': 'Each morning everyone sees a hint such as "exactly 1 of these three is mafia"', 'h.hint.off': 'Off', 'h.hint.daily': 'Daily', 'h.hint.alt': 'Every 2 days', 'pub.on': 'Everyone in the game can see this.', 'pub.night': 'Everyone chat is locked at night. It opens again in the day.', 'pub.dead': 'Players who are out can only read.', 'comp.live': 'Roles left', 'comp.asof': 'As of night {r} (next update: night {n})', 'h.comp': 'Show roles left', 'h.comp.note': 'Every 3: only the counts at the start of nights 1, 4, 7', 'h.comp.off': 'Hidden', 'h.comp.every3': 'Every 3', 'h.comp.on': 'Shown', 'h.opt.allChat': 'Everyone chat (day only, read-only when out)', 'chat.with': 'Only your own role can see this. With: {names}', 'chat.none': 'No one to chat with right now.', 'card.team': 'Same role: {names}', 'chat.ph': 'Message', 'chat.send': 'Send', 'chat.empty': 'No messages yet.',
       'ready.night': 'Agree to end the night', 'ready.day': 'Agree to end the day', 'ready.on': 'Agreed (tap to undo)',
       'ready.progress': '{n} of {t} agreed', 'ready.first.night': 'Make your night choice first.', 'ready.first.day': 'Vote first.',
       'ready.wait': 'Waiting for: {names}',
@@ -335,6 +335,23 @@
     if (!s.news) return '';
     var k = 'news.' + s.news.t;
     return s.news.dead.length ? t(k, { names: list(s.news.dead) }) : t(k + '.none');
+  }
+
+  /* ── 마피아 힌트 ── */
+  function hintText(h) {
+    if (h.k === 'group') return t('hint.group', { names: (h.names || []).join(' · '), n: h.n });
+    return t('hint.' + h.k + '.' + h.v);
+  }
+  function hintLatest(s) {
+    var hs = s.hints; if (!hs || !hs.length || s.status !== 'playing' || s.intro) return '';
+    var h = hs[hs.length - 1];
+    return '<p class="hintline"><b>' + esc(t('hint.h')) + ' · ' + esc(t('hint.when', { n: h.r })) + '</b>' + esc(hintText(h)) + '</p>';
+  }
+  function hintList(s) {
+    var hs = s.hints; if (!hs || hs.length < 2 || s.intro) return '';   // 지난 힌트 모아 보기 (최신 힌트는 위쪽에 따로 보인다)
+    return '<section class="panel"><h2>' + esc(t('hint.h')) + '</h2>' + hs.slice().reverse().map(function (h) {
+      return '<div class="hrow hintrow"><span class="meta">' + esc(t('hint.when', { n: h.r })) + '</span><span>' + esc(hintText(h)) + '</span></div>';
+    }).join('') + '</section>';
   }
 
   /* ── 낮 제한 시간: 서버가 알려 준 남은 시간을 받은 순간부터 이 기기에서 센다 ── */
@@ -525,7 +542,7 @@
     avatar: avatar, syncAvatars: syncAvatars, scene: scene, art: art,
     CFG: CFG, LS: LS, t: t, initLang: initLang, setLang: setLang, getLang: function () { return lang; },
     api: api, errText: errText, poller: poller, $: $, esc: esc, patch: patch, toast: toast, nameOf: nameOf, list: list,
-    timerHTML: timerHTML,
+    timerHTML: timerHTML, hintLatest: hintLatest, hintList: hintList,
     icon: icon, ROLES: ROLES, setPhase: setPhase, taleOf: taleOf, newsOf: newsOf, voteChoices: voteChoices, voteBars: voteBars
   };
 })();
