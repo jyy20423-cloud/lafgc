@@ -509,3 +509,20 @@
     icon: icon, ROLES: ROLES, setPhase: setPhase, taleOf: taleOf, newsOf: newsOf, voteChoices: voteChoices, voteBars: voteBars
   };
 })();
+
+/* ── 앱처럼: 서비스 워커(빠른 실행·저장) + 화면 꺼짐 방지 ── */
+(function () {
+  var me = document.currentScript || (function () { var a = document.getElementsByTagName('script'); for (var i = 0; i < a.length; i++) if (/assets\/core\.js/.test(a[i].src)) return a[i]; })();
+  var base = me && me.src ? me.src.replace(/mafia\/assets\/core\.js.*$/, '') : '';
+  if (base && 'serviceWorker' in navigator && location.protocol === 'https:') {
+    window.addEventListener('load', function () { navigator.serviceWorker.register(base + 'sw.js', { scope: base }).catch(function () {}); });
+  }
+  var lock = null;
+  function keepAwake() {
+    if (!('wakeLock' in navigator) || document.visibilityState !== 'visible' || lock) return;
+    navigator.wakeLock.request('screen').then(function (l) { lock = l; l.addEventListener('release', function () { lock = null; }); }).catch(function () {});
+  }
+  document.addEventListener('visibilitychange', keepAwake);
+  document.addEventListener('click', keepAwake, { passive: true });
+  keepAwake();
+})();

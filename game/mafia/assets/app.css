@@ -457,3 +457,9 @@ body[data-phase="day"] .msg b { color: var(--mute); }
 .msg.me { background: color-mix(in srgb, var(--accent) 18%, var(--bg-3)); }
 .roster li.dead { background: color-mix(in srgb, var(--danger) 18%, var(--bg-2)); border: 1.5px solid var(--danger); }
 .d-stamp { white-space: nowrap; top: 34%; }
+
+/* ── 앱처럼: 당겨서 새로고침·글자 선택·길게 누르기 메뉴·더블탭 확대 끔 ── */
+html, body { overscroll-behavior: none; }
+body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
+input, textarea, .selectable { -webkit-user-select: text; user-select: text; }
+@media (display-mode: standalone) { .install { display: none; } }
