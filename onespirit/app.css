@@ -839,3 +839,9 @@ html[data-theme=dark] .urn{color:#FFC93C}
 /* 앱 확대 막기 */
 html,body{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%;text-size-adjust:100%}
 #viewer{touch-action:none;overflow:hidden}
+
+/* 새 댓글 · 새 사진 숫자 (파란 배지 · 왼쪽 위) */
+#tabs .bd2{position:absolute;top:6px;right:calc(50% + 6px);min-width:18px;height:18px;border-radius:9px;padding:0 5px;background:var(--brand);color:#fff;font-size:11px;font-weight:700;line-height:18px;text-align:center;border:2px solid var(--card)}
+@media (max-width:420px){#tabs .bd2{top:4px;min-width:17px;height:17px;line-height:17px;font-size:10.5px}}
+.chip.nc{background:var(--brand);color:#fff}
+.chip.nc .i{color:#fff}

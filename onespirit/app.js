@@ -3,7 +3,7 @@
 (() => {
 'use strict';
 
-const VERSION = '2026.12.15d';
+const VERSION = '2026.12.15e';
 const FB = 'https://www.gstatic.com/firebasejs/10.14.1/';
 const LS = { auth: 'os.auth', lang: 'os.lang', read: 'os.read', cache: 'os.cache', ptok: 'os.ptok' };
 const WD = { ko: ['주일', '월', '화', '수', '목', '금', '토'], en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] };
@@ -362,6 +362,7 @@ function apply(r) {
     saveCache();
     refresh({ meta: metaCh, tasks: taskCh, msgs: msgCh || rdCh, notes: noteCh });
     if (grpCh && S.tab === 'groups' && !metaCh) renderView(false);
+    if (grpCh || taskCh || noteCh) updateBadges();
   }
 }
 function mergeMsgs(list) {
@@ -506,13 +507,31 @@ function myOpenTasks() {
   const n = me();
   return S.tasks.filter(t => t.st !== '완료' && expand(t.as).includes(n));
 }
+/* 새 댓글 · 새 미션 사진: 내가 아직 안 본 것만 숫자로 (다른 사람이 단 것) */
+let SEEN = store.get('os.seen2', null);
+if (!SEEN) { SEEN = { at: Date.now(), cm: {}, gph: Date.now() }; store.set('os.seen2', SEEN); }
+function newCm(kind, it) {
+  if (!it || !it.cm) return 0;
+  const since = Math.max(SEEN.at, SEEN.cm[kind + ':' + it.id] || 0);
+  return it.cm.filter(c => c.u !== me() && c.t > since).length;
+}
+function seeCm(kind, it) {
+  if (!it || !it.cm || !it.cm.length) return;
+  const t = Math.max(...it.cm.map(c => c.t || 0));
+  if (t > (SEEN.cm[kind + ':' + it.id] || 0)) { SEEN.cm[kind + ':' + it.id] = t; store.set('os.seen2', SEEN); updateBadges(); }
+}
+function newPhotos() { return ((S.grp && S.grp.photos) || []).filter(p => p.u !== me() && p.t > SEEN.gph).length; }
+function seePhotos() { const ts = ((S.grp && S.grp.photos) || []).map(p => p.t || 0); const t = Math.max(Date.now() - 1000, ...ts); if (t > SEEN.gph) { SEEN.gph = t; store.set('os.seen2', SEEN); updateBadges(); } }
 function updateBadges() {
   const chs = (S.meta && S.meta.chs) || [];
   let total = 0;
   chs.forEach(c => { if (!muted(c.id) || c.ann) total += unread(c.id); });
   const due = myOpenTasks().length;   // 내가 맡은, 아직 안 끝난 할 일 개수
   const set = (tab, n) => { const b = $(`#tabs [data-tab="${tab}"] .bd`); if (b) { b.textContent = n > 99 ? '99+' : n; b.hidden = !n; } };
+  const set2 = (tab, n) => { const b = $(`#tabs [data-tab="${tab}"] .bd2`); if (b) { b.textContent = n > 99 ? '99+' : n; b.hidden = !n; } };
+  const tc = (S.tasks || []).reduce((a, t) => a + newCm('t', t), 0), nc = (S.notes || []).reduce((a, n) => a + newCm('n', n), 0);
   set('chat', total); set('tasks', due); set('notes', newNotes().length);
+  set2('tasks', tc); set2('notes', nc); set2('groups', S.tab === 'groups' ? 0 : newPhotos());
   const bb = $('#tabs [data-tab="book"] .bd'); if (bb) { const nb = newBooks(); bb.textContent = 'NEW'; bb.hidden = !nb; bb.classList.add('nw'); }
   try {
     if (navigator.setAppBadge) { total ? navigator.setAppBadge(total) : navigator.clearAppBadge(); }
@@ -620,7 +639,7 @@ function showShell() {
   $('#boot').classList.add('off');
   $('#login').hidden = true;
   $('#shell').hidden = false;
-  $('#tabs').innerHTML = TABS.map(([k, i, t]) => `<button data-tab="${k}" class="${S.tab === k ? 'on' : ''}">${ic(i)}<span>${t()}</span><span class="bd" hidden></span></button>`).join('');
+  $('#tabs').innerHTML = TABS.map(([k, i, t]) => `<button data-tab="${k}" class="${S.tab === k ? 'on' : ''}">${ic(i)}<span>${t()}</span><span class="bd" hidden></span><span class="bd2" hidden></span></button>`).join('');
   $$('#tabs button').forEach(b => b.onclick = () => {
     if (b.dataset.tab === S.tab && !S.ch) { $('#view').scrollTo({ top: 0, behavior: 'smooth' }); return; }
     nav('#tab/' + b.dataset.tab, true);
@@ -1348,6 +1367,7 @@ function wireCmts(root) {
     send.disabled = true; send.innerHTML = '<span class="spin"></span>';
     try {
       apply(await api('cmt_add', { k, id, x }));
+      const it = find(); if (it) seeCm(k, it);
       ta.value = ''; delete cmtDraft[key]; fit();
       const l = $('.cms-l', sec); if (l.lastElementChild) l.lastElementChild.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     } catch (e) { toast(e.message, true); }
@@ -1367,7 +1387,7 @@ function taskRow(t) {
     <button class="ck ${done ? 'done' : t.st === '진행 중' ? 'ing' : ''}" aria-label="${L('완료 표시', 'Mark done')}">${ic('check')}</button>
     <div class="mid"><div class="tt">${t.im ? ic('star', 'star') : ''}<span>${esc(trPlain(t.ti))}</span></div>
       ${t.de && !done ? `<div class="ds">${esc(trPlain(t.de))}</div>` : ''}
-      <div class="mt">${t.st === '진행 중' ? `<span class="chip b">${stName('진행 중')}</span>` : ''}${due}${as}${done && t.dn ? `<span class="chip g">${ic('check')}${esc(t.dn)}</span>` : ''}${t.cm && t.cm.length ? `<span class="chip">${ic('chat')}${t.cm.length}</span>` : ''}</div></div></div>`;
+      <div class="mt">${t.st === '진행 중' ? `<span class="chip b">${stName('진행 중')}</span>` : ''}${due}${as}${done && t.dn ? `<span class="chip g">${ic('check')}${esc(t.dn)}</span>` : ''}${t.cm && t.cm.length ? (newCm('t', t) ? `<span class="chip nc">${ic('chat')}${L(`새 댓글 ${newCm('t', t)}`, `${newCm('t', t)} new`)}</span>` : `<span class="chip">${ic('chat')}${t.cm.length}</span>`) : ''}</div></div></div>`;
 }
 function canEdit(t) { return !t || isAdmin() || t.by === me() || expand(t.as).includes(me()); }
 async function quickToggle(id) {
@@ -1416,6 +1436,7 @@ function openTask(id) {
   const foot = ok ? `${canDel ? `<button class="btn danger" data-del style="flex:0 0 auto;width:52px;padding:0" aria-label="${L('삭제', 'Delete')}">${ic('trash')}</button>` : ''}<button class="btn pri" data-save>${t ? L('저장', 'Save') : L('추가', 'Add')}</button>` : `<button class="btn ghost" data-x>${L('닫기', 'Close')}</button>`;
   const pn = openSheet({ title: t ? L('할 일', 'Task') : L('새 할 일', 'New task'), body, foot });
   wireCmts(pn);
+  if (t) seeCm('t', t);
   if (!ok) return;
   const pickToggle = (box) => $$('button', box).forEach(b => b.onclick = () => {
     const v = b.dataset.v;
@@ -1483,6 +1504,7 @@ function vGroups() {
     ${S.gsel === 'board' ? boardHtml() : groupHtml(grpOf(S.gsel))}</div>`;
   v.scrollTop = same ? keep : 0; v._gsel = S.gsel;
   $$('[data-g]', v).forEach(b => b.onclick = () => { S.gsel = b.dataset.g; store.set('os.gsel', S.gsel); vGroups(); });
+  seePhotos();
   if (S.gsel === 'board') wireBoard(v); else wireGroup(v, grpOf(S.gsel));
 }
 function boardHtml() {
@@ -2172,7 +2194,7 @@ function vNotes() {
     return `${head}<button class="nt" data-id="${esc(n.id)}"><div class="nd${fresh.has(n.id) ? ' new' : ''}"><b class="num">${dd.d}</b><span>${esc(dd.w)}</span></div>
       <div class="mid"><div class="tt"><span>${esc(trPlain(n.ti))}</span>${fresh.has(n.id) ? '<i class="nw" aria-label="new"></i>' : ''}</div>
       ${n.x ? `<div class="ds">${esc(trPlain(noteSnippet(n.x)))}</div>` : ''}
-      <div class="mt"><span>${esc(n.by)}</span>${nf ? `<span>${ic('clip')}${nf}</span>` : ''}${n.cm && n.cm.length ? `<span>${ic('chat')}${n.cm.length}</span>` : ''}${tl ? `<span class="chip o">${ic('lock')}${esc(tl)}</span>` : ''}</div></div></button>`;
+      <div class="mt"><span>${esc(n.by)}</span>${nf ? `<span>${ic('clip')}${nf}</span>` : ''}${n.cm && n.cm.length ? (newCm('n', n) ? `<span class="chip nc">${ic('chat')}${L(`새 댓글 ${newCm('n', n)}`, `${newCm('n', n)} new`)}</span>` : `<span>${ic('chat')}${n.cm.length}</span>`) : ''}${tl ? `<span class="chip o">${ic('lock')}${esc(tl)}</span>` : ''}</div></div></button>`;
   }).join('');
   v.innerHTML = `<div class="wrap">${all.length > 5 ? `<div class="srch">${ic('search')}<input id="nQ" type="search" placeholder="${L('제목 · 내용 찾기', 'Search')}" value="${esc(S.nq || '')}"></div>` : ''}
     <div class="nts">${rows || `<div class="empty">${L('찾는 회의록이 없어요', 'No match')}</div>`}</div><div style="height:72px"></div></div>`;
@@ -2227,6 +2249,7 @@ function vNote(id) {
   <div style="height:24px"></div></div>`;
   const eb = $('#hd [data-ed]'); if (eb) eb.onclick = () => openNoteEdit(n.id);
   wireCmts(v);
+  if (n) seeCm('n', n);
   $$('.nv-file', v).forEach(b => b.onclick = () => openAttachment(n, Number(b.dataset.i)));
   $$('.nv-img', v).forEach(b => { b.onclick = () => openAttachment(n, Number(b.dataset.i)); loadThumb(n, Number(b.dataset.i), b); });
   const db = $('[data-del]', v);
