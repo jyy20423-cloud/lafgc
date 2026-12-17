@@ -889,9 +889,9 @@ html,body{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%;text-size-adjus
 .fast .fslot{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:11px 12px;margin-bottom:8px}
 .fast .fslot.mine{border-color:var(--brand);background:var(--brandSoft)}
 .fast .fslot.empty{border-style:dashed}
-.fast .fl{flex:none;width:74px}
+.fast .fl{flex:none;width:82px}
 .fast .fl b{display:block;font-size:15px;font-weight:800}
-.fast .fl span{display:block;font-size:11.5px;color:var(--mut);margin-top:1px}
+.fast .fl span{display:block;font-size:11.5px;color:var(--mut);margin-top:1px;line-height:1.35;word-break:keep-all}
 .fast .fw{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:5px}
 .fast .fn{display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:700;background:var(--card2);padding:3px 9px 3px 3px;border-radius:99px}
 .fast .fn.me{background:var(--brand);color:#fff}

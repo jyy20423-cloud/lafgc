@@ -3,7 +3,7 @@
 (() => {
 'use strict';
 
-const VERSION = '2026.12.17e';
+const VERSION = '2026.12.17f';
 const FB = 'https://www.gstatic.com/firebasejs/10.14.1/';
 const LS = { auth: 'os.auth', lang: 'os.lang', read: 'os.read', cache: 'os.cache', ptok: 'os.ptok' };
 const WD = { ko: ['주일', '월', '화', '수', '목', '금', '토'], en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] };
@@ -1706,10 +1706,10 @@ function vFast() {
   const keep = v.scrollTop, same = v._fast; v._fast = true;
   v.innerHTML = `<div class="wrap fast">
     <div class="card fsum"><div><b>${filled}<small>/${total}</small></b><span>${L('채운 시간', 'Slots filled')}</span></div><div><b>${new Set(f.list.map(x => x.n)).size}<small>${L('명', '')}</small></b><span>${L('참여', 'People')}</span></div><div><b>${myFast().length}</b><span>${L('내 신청', 'Mine')}</span></div></div>
-    <p class="fhint">${f.slots.map(x => `<b>${esc(x.n)}</b> ${esc(x.d)}`).join(' · ')}<br>${L('하고 싶은 시간을 눌러 신청하세요. 한 시간에 여러 명이 함께해도 돼요.', 'Tap a slot to join. Several people can share a slot.')}</p>
+    <p class="fhint">${L('하고 싶은 시간을 눌러 신청하세요. 한 시간에 여러 명이 함께해도 돼요.', 'Tap a slot to join. Several people can share a slot.')}</p>
     ${f.days.map(d => `<div class="fday${d === today ? ' today' : ''}${d < today ? ' past' : ''}"><h3>${esc(fmtMD(d))}${d === today ? `<em>${L('오늘', 'Today')}</em>` : ''}</h3>
       ${f.slots.map(sl => { const who = f.list.filter(x => x.d === d && x.s === sl.k).map(x => x.n), mine = who.includes(me());
-        return `<div class="fslot${mine ? ' mine' : ''}${who.length ? '' : ' empty'}"><div class="fl"><b>${esc(sl.n)}</b><span>${esc(sl.d)}</span></div>
+        return `<div class="fslot${mine ? ' mine' : ''}${who.length ? '' : ' empty'}"><div class="fl"><b>${esc(sl.n)}</b><span>${esc(sl.d).replace(/\s*~\s*/, ' ~<br>')}</span></div>
           <div class="fw">${who.length ? who.map(n => `<span class="fn${n === me() ? ' me' : ''}">${avatar(n, 'xs')}${esc(n)}${isAdmin() && n !== me() ? `<button data-rm="${esc(n)}" data-d="${d}" data-s="${sl.k}" aria-label="${L('빼기', 'Remove')}">${ic('x')}</button>` : ''}</span>`).join('') : `<span class="none">${L('아직 없음', 'Open')}</span>`}</div>
           ${d < today ? '' : `<button class="btn ${mine ? 'sec' : 'pri'} sm" data-tg="${d}|${sl.k}|${mine ? 0 : 1}">${mine ? L('취소', 'Cancel') : L('신청', 'Join')}</button>`}</div>`; }).join('')}</div>`).join('')}
     <div style="height:60px"></div></div>`;
