@@ -3,7 +3,7 @@
 (() => {
 'use strict';
 
-const VERSION = '2026.12.15e';
+const VERSION = '2026.12.17a';
 const FB = 'https://www.gstatic.com/firebasejs/10.14.1/';
 const LS = { auth: 'os.auth', lang: 'os.lang', read: 'os.read', cache: 'os.cache', ptok: 'os.ptok' };
 const WD = { ko: ['주일', '월', '화', '수', '목', '금', '토'], en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] };
@@ -361,7 +361,7 @@ function apply(r) {
   if (metaCh || taskCh || msgCh || noteCh || rdCh || grpCh) {
     saveCache();
     refresh({ meta: metaCh, tasks: taskCh, msgs: msgCh || rdCh, notes: noteCh });
-    if (grpCh && S.tab === 'groups' && !metaCh) renderView(false);
+    if (grpCh && (S.tab === 'groups' || S.tab === 'album') && !metaCh) renderView(false);
     if (grpCh || taskCh || noteCh) updateBadges();
   }
 }
@@ -522,6 +522,8 @@ function seeCm(kind, it) {
 }
 function newPhotos() { return ((S.grp && S.grp.photos) || []).filter(p => p.u !== me() && p.t > SEEN.gph).length; }
 function seePhotos() { const ts = ((S.grp && S.grp.photos) || []).map(p => p.t || 0); const t = Math.max(Date.now() - 1000, ...ts); if (t > SEEN.gph) { SEEN.gph = t; store.set('os.seen2', SEEN); updateBadges(); } }
+function newAlbum() { const since = SEEN.alb || SEEN.at; return ((S.grp && S.grp.album) || []).filter(p => p.u !== me() && p.t > since).length; }
+function seeAlbum() { const ts = ((S.grp && S.grp.album) || []).map(p => p.t || 0); const t = Math.max(Date.now() - 1000, ...ts); if (t > (SEEN.alb || 0)) { SEEN.alb = t; store.set('os.seen2', SEEN); updateBadges(); } }
 function updateBadges() {
   const chs = (S.meta && S.meta.chs) || [];
   let total = 0;
@@ -531,7 +533,7 @@ function updateBadges() {
   const set2 = (tab, n) => { const b = $(`#tabs [data-tab="${tab}"] .bd2`); if (b) { b.textContent = n > 99 ? '99+' : n; b.hidden = !n; } };
   const tc = (S.tasks || []).reduce((a, t) => a + newCm('t', t), 0), nc = (S.notes || []).reduce((a, n) => a + newCm('n', n), 0);
   set('chat', total); set('tasks', due); set('notes', newNotes().length);
-  set2('tasks', tc); set2('notes', nc); set2('groups', S.tab === 'groups' ? 0 : newPhotos());
+  set2('tasks', tc); set2('notes', nc); set2('groups', S.tab === 'groups' ? 0 : newPhotos()); set2('album', S.tab === 'album' ? 0 : newAlbum());
   const bb = $('#tabs [data-tab="book"] .bd'); if (bb) { const nb = newBooks(); bb.textContent = 'NEW'; bb.hidden = !nb; bb.classList.add('nw'); }
   try {
     if (navigator.setAppBadge) { total ? navigator.setAppBadge(total) : navigator.clearAppBadge(); }
@@ -630,6 +632,7 @@ const TABS = [
   ['tasks', 'tasks', () => L('할 일', 'Tasks')],
   ['schedule', 'cal', () => L('일정', 'Schedule')],
   ['groups', 'flag', () => L('조', 'Groups')],
+  ['album', 'img', () => L('사진', 'Photos')],
   ['notes', 'note', () => L('회의록', 'Minutes')],
   ['book', 'book', () => L('안내책자', 'Guide')],
   ['staff', 'users', () => L('스텝', 'Staff')],
@@ -782,6 +785,7 @@ function renderView(fresh) {
   else if (t === 'tasks') vTasks();
   else if (t === 'schedule') vSched();
   else if (t === 'groups') vGroups();
+  else if (t === 'album') vAlbum();
   else if (t === 'staff') vStaff(fresh);
   else if (t === 'notes') { bookKey = ''; if (S.note) vNote(S.note); else vNotes(); }
   else if (t === 'book') vBook(fresh);
@@ -1622,6 +1626,60 @@ function openGroupEdit(g) {
     try { S.grp = (await api('grp_save', { no: g.no, n: $('#gN', pn).value.trim(), t: $('#gT', pn).value.trim(), mb })).grp; saveCache(); closeSheet(); vGroups(); toast(L('저장했어요', 'Saved')); }
     catch (err) { toast(err.message, true); b.disabled = false; b.textContent = L('저장', 'Save'); }
   };
+}
+/* ───────── 행사 사진 (여러 장 올리기 → 구글 드라이브) ───────── */
+let albUp = null, albEdit = false;
+function vAlbum() {
+  const me_ = S.meta && S.meta.me, af = me_ && me_.af;
+  header(L('사진', 'Photos'), `${(isAdmin() || ((S.grp && S.grp.album) || []).some(p => p.u === me())) ? `<button class="btn sec sm${albEdit ? ' on' : ''}" data-aed>${albEdit ? L('완료', 'Done') : L('지우기', 'Delete')}</button>` : ''}<button class="btn pri sm" data-aup>${ic('plus')} ${L('올리기', 'Upload')}</button>`);
+  const v = $('#view');
+  if (!S.grp) { v.innerHTML = `<div class="empty"><span class="spin"></span></div>`; return; }
+  const list = (S.grp.album || []).slice().sort((a, b) => b.t - a.t);
+  const days = []; list.forEach(p => { const k = dkey(new Date(p.t)); let d = days.find(x => x.k === k); if (!d) days.push(d = { k, t: p.t, a: [] }); d.a.push(p); });
+  const keep = v.scrollTop, same = v._alb;
+  v.innerHTML = `<div class="wrap alb">
+    ${albUp ? `<div class="card aup"><div><b>${L(`사진 올리는 중 ${albUp.done}/${albUp.total}`, `Uploading ${albUp.done}/${albUp.total}`)}</b>${albUp.fail ? `<span>${L(`${albUp.fail}장 실패`, `${albUp.fail} failed`)}</span>` : ''}</div><i class="abar"><i style="width:${Math.round(albUp.done / albUp.total * 100)}%"></i></i><small>${L('다른 화면으로 가도 계속 올라가요. 앱은 닫지 마세요.', 'Keeps uploading on other screens. Keep the app open.')}</small></div>` : ''}
+    ${!list.length ? `<div class="empty">${ic('img')}<b>${L('아직 올린 사진이 없어요', 'No photos yet')}</b><span>${L('「올리기」로 이번 행사 사진을 여러 장 한 번에 올려 주세요. 모두 구글 드라이브에 모여요.', 'Tap Upload to add many photos at once. They are saved to Google Drive.')}</span></div>`
+      : days.map(d => `<h3 class="sec-h">${esc(fmtDay(d.t))}<small>${L(`${d.a.length}장`, `${d.a.length} photos`)}</small></h3>
+        <div class="agrid">${d.a.map(p => `<div class="ath">${imgTag(p.ph, 'ati', 400)}${albEdit && (p.u === me() || isAdmin()) ? `<button class="tx" data-adel="${esc(p.i)}" aria-label="${L('지우기', 'Delete')}">${ic('x')}</button>` : ''}<span class="by">${esc(p.u.split(' ')[0])}</span></div>`).join('')}</div>`).join('')}
+    ${af ? `<a class="btn sec wide drv" href="${esc(af)}" target="_blank" rel="noopener">${ic('ext')} ${L('구글 드라이브 폴더 열기', 'Open Google Drive folder')}</a>` : ''}
+    <input type="file" accept="image/*" multiple hidden id="aF"></div>`;
+  v.scrollTop = same ? keep : 0; v._alb = true;
+  const f = $('#aF', v);
+  $('#hd [data-aup]').onclick = () => { if (albUp) { toast(L('올리는 중이에요. 끝나면 다시 눌러 주세요.', 'Upload in progress')); return; } f.value = ''; f.click(); };
+  f.onchange = () => { const files = Array.from(f.files || []); if (files.length) uploadAlbum(files); };
+  const ed = $('#hd [data-aed]'); if (ed) ed.onclick = () => { albEdit = !albEdit; vAlbum(); };
+  $$('.ati', v).forEach(im => im.onclick = () => { if (!albEdit) viewer(im.dataset.img); });
+  $$('[data-adel]', v).forEach(b => b.onclick = async e => {
+    e.stopPropagation();
+    if (!(await ask(L('이 사진을 지울까요?', 'Delete this photo?'), L('구글 드라이브에서도 휴지통으로 가요.', 'It also moves to the Drive trash.'), L('지우기', 'Delete'), true))) return;
+    try { S.grp = (await api('alb_del', { id: b.dataset.adel })).grp; saveCache(); vAlbum(); } catch (err) { toast(err.message, true); }
+  });
+  seeAlbum();
+}
+// 원본에 가깝게: 9MB 이하 JPG · PNG · WebP는 그대로, 그 밖(큰 사진 · HEIC 등)은 긴 쪽 3200px JPG로
+function fileData(file) {
+  if (/^image\/(jpeg|png|webp)$/.test(file.type) && file.size <= 9 * 1024 * 1024)
+    return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file); });
+  return resize(file, 3200);
+}
+async function uploadAlbum(files) {
+  albUp = { total: files.length, done: 0, fail: 0 };
+  const redraw = () => { if (S.tab === 'album') vAlbum(); };
+  redraw();
+  let next = 0;
+  const work = async () => {
+    while (next < files.length) {
+      const file = files[next++];
+      try { const img = await fileData(file); const r = await api('alb_add', { img, fn: file.name || '' }, { timeout: 180000 }); S.grp = r.grp; }
+      catch (e) { albUp.fail++; }
+      albUp.done++; redraw();
+    }
+  };
+  await Promise.all([work(), work()]);   // 두 장씩 동시에
+  const { total, fail } = albUp; albUp = null;
+  saveCache(); redraw(); updateBadges();
+  toast(fail ? L(`${total - fail}장 올림 · ${fail}장 실패`, `${total - fail} uploaded, ${fail} failed`) : L(`사진 ${total}장을 올렸어요`, `Uploaded ${total} photos`), !!fail);
 }
 function vSched() {
   header(L('일정', 'Schedule'), trBtn());
