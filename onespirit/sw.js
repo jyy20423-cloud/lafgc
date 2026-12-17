@@ -1,6 +1,6 @@
 /* ONE SPIRIT 2027 스텝 앱 — 서비스 워커 (오프라인 화면 · 푸시 알림) */
-const VER = 'os-2026-12-17c';
-const SHELL = ['./', './index.html', './app.css?v=28', './app.js?v=33', './config.js?v=1', './manifest.webmanifest',
+const VER = 'os-2026-12-17d';
+const SHELL = ['./', './index.html', './app.css?v=28', './app.js?v=34', './config.js?v=1', './manifest.webmanifest',
   './icons/icon-180.png', './icons/icon-192.png', './icons/badge-96.png'];
 
 self.addEventListener('install', e => {
@@ -16,7 +16,8 @@ self.addEventListener('fetch', e => {
   const u = new URL(r.url);
   if (u.origin !== location.origin) return;
   e.respondWith(
-    fetch(r).then(res => {
+    // 저장본(HTTP 캐시)을 쓰지 말고 매번 새 파일인지 확인
+    fetch(r.mode === 'navigate' ? r.url : r, r.mode === 'navigate' ? { cache: 'no-cache', credentials: 'same-origin' } : { cache: 'no-cache' }).then(res => {
       if (res.ok) { const cp = res.clone(); caches.open(VER).then(c => c.put(r, cp)); }
       return res;
     }).catch(() => caches.match(r, { ignoreSearch: r.mode === 'navigate' }).then(m => m || caches.match('./')))

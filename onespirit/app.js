@@ -3,7 +3,7 @@
 (() => {
 'use strict';
 
-const VERSION = '2026.12.17c';
+const VERSION = '2026.12.17d';
 const FB = 'https://www.gstatic.com/firebasejs/10.14.1/';
 const LS = { auth: 'os.auth', lang: 'os.lang', read: 'os.read', cache: 'os.cache', ptok: 'os.ptok' };
 const WD = { ko: ['주일', '월', '화', '수', '목', '금', '토'], en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] };
@@ -3017,7 +3017,14 @@ function askPushOnce() {
 /* ───────── 시작 ───────── */
 function setupSW() {
   if (!('serviceWorker' in navigator)) return;
-  navigator.serviceWorker.register('sw.js').catch(() => {});
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => { setupSW.reg = r; r.update().catch(() => {}); }).catch(() => {});
+  // 새 버전이 깔리면 한 번 새로 고침 (처음 설치 때는 안 함)
+  const had = !!navigator.serviceWorker.controller; let done = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!had || done) return; done = true;
+    const busy = !$('#sheet').hidden || document.querySelector('textarea:focus, input:focus');
+    if (busy) toast(L('새 버전이 있어요 · 앱을 다시 열면 적용돼요', 'Update ready — reopen the app')); else location.reload();
+  });
   navigator.serviceWorker.addEventListener('message', e => {
     if (e.data && e.data.nav) {
       try { const u = new URL(e.data.nav); if (u.hash) nav(u.hash, false); } catch (err) {}
@@ -3028,6 +3035,7 @@ function setupSW() {
 function onVis() {
   if (document.visibilityState === 'visible') {
     sync();
+    if (setupSW.reg) setupSW.reg.update().catch(() => {});
     checkBooks();
     if (S.ch) { markRead(S.ch); closeNotis('c-' + S.ch); }
   } else {
