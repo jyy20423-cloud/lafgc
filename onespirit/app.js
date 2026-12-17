@@ -3,7 +3,7 @@
 (() => {
 'use strict';
 
-const VERSION = '2026.12.17d';
+const VERSION = '2026.12.17e';
 const FB = 'https://www.gstatic.com/firebasejs/10.14.1/';
 const LS = { auth: 'os.auth', lang: 'os.lang', read: 'os.read', cache: 'os.cache', ptok: 'os.ptok' };
 const WD = { ko: ['주일', '월', '화', '수', '목', '금', '토'], en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] };
@@ -313,7 +313,7 @@ function saveCache() {
 function loadCache() {
   const c = store.get(cacheKey(), null);
   if (!c) return false;
-  S.meta = c.meta; S.app = c.meta && c.meta.app; S.tasks = c.tasks || []; S.msgs = c.msgs || {}; S.notes = c.notes || []; S.rd = c.rd || {}; S.grp = c.grp || null; S.vers = Object.assign({}, c.vers || {}, c.rd ? {} : { r: 0 }, c.grp ? {} : { g: 0 });
+  S.meta = c.meta; S.app = c.meta && c.meta.app; S.tasks = c.tasks || []; S.msgs = c.msgs || {}; S.notes = c.notes || []; S.rd = c.rd || {}; S.grp = c.grp || null; S.vers = Object.assign({}, c.vers || {}, c.rd ? {} : { r: 0 }, c.grp && c.grp.fast ? {} : { g: 0 });
   return true;
 }
 
@@ -1701,7 +1701,7 @@ function fastCard() {
 function vFast() {
   header(L('릴레이 금식', 'Relay fast'), '');
   const v = $('#view'), f = fastInfo();
-  if (!f) { v.innerHTML = `<div class="empty"><span class="spin"></span></div>`; return; }
+  if (!f) { v.innerHTML = `<div class="empty"><span class="spin"></span></div>`; if (!vFast.ask) { vFast.ask = 1; S.vers.g = 0; sync(); } return; }
   const total = f.days.length * f.slots.length, filled = new Set(f.list.map(x => x.d + x.s)).size, today = dkey(new Date());
   const keep = v.scrollTop, same = v._fast; v._fast = true;
   v.innerHTML = `<div class="wrap fast">
