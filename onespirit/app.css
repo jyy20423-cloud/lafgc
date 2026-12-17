@@ -867,3 +867,36 @@ html,body{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%;text-size-adjus
 .alb .empty b{color:var(--ink);font-size:16px}
 .alb .empty span{font-size:13.5px;word-break:keep-all;max-width:300px;line-height:1.55}
 #hd .btn.on{background:var(--brand);color:#fff}
+
+/* ───── 릴레이 금식 ───── */
+.fastc{display:flex;align-items:center;gap:12px;width:100%;padding:13px 14px;margin-bottom:12px;text-align:left;border:1.5px solid var(--brandSoft)}
+.fastc .fi{font-size:24px;flex:none}
+.fastc .ft{flex:1;min-width:0}
+.fastc .ft b{display:block;font-size:15px;font-weight:800}
+.fastc .ft span{display:block;font-size:12.5px;color:var(--ink2);margin-top:2px;word-break:keep-all}
+.fastc .fp{flex:none;font-size:13px;color:var(--mut);font-weight:700}
+.fastc .fp b{font-size:20px;color:var(--brand);font-weight:800}
+.fast .fsum{display:flex;padding:14px 10px}
+.fast .fsum div{flex:1;text-align:center}
+.fast .fsum b{display:block;font-size:24px;font-weight:800;color:var(--brand);font-variant-numeric:tabular-nums}
+.fast .fsum b small{font-size:13px;color:var(--mut);font-weight:700;margin-left:2px}
+.fast .fsum span{font-size:12px;color:var(--mut);font-weight:600}
+.fast .fhint{margin:12px 4px 4px;font-size:13px;color:var(--ink2);line-height:1.6;word-break:keep-all}
+.fast .fday{margin-top:18px}
+.fast .fday h3{font-size:16px;font-weight:800;margin:0 2px 8px;display:flex;align-items:center;gap:8px}
+.fast .fday h3 em{font-style:normal;font-size:11.5px;font-weight:800;color:#fff;background:var(--brand);padding:2px 8px;border-radius:99px}
+.fast .fday.past{opacity:.55}
+.fast .fslot{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:11px 12px;margin-bottom:8px}
+.fast .fslot.mine{border-color:var(--brand);background:var(--brandSoft)}
+.fast .fslot.empty{border-style:dashed}
+.fast .fl{flex:none;width:74px}
+.fast .fl b{display:block;font-size:15px;font-weight:800}
+.fast .fl span{display:block;font-size:11.5px;color:var(--mut);margin-top:1px}
+.fast .fw{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:5px}
+.fast .fn{display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:700;background:var(--card2);padding:3px 9px 3px 3px;border-radius:99px}
+.fast .fn.me{background:var(--brand);color:#fff}
+.fast .fn .av{width:22px;height:22px;border-radius:8px;font-size:9.5px}
+.fast .fn button{border:0;background:none;color:inherit;padding:0 0 0 2px;display:grid;place-items:center;opacity:.6}
+.fast .fn button .i{width:13px;height:13px}
+.fast .none{font-size:13px;font-weight:700;color:#E8A400}
+.fast .fslot .btn{flex:none}

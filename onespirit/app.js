@@ -3,7 +3,7 @@
 (() => {
 'use strict';
 
-const VERSION = '2026.12.17a';
+const VERSION = '2026.12.17b';
 const FB = 'https://www.gstatic.com/firebasejs/10.14.1/';
 const LS = { auth: 'os.auth', lang: 'os.lang', read: 'os.read', cache: 'os.cache', ptok: 'os.ptok' };
 const WD = { ko: ['주일', '월', '화', '수', '목', '금', '토'], en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] };
@@ -361,7 +361,7 @@ function apply(r) {
   if (metaCh || taskCh || msgCh || noteCh || rdCh || grpCh) {
     saveCache();
     refresh({ meta: metaCh, tasks: taskCh, msgs: msgCh || rdCh, notes: noteCh });
-    if (grpCh && (S.tab === 'groups' || S.tab === 'album') && !metaCh) renderView(false);
+    if (grpCh && (S.tab === 'groups' || S.tab === 'album' || S.tab === 'schedule') && !metaCh) renderView(false);
     if (grpCh || taskCh || noteCh) updateBadges();
   }
 }
@@ -644,7 +644,7 @@ function showShell() {
   $('#shell').hidden = false;
   $('#tabs').innerHTML = TABS.map(([k, i, t]) => `<button data-tab="${k}" class="${S.tab === k ? 'on' : ''}">${ic(i)}<span>${t()}</span><span class="bd" hidden></span><span class="bd2" hidden></span></button>`).join('');
   $$('#tabs button').forEach(b => b.onclick = () => {
-    if (b.dataset.tab === S.tab && !S.ch) { $('#view').scrollTo({ top: 0, behavior: 'smooth' }); return; }
+    if (b.dataset.tab === S.tab && !S.ch && !S.fastOpen) { $('#view').scrollTo({ top: 0, behavior: 'smooth' }); return; }
     nav('#tab/' + b.dataset.tab, true);
   });
   const fab = $('#fab'); fab.innerHTML = ic('plus'); fab.onclick = () => { if (S.tab === 'schedule') openEvent(null); else if (S.tab === 'notes') openNoteEdit(null); else openTask(null); };
@@ -659,6 +659,7 @@ function setTab(t) {
   if (t === 'docs') t = 'notes';
   if (!TABS.some(x => x[0] === t)) t = 'chat';
   const changed = S.tab !== t;
+  if (changed && t !== 'schedule') S.fastOpen = false;
   S.tab = t;
   $$('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
   document.body.classList.toggle('split', t === 'chat' && WIDE());
@@ -674,7 +675,8 @@ function route() {
   else if ((m = h.match(/^t\/(.+)$/))) { closeRoom(true); history.replaceState(null, '', '#tab/tasks'); setTab('tasks'); openTask(m[1]); }
   else if ((m = h.match(/^s\/(.+)$/))) { closeRoom(true); S.day = m[1]; history.replaceState(null, '', '#tab/schedule'); setTab('schedule'); }
   else if ((m = h.match(/^n\/(.+)$/))) { closeRoom(true); S.note = m[1]; setTab('notes'); renderView(true); }
-  else if ((m = h.match(/^tab\/(\w+)$/))) { closeRoom(true); if (m[1] === 'docs' || m[1] === 'notes') S.note = null; setTab(m[1]); }
+  else if (h === 'fast') { closeRoom(true); S.fastOpen = true; setTab('schedule'); renderView(true); }
+  else if ((m = h.match(/^tab\/(\w+)$/))) { closeRoom(true); S.fastOpen = false; if (m[1] === 'docs' || m[1] === 'notes') S.note = null; setTab(m[1]); }
   else { closeRoom(true); setTab(S.tab || 'chat'); }
   if (new URLSearchParams(location.search).get('page') === 'install' && !route.did) { route.did = true; setTimeout(openInstall, 300); }
 }
@@ -790,7 +792,7 @@ function renderView(fresh) {
   else if (t === 'notes') { bookKey = ''; if (S.note) vNote(S.note); else vNotes(); }
   else if (t === 'book') vBook(fresh);
   else if (t === 'more') vMore();
-  $('#fab').hidden = !(((t === 'tasks' || t === 'schedule') && canPlan()) || (t === 'notes' && !S.note && canNote()));
+  $('#fab').hidden = !(((t === 'tasks' || (t === 'schedule' && !S.fastOpen)) && canPlan()) || (t === 'notes' && !S.note && canNote()));
   updateBadges();
 }
 
@@ -1681,7 +1683,46 @@ async function uploadAlbum(files) {
   saveCache(); redraw(); updateBadges();
   toast(fail ? L(`${total - fail}장 올림 · ${fail}장 실패`, `${total - fail} uploaded, ${fail} failed`) : L(`사진 ${total}장을 올렸어요`, `Uploaded ${total} photos`), !!fail);
 }
+/* ───────── 릴레이 금식 (하루 오전 · 오후) ───────── */
+function fastInfo() { return S.grp && S.grp.fast; }
+function myFast() { const f = fastInfo(); return f ? f.list.filter(x => x.n === me()) : []; }
+function fastCard() {
+  const f = fastInfo(); if (!f || !f.days.length) return '';
+  const today = dkey(new Date()); if (today > f.days[f.days.length - 1]) return '';
+  const total = f.days.length * f.slots.length, filled = new Set(f.list.map(x => x.d + x.s)).size;
+  const mine = myFast().sort((a, b) => (a.d + a.s).localeCompare(b.d + b.s));
+  const sn = k => (f.slots.find(x => x.k === k) || {}).n || k;
+  return `<button class="card fastc" data-fast><span class="fi">🙏</span><div class="ft"><b>${L('릴레이 금식', 'Relay fast')} · ${fmtMD(f.days[0])} – ${fmtMD(f.days[f.days.length - 1])}</b>
+    <span>${mine.length ? L(`내 금식: ${mine.map(x => fmtMD(x.d) + ' ' + sn(x.s)).join(', ')}`, `Mine: ${mine.map(x => fmtMD(x.d) + ' ' + sn(x.s)).join(', ')}`) : L('아직 신청하지 않았어요 · 눌러서 신청', 'Tap to sign up')}</span></div>
+    <span class="fp"><b>${filled}</b>/${total}</span></button>`;
+}
+function vFast() {
+  const back = () => { S.fastOpen = false; if (location.hash === '#fast') history.replaceState(null, '', '#tab/schedule'); renderView(true); };
+  header(L('릴레이 금식', 'Relay fast'), '', back);
+  const fab = $('#fab'); if (fab) fab.hidden = true;
+  const v = $('#view'), f = fastInfo();
+  if (!f) { v.innerHTML = `<div class="empty"><span class="spin"></span></div>`; return; }
+  const total = f.days.length * f.slots.length, filled = new Set(f.list.map(x => x.d + x.s)).size, today = dkey(new Date());
+  const keep = v.scrollTop, same = v._fast; v._fast = true;
+  v.innerHTML = `<div class="wrap fast">
+    <div class="card fsum"><div><b>${filled}<small>/${total}</small></b><span>${L('채운 시간', 'Slots filled')}</span></div><div><b>${new Set(f.list.map(x => x.n)).size}<small>${L('명', '')}</small></b><span>${L('참여', 'People')}</span></div><div><b>${myFast().length}</b><span>${L('내 신청', 'Mine')}</span></div></div>
+    <p class="fhint">${f.slots.map(x => `<b>${esc(x.n)}</b> ${esc(x.d)}`).join(' · ')}<br>${L('하고 싶은 시간을 눌러 신청하세요. 한 시간에 여러 명이 함께해도 돼요.', 'Tap a slot to join. Several people can share a slot.')}</p>
+    ${f.days.map(d => `<div class="fday${d === today ? ' today' : ''}${d < today ? ' past' : ''}"><h3>${esc(fmtMD(d))}${d === today ? `<em>${L('오늘', 'Today')}</em>` : ''}</h3>
+      ${f.slots.map(sl => { const who = f.list.filter(x => x.d === d && x.s === sl.k).map(x => x.n), mine = who.includes(me());
+        return `<div class="fslot${mine ? ' mine' : ''}${who.length ? '' : ' empty'}"><div class="fl"><b>${esc(sl.n)}</b><span>${esc(sl.d)}</span></div>
+          <div class="fw">${who.length ? who.map(n => `<span class="fn${n === me() ? ' me' : ''}">${avatar(n, 'xs')}${esc(n)}${isAdmin() && n !== me() ? `<button data-rm="${esc(n)}" data-d="${d}" data-s="${sl.k}" aria-label="${L('빼기', 'Remove')}">${ic('x')}</button>` : ''}</span>`).join('') : `<span class="none">${L('아직 없음', 'Open')}</span>`}</div>
+          ${d < today ? '' : `<button class="btn ${mine ? 'sec' : 'pri'} sm" data-tg="${d}|${sl.k}|${mine ? 0 : 1}">${mine ? L('취소', 'Cancel') : L('신청', 'Join')}</button>`}</div>`; }).join('')}</div>`).join('')}
+    <div style="height:60px"></div></div>`;
+  v.scrollTop = same ? keep : 0;
+  const run = async (b, body, msg) => {
+    b.disabled = true; const t = b.innerHTML; b.innerHTML = '<span class="spin"></span>';
+    try { S.grp = (await api('fast_set', body)).grp; saveCache(); vFast(); if (msg) toast(msg); } catch (e) { toast(e.message, true); b.disabled = false; b.innerHTML = t; }
+  };
+  $$('[data-tg]', v).forEach(b => b.onclick = () => { const [d, k, on] = b.dataset.tg.split('|'); const sl = f.slots.find(x => x.k === k); run(b, { d, s: k, on: on === '1' ? 1 : 0 }, on === '1' ? L(`${fmtMD(d)} ${sl.n} 금식을 신청했어요 🙏`, 'Signed up 🙏') : L('신청을 취소했어요', 'Cancelled')); });
+  $$('[data-rm]', v).forEach(b => b.onclick = async () => { if (!(await ask(L(`${b.dataset.rm} 님 신청을 뺄까요?`, `Remove ${b.dataset.rm}?`), '', L('빼기', 'Remove'), true))) return; run(b, { d: b.dataset.d, s: b.dataset.s, on: 0, who: b.dataset.rm }); });
+}
 function vSched() {
+  if (S.fastOpen) { vFast(); return; }
   header(L('일정', 'Schedule'), trBtn());
   const v = $('#view');
   const ev = (S.meta && S.meta.sched) || [];
@@ -1711,12 +1752,13 @@ function vSched() {
       <div class="mt">${e.pl ? `<span>${ic('pin')}${esc(e.pl)}</span>` : ''}${e.tm ? `<span>${ic('team')}${esc(e.tm)}</span>` : ''}${e.al ? `<span>${ic('bell')}${L(`${e.al}분 전 알림`, `${e.al} min reminder`)}</span>` : ''}</div>
       ${e.me ? `<div class="me">${esc(trPlain(e.me))}</div>` : ''}</div></div>`;
   }).join('');
-  v.innerHTML = `<div class="wrap"><div class="days" id="days">${days.map(d => {
+  v.innerHTML = `<div class="wrap">${fastCard()}<div class="days" id="days">${days.map(d => {
     const i = rd.indexOf(d);
     const sub = i >= 0 ? L(`${i + 1}일차`, `Day ${i + 1}`) : d === today ? L('오늘', 'Today') : rd.length && d > rd[rd.length - 1] ? L('정리', 'Wrap-up') : L('준비', 'Prep');
     return `<button data-d="${d}" class="${d === S.day ? 'on' : ''}"><b>${fmtMD(d)}</b><span>${sub}</span></button>`;
   }).join('')}</div><div class="tl">${items}</div>${canPlan() ? `<div class="ed-hint">${L('일정을 누르면 고칠 수 있어요 · 오른쪽 아래 +로 추가', 'Tap an item to edit · + to add')}</div>` : ''}<div style="height:80px"></div></div>`;
   $$('#days button', v).forEach(b => b.onclick = () => { S.day = b.dataset.d; vSched(); });
+  const fc = $('[data-fast]', v); if (fc) fc.onclick = () => nav('#fast');
   if (canPlan()) $$('.ev[data-k]', v).forEach(el => el.onclick = () => openEvent(Number(el.dataset.k)));
   const on = $('#days .on', v); if (on) on.scrollIntoView({ inline: 'center', block: 'nearest' });
   const cur = $('.ev.now, .ev.next', v); if (cur && S.day === today) setTimeout(() => cur.scrollIntoView({ block: 'center' }), 50);
