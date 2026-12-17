@@ -3,7 +3,7 @@
 (() => {
 'use strict';
 
-const VERSION = '2026.12.17b';
+const VERSION = '2026.12.17c';
 const FB = 'https://www.gstatic.com/firebasejs/10.14.1/';
 const LS = { auth: 'os.auth', lang: 'os.lang', read: 'os.read', cache: 'os.cache', ptok: 'os.ptok' };
 const WD = { ko: ['주일', '월', '화', '수', '목', '금', '토'], en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] };
@@ -45,6 +45,7 @@ const IC = {
   pin: '<path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11Z"/><circle cx="12" cy="10" r="2.3"/>',
   trophy: '<path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a2.5 2.5 0 0 0 3 4M16 6h3a2.5 2.5 0 0 1-3 4M12 13v4M8.5 20h7M9.5 17h5"/>',
   flag: '<path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/>',
+  pray: '<path d="M12 3c-1.6 2.4-3 5-3 7.6V15l-4 3.2V21h5l2-2.6"/><path d="M12 3c1.6 2.4 3 5 3 7.6V15l4 3.2V21h-5l-2-2.6"/><path d="M12 3v15.4"/>',
   camera: '<path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.6l1.4-2h5l1.4 2h1.6A2.5 2.5 0 0 1 20 8.5v8a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5z"/><circle cx="12" cy="12.3" r="3.4"/>',
   team: '<circle cx="12" cy="8" r="3.3"/><path d="M5.5 20c.6-3.5 3.3-5.8 6.5-5.8s5.9 2.3 6.5 5.8"/>',
   refresh: '<path d="M20 11a8 8 0 0 0-14.8-3.6M4 4v4h4M4 13a8 8 0 0 0 14.8 3.6M20 20v-4h-4"/>',
@@ -361,7 +362,7 @@ function apply(r) {
   if (metaCh || taskCh || msgCh || noteCh || rdCh || grpCh) {
     saveCache();
     refresh({ meta: metaCh, tasks: taskCh, msgs: msgCh || rdCh, notes: noteCh });
-    if (grpCh && (S.tab === 'groups' || S.tab === 'album' || S.tab === 'schedule') && !metaCh) renderView(false);
+    if (grpCh && (S.tab === 'groups' || S.tab === 'album' || S.tab === 'fast') && !metaCh) renderView(false);
     if (grpCh || taskCh || noteCh) updateBadges();
   }
 }
@@ -631,6 +632,7 @@ const TABS = [
   ['chat', 'chat', () => L('채팅', 'Chat')],
   ['tasks', 'tasks', () => L('할 일', 'Tasks')],
   ['schedule', 'cal', () => L('일정', 'Schedule')],
+  ['fast', 'pray', () => L('금식', 'Fast')],
   ['groups', 'flag', () => L('조', 'Groups')],
   ['album', 'img', () => L('사진', 'Photos')],
   ['notes', 'note', () => L('회의록', 'Minutes')],
@@ -644,7 +646,7 @@ function showShell() {
   $('#shell').hidden = false;
   $('#tabs').innerHTML = TABS.map(([k, i, t]) => `<button data-tab="${k}" class="${S.tab === k ? 'on' : ''}">${ic(i)}<span>${t()}</span><span class="bd" hidden></span><span class="bd2" hidden></span></button>`).join('');
   $$('#tabs button').forEach(b => b.onclick = () => {
-    if (b.dataset.tab === S.tab && !S.ch && !S.fastOpen) { $('#view').scrollTo({ top: 0, behavior: 'smooth' }); return; }
+    if (b.dataset.tab === S.tab && !S.ch) { $('#view').scrollTo({ top: 0, behavior: 'smooth' }); return; }
     nav('#tab/' + b.dataset.tab, true);
   });
   const fab = $('#fab'); fab.innerHTML = ic('plus'); fab.onclick = () => { if (S.tab === 'schedule') openEvent(null); else if (S.tab === 'notes') openNoteEdit(null); else openTask(null); };
@@ -659,7 +661,6 @@ function setTab(t) {
   if (t === 'docs') t = 'notes';
   if (!TABS.some(x => x[0] === t)) t = 'chat';
   const changed = S.tab !== t;
-  if (changed && t !== 'schedule') S.fastOpen = false;
   S.tab = t;
   $$('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
   document.body.classList.toggle('split', t === 'chat' && WIDE());
@@ -675,8 +676,8 @@ function route() {
   else if ((m = h.match(/^t\/(.+)$/))) { closeRoom(true); history.replaceState(null, '', '#tab/tasks'); setTab('tasks'); openTask(m[1]); }
   else if ((m = h.match(/^s\/(.+)$/))) { closeRoom(true); S.day = m[1]; history.replaceState(null, '', '#tab/schedule'); setTab('schedule'); }
   else if ((m = h.match(/^n\/(.+)$/))) { closeRoom(true); S.note = m[1]; setTab('notes'); renderView(true); }
-  else if (h === 'fast') { closeRoom(true); S.fastOpen = true; setTab('schedule'); renderView(true); }
-  else if ((m = h.match(/^tab\/(\w+)$/))) { closeRoom(true); S.fastOpen = false; if (m[1] === 'docs' || m[1] === 'notes') S.note = null; setTab(m[1]); }
+  else if (h === 'fast') { closeRoom(true); history.replaceState(null, '', '#tab/fast'); setTab('fast'); }
+  else if ((m = h.match(/^tab\/(\w+)$/))) { closeRoom(true); if (m[1] === 'docs' || m[1] === 'notes') S.note = null; setTab(m[1]); }
   else { closeRoom(true); setTab(S.tab || 'chat'); }
   if (new URLSearchParams(location.search).get('page') === 'install' && !route.did) { route.did = true; setTimeout(openInstall, 300); }
 }
@@ -786,13 +787,14 @@ function renderView(fresh) {
   if (t === 'chat') vChat();
   else if (t === 'tasks') vTasks();
   else if (t === 'schedule') vSched();
+  else if (t === 'fast') vFast();
   else if (t === 'groups') vGroups();
   else if (t === 'album') vAlbum();
   else if (t === 'staff') vStaff(fresh);
   else if (t === 'notes') { bookKey = ''; if (S.note) vNote(S.note); else vNotes(); }
   else if (t === 'book') vBook(fresh);
   else if (t === 'more') vMore();
-  $('#fab').hidden = !(((t === 'tasks' || (t === 'schedule' && !S.fastOpen)) && canPlan()) || (t === 'notes' && !S.note && canNote()));
+  $('#fab').hidden = !(((t === 'tasks' || t === 'schedule') && canPlan()) || (t === 'notes' && !S.note && canNote()));
   updateBadges();
 }
 
@@ -1697,9 +1699,7 @@ function fastCard() {
     <span class="fp"><b>${filled}</b>/${total}</span></button>`;
 }
 function vFast() {
-  const back = () => { S.fastOpen = false; if (location.hash === '#fast') history.replaceState(null, '', '#tab/schedule'); renderView(true); };
-  header(L('릴레이 금식', 'Relay fast'), '', back);
-  const fab = $('#fab'); if (fab) fab.hidden = true;
+  header(L('릴레이 금식', 'Relay fast'), '');
   const v = $('#view'), f = fastInfo();
   if (!f) { v.innerHTML = `<div class="empty"><span class="spin"></span></div>`; return; }
   const total = f.days.length * f.slots.length, filled = new Set(f.list.map(x => x.d + x.s)).size, today = dkey(new Date());
@@ -1722,7 +1722,6 @@ function vFast() {
   $$('[data-rm]', v).forEach(b => b.onclick = async () => { if (!(await ask(L(`${b.dataset.rm} 님 신청을 뺄까요?`, `Remove ${b.dataset.rm}?`), '', L('빼기', 'Remove'), true))) return; run(b, { d: b.dataset.d, s: b.dataset.s, on: 0, who: b.dataset.rm }); });
 }
 function vSched() {
-  if (S.fastOpen) { vFast(); return; }
   header(L('일정', 'Schedule'), trBtn());
   const v = $('#view');
   const ev = (S.meta && S.meta.sched) || [];
@@ -1752,13 +1751,12 @@ function vSched() {
       <div class="mt">${e.pl ? `<span>${ic('pin')}${esc(e.pl)}</span>` : ''}${e.tm ? `<span>${ic('team')}${esc(e.tm)}</span>` : ''}${e.al ? `<span>${ic('bell')}${L(`${e.al}분 전 알림`, `${e.al} min reminder`)}</span>` : ''}</div>
       ${e.me ? `<div class="me">${esc(trPlain(e.me))}</div>` : ''}</div></div>`;
   }).join('');
-  v.innerHTML = `<div class="wrap">${fastCard()}<div class="days" id="days">${days.map(d => {
+  v.innerHTML = `<div class="wrap"><div class="days" id="days">${days.map(d => {
     const i = rd.indexOf(d);
     const sub = i >= 0 ? L(`${i + 1}일차`, `Day ${i + 1}`) : d === today ? L('오늘', 'Today') : rd.length && d > rd[rd.length - 1] ? L('정리', 'Wrap-up') : L('준비', 'Prep');
     return `<button data-d="${d}" class="${d === S.day ? 'on' : ''}"><b>${fmtMD(d)}</b><span>${sub}</span></button>`;
   }).join('')}</div><div class="tl">${items}</div>${canPlan() ? `<div class="ed-hint">${L('일정을 누르면 고칠 수 있어요 · 오른쪽 아래 +로 추가', 'Tap an item to edit · + to add')}</div>` : ''}<div style="height:80px"></div></div>`;
   $$('#days button', v).forEach(b => b.onclick = () => { S.day = b.dataset.d; vSched(); });
-  const fc = $('[data-fast]', v); if (fc) fc.onclick = () => nav('#fast');
   if (canPlan()) $$('.ev[data-k]', v).forEach(el => el.onclick = () => openEvent(Number(el.dataset.k)));
   const on = $('#days .on', v); if (on) on.scrollIntoView({ inline: 'center', block: 'nearest' });
   const cur = $('.ev.now, .ev.next', v); if (cur && S.day === today) setTimeout(() => cur.scrollIntoView({ block: 'center' }), 50);
