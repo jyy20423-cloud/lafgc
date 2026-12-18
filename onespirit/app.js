@@ -3,7 +3,7 @@
 (() => {
 'use strict';
 
-const VERSION = '2026.12.17f';
+const VERSION = '2026.12.17g';
 const FB = 'https://www.gstatic.com/firebasejs/10.14.1/';
 const LS = { auth: 'os.auth', lang: 'os.lang', read: 'os.read', cache: 'os.cache', ptok: 'os.ptok' };
 const WD = { ko: ['주일', '월', '화', '수', '목', '금', '토'], en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] };
@@ -1721,6 +1721,36 @@ function vFast() {
   $$('[data-tg]', v).forEach(b => b.onclick = () => { const [d, k, on] = b.dataset.tg.split('|'); const sl = f.slots.find(x => x.k === k); run(b, { d, s: k, on: on === '1' ? 1 : 0 }, on === '1' ? L(`${fmtMD(d)} ${sl.n} 금식을 신청했어요 🙏`, 'Signed up 🙏') : L('신청을 취소했어요', 'Cancelled')); });
   $$('[data-rm]', v).forEach(b => b.onclick = async () => { if (!(await ask(L(`${b.dataset.rm} 님 신청을 뺄까요?`, `Remove ${b.dataset.rm}?`), '', L('빼기', 'Remove'), true))) return; run(b, { d: b.dataset.d, s: b.dataset.s, on: 0, who: b.dataset.rm }); });
 }
+/* ───────── 일정 달력 (한 달) ───────── */
+const CALK = 'os.cal';
+function calHtml(ev, days, today) {
+  const open = store.get(CALK, true) !== false;
+  if (!open) return `<button class="calbar" data-calt>${ic('cal')}<span>${L('달력 보기', 'Show calendar')}</span>${ic('down')}</button>`;
+  const ym = S.calM || S.day.slice(0, 7), [y, m] = ym.split('-').map(Number);
+  const first = new Date(y, m - 1, 1), n = new Date(y, m, 0).getDate(), lead = first.getDay();
+  const cnt = {}; ev.forEach(e => { cnt[e.d] = (cnt[e.d] || 0) + 1; });
+  const rd = retreatDays(), f = S.grp && S.grp.fast, fd = f ? f.days : [], p2 = x => String(x).padStart(2, '0');
+  let cells = '';
+  for (let i = 0; i < lead; i++) cells += '<span></span>';
+  for (let d = 1; d <= n; d++) {
+    const k = `${y}-${p2(m)}-${p2(d)}`, c = cnt[k] || 0, wd = (lead + d - 1) % 7;
+    cells += `<button data-cd="${k}" class="${k === S.day ? 'on ' : ''}${k === today ? 'td ' : ''}${rd.includes(k) ? 'rt ' : ''}${wd === 0 ? 'sun ' : ''}${c ? 'has' : ''}"><b>${d}</b>${fd.includes(k) ? '<i class="fs">🙏</i>' : ''}<em>${c ? '<s></s>'.repeat(Math.min(c, 3)) : ''}</em></button>`;
+  }
+  return `<div class="card cal"><div class="calh"><button data-cm="-1" aria-label="${L('이전 달', 'Previous month')}">${ic('back')}</button>
+    <b>${S.lang === 'en' ? first.toLocaleString('en', { month: 'long', year: 'numeric' }) : `${y}년 ${m}월`}</b>
+    <button data-cm="1" class="nx" aria-label="${L('다음 달', 'Next month')}">${ic('back')}</button><button class="calx" data-calt aria-label="${L('달력 접기', 'Hide calendar')}">${ic('up')}</button></div>
+    <div class="calw">${WD[S.lang].map((w, i) => `<span class="${i === 0 ? 'sun' : ''}">${w}</span>`).join('')}</div>
+    <div class="calg">${cells}</div>
+    <div class="call">${rd.length ? `<span><i class="clk rt"></i>${L('수련회', 'Retreat')}</span>` : ''}<span><i class="clk dot"></i>${L('일정 있음', 'Has items')}</span>${fd.length ? `<span>🙏 ${L('릴레이 금식', 'Relay fast')}</span>` : ''}</div></div>`;
+}
+function wireCal(v) {
+  $$('[data-calt]', v).forEach(b => b.onclick = () => { store.set(CALK, store.get(CALK, true) === false); vSched(); });
+  $$('[data-cm]', v).forEach(b => b.onclick = () => {
+    const [y, m] = (S.calM || S.day.slice(0, 7)).split('-').map(Number), d = new Date(y, m - 1 + Number(b.dataset.cm), 1);
+    S.calM = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; vSched();
+  });
+  $$('[data-cd]', v).forEach(b => b.onclick = () => { S.day = b.dataset.cd; S.dayFree = true; S.calM = S.day.slice(0, 7); vSched(); });
+}
 function vSched() {
   header(L('일정', 'Schedule'), trBtn());
   const v = $('#view');
@@ -1733,7 +1763,7 @@ function vSched() {
   }
   const days = Array.from(new Set(ev.map(e => e.d))).sort();
   const today = dkey(new Date());
-  if (!S.day || !days.includes(S.day)) S.day = days.includes(today) ? today : (days.find(d => d > today) || days[0]);
+  if (!S.day || (!days.includes(S.day) && !S.dayFree)) S.day = days.includes(today) ? today : (days.find(d => d > today) || days[0]);
   const rd = retreatDays();
   const now = Date.now();
   const list = ev.filter(e => e.d === S.day);
@@ -1751,12 +1781,14 @@ function vSched() {
       <div class="mt">${e.pl ? `<span>${ic('pin')}${esc(e.pl)}</span>` : ''}${e.tm ? `<span>${ic('team')}${esc(e.tm)}</span>` : ''}${e.al ? `<span>${ic('bell')}${L(`${e.al}분 전 알림`, `${e.al} min reminder`)}</span>` : ''}</div>
       ${e.me ? `<div class="me">${esc(trPlain(e.me))}</div>` : ''}</div></div>`;
   }).join('');
-  v.innerHTML = `<div class="wrap"><div class="days" id="days">${days.map(d => {
+  const emptyDay = !list.length ? `<div class="empty sm">${ic('cal')}<div>${L(`${fmtMD(S.day)} · 일정이 없어요`, `Nothing on ${fmtMD(S.day)}`)}</div></div>` : '';
+  v.innerHTML = `<div class="wrap">${calHtml(ev, days, today)}<div class="days" id="days">${days.map(d => {
     const i = rd.indexOf(d);
     const sub = i >= 0 ? L(`${i + 1}일차`, `Day ${i + 1}`) : d === today ? L('오늘', 'Today') : rd.length && d > rd[rd.length - 1] ? L('정리', 'Wrap-up') : L('준비', 'Prep');
     return `<button data-d="${d}" class="${d === S.day ? 'on' : ''}"><b>${fmtMD(d)}</b><span>${sub}</span></button>`;
-  }).join('')}</div><div class="tl">${items}</div>${canPlan() ? `<div class="ed-hint">${L('일정을 누르면 고칠 수 있어요 · 오른쪽 아래 +로 추가', 'Tap an item to edit · + to add')}</div>` : ''}<div style="height:80px"></div></div>`;
-  $$('#days button', v).forEach(b => b.onclick = () => { S.day = b.dataset.d; vSched(); });
+  }).join('')}</div><div class="tl">${items}${emptyDay}</div>${canPlan() ? `<div class="ed-hint">${L('일정을 누르면 고칠 수 있어요 · 오른쪽 아래 +로 추가', 'Tap an item to edit · + to add')}</div>` : ''}<div style="height:80px"></div></div>`;
+  $$('#days button', v).forEach(b => b.onclick = () => { S.day = b.dataset.d; S.dayFree = false; S.calM = ''; vSched(); });
+  wireCal(v);
   if (canPlan()) $$('.ev[data-k]', v).forEach(el => el.onclick = () => openEvent(Number(el.dataset.k)));
   const on = $('#days .on', v); if (on) on.scrollIntoView({ inline: 'center', block: 'nearest' });
   const cur = $('.ev.now, .ev.next', v); if (cur && S.day === today) setTimeout(() => cur.scrollIntoView({ block: 'center' }), 50);

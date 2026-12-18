@@ -900,3 +900,32 @@ html,body{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%;text-size-adjus
 .fast .fn button .i{width:13px;height:13px}
 .fast .none{font-size:13px;font-weight:700;color:#E8A400}
 .fast .fslot .btn{flex:none}
+/* 일정 달력 */
+.cal{padding:12px 12px 10px;margin-bottom:12px}
+.calh{display:flex;align-items:center;gap:4px;margin-bottom:6px}
+.calh b{flex:1;text-align:center;font-size:16px;font-weight:800}
+.calh button{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;color:var(--ink2)}
+.calh button:active{background:var(--line2)}
+.calh .nx .i{transform:scaleX(-1)}
+.calh .calx{margin-left:2px;color:var(--mut)}
+.calh .i{width:20px;height:20px}
+.calw,.calg{display:grid;grid-template-columns:repeat(7,1fr);text-align:center}
+.calw span{font-size:11.5px;font-weight:700;color:var(--mut);padding:2px 0 4px}
+.calw .sun,.calg .sun b{color:var(--danger)}
+.calg button{position:relative;height:46px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding-top:5px;border-radius:12px;margin:1px}
+.calg button b{width:28px;height:28px;line-height:28px;border-radius:50%;font-size:14.5px;font-weight:600}
+.calg button.rt{background:var(--brandSoft)}
+.calg button.td b{box-shadow:inset 0 0 0 2px var(--brand);font-weight:800}
+.calg button.on b{background:var(--brand);color:var(--brandInk)!important;font-weight:800}
+.calg button em{display:flex;gap:2px;height:5px;margin-top:2px}
+.calg button em s{width:5px;height:5px;border-radius:50%;background:var(--brand)}
+.calg button .fs{position:absolute;top:1px;right:2px;font-size:9px;font-style:normal;line-height:1}
+.call{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin-top:8px;font-size:11.5px;color:var(--mut)}
+.call span{display:inline-flex;align-items:center;gap:5px}
+.call .clk{display:inline-block;flex:none}
+.call .clk.rt{width:14px;height:10px;border-radius:3px;background:var(--brandSoft);border:1px solid var(--brand)}
+.call .clk.dot{width:6px;height:6px;border-radius:50%;background:var(--brand)}
+.calbar{display:flex;align-items:center;gap:8px;width:100%;padding:10px 14px;margin-bottom:10px;border-radius:14px;background:var(--card);box-shadow:var(--shadow);font-size:14px;font-weight:600;color:var(--ink2)}
+.calbar span{flex:1;text-align:left}
+.calbar .i{width:18px;height:18px}
+.empty.sm{padding:28px 10px}
