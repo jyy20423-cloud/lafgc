@@ -121,6 +121,7 @@
     M.setPhase(s);
     M.scene(s); M.voteSound(s);
     M.syncAvatars(s, function () { $('#t-right').__html = null; render(); });
+    M.TVSTATE = s;
     M.story(s, true);
     M.deaths(s, '', true);
     M.patch($('#t-left'), leftHTML(s));
@@ -148,5 +149,53 @@
 
   M.initLang(function () { ['#t-left', '#t-right', '#t-foot'].forEach(function (q) { $(q).__html = null; }); render(); });
   M.initSound();
+
+  /* ── 배경음악 (대시보드 전용): music/bgm1~3.mp3 가운데 있는 것만 차례로 튼다. 🎵 로 켜고 끈다. ── */
+  (function () {
+    var btn = $('#bgm'), nextBtn = $('#bgmnext'), LS = M.LS, tracks = [], idx = 0, audio = null, unlocked = false, started = false;
+    var on = LS.get('bgm') !== '0', BASE_VOL = 0.32, LOW_VOL = 0.09, vol = 0;
+    function paint() {
+      btn.textContent = on ? '🎵' : '🔇♪'; btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      btn.setAttribute('aria-label', M.t(on ? 'bgm.on' : 'bgm.off')); btn.title = M.t(on ? (unlocked ? 'bgm.on' : 'bgm.tap') : 'bgm.off');
+      nextBtn.hidden = !(on && tracks.length > 1);
+    }
+    function play(i) {
+      if (!tracks.length) return;
+      idx = (i + tracks.length) % tracks.length;
+      if (!audio) { audio = new Audio(); audio.preload = 'auto'; audio.addEventListener('ended', function () { play(idx + 1); }); audio.addEventListener('error', function () { if (tracks.length > 1) { tracks.splice(idx, 1); play(idx); } }); }
+      audio.src = tracks[idx]; audio.volume = vol; started = true;
+      var p = audio.play(); if (p && p.catch) p.catch(function () { started = false; });
+    }
+    function sync() {
+      if (!tracks.length) return;
+      var ended = M.TVSTATE && M.TVSTATE.status === 'ended';
+      if (on && unlocked && !ended && !started) play(idx);
+      if (audio && (!on || ended) && !audio.paused && vol < 0.02) { audio.pause(); started = false; }
+      if (audio && on && !ended && started && audio.paused && unlocked) { var p = audio.play(); if (p && p.catch) p.catch(function () {}); }
+    }
+    /* 이야기 낭독·사망 알림 중에는 소리를 낮추고, 켜고 끌 때는 서서히 바꾼다 */
+    setInterval(function () {
+      var ended = M.TVSTATE && M.TVSTATE.status === 'ended';
+      var want = (!on || ended) ? 0 : (M.busy() ? LOW_VOL : BASE_VOL);
+      vol += Math.max(-0.03, Math.min(0.03, want - vol));
+      if (audio) { try { audio.volume = Math.max(0, Math.min(1, vol)); } catch (e) {} }
+      sync();
+    }, 120);
+    btn.addEventListener('click', function () { on = !on; LS.set('bgm', on ? null : '0'); unlocked = true; paint(); sync(); });
+    nextBtn.addEventListener('click', function () { unlocked = true; play(idx + 1); });
+    document.addEventListener('pointerdown', function () { if (!unlocked) { unlocked = true; paint(); sync(); } }, true);
+    /* 폴더에 실제로 있는 곡만 목록에 넣는다 */
+    var names = ['bgm1.mp3', 'bgm2.mp3', 'bgm3.mp3', 'bgm4.mp3', 'bgm5.mp3'], left = names.length, found = {};
+    names.forEach(function (n) {
+      var url = '../music/' + n;
+      fetch(url, { method: 'HEAD', cache: 'no-cache' }).then(function (r) { if (r.ok) found[n] = url; }).catch(function () {}).then(function () {
+        if (--left) return;
+        tracks = names.filter(function (k) { return found[k]; }).map(function (k) { return found[k]; });
+        if (!tracks.length) return;
+        idx = Math.floor(Math.random() * tracks.length);
+        btn.hidden = false; paint(); sync();
+      });
+    });
+  })();
   P.start();
 })();
