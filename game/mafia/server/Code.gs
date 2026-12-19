@@ -219,6 +219,14 @@ function writeSetting_(key, value) {
   throw fail_('NO_SETTING');
 }
 
+/** 설정 시트에 그 줄이 없을 때만 빈 칸으로 만들어 둔다. (이미 있으면 건드리지 않는다) */
+function ensureSettingRow_(key) {
+  var sh = ss_().getSheetByName(SH.SET);
+  var keys = sh.getRange(1, 4, Math.max(sh.getLastRow(), 1), 1).getDisplayValues();
+  for (var i = 0; i < keys.length; i++) if (String(keys[i][0]).trim() === key) return;
+  writeSetting_(key, '');
+}
+
 function int_(v) { var n = parseInt(String(v == null ? '' : v).replace(/[^\d-]/g, ''), 10); return isNaN(n) || n < 0 ? 0 : n; }
 function bool_(v, dflt) {
   if (v === true || v === false) return v;
@@ -797,6 +805,7 @@ function geminiStory_(cfg, n) {
 
 /** 편집기에서 한 번 실행해 "외부 서비스 연결" 권한을 승인한다. (스토리 모드의 AI 이야기용) */
 function authorizeStory() {
+  ensureSettingRow_('story'); ensureSettingRow_('geminiKey'); ensureSettingRow_('geminiModel');
   var cfg = readCfg_();
   if (!cfg.gk) { Logger.log('설정 시트의 "Gemini 키" 칸이 비어 있습니다. 권한은 승인되었습니다. 키를 넣은 뒤 다시 실행하면 시험 이야기를 볼 수 있습니다.'); UrlFetchApp.getRequest('https://generativelanguage.googleapis.com/'); return; }
   var s = geminiStory_(cfg, 1);
@@ -993,6 +1002,7 @@ function hostOp_(q) {
       writeSetting_('hintMode', val === 'daily' ? '매일' : (val === 'alt' ? '이틀마다' : '없음'));
     } else if (key === 'allChat' || key === 'story') {
       writeSetting_(key, !!val);
+      if (key === 'story') { ensureSettingRow_('geminiKey'); ensureSettingRow_('geminiModel'); }   // 키를 넣을 칸을 미리 만들어 둔다
     } else if (key === 'dayLimit') {
       writeSetting_('dayLimit', Math.min(60, int_(val)));
     } else if (key === 'mode') {
