@@ -82,7 +82,7 @@ function newState_(old) {
 var ADDED_SETTINGS = {
   hintMode: ['마피아 힌트', '없음 / 매일 / 이틀마다 중 하나. 아침마다 "세 사람 중 마피아가 정확히 1명" 같은 힌트를 모두에게 보여 줍니다. 3판마다 한 번은 지난 밤·낮의 마피아 행동 힌트가 나옵니다.'],
   compMode: ['남은 역할 공개', '비공개 / 공개 / 3판마다 중 하나. 공개: 살아 있는 역할별 인원을 항상 보여 줍니다. 3판마다: 1·4·7번째 밤이 시작될 때의 인원만 알려 줍니다.'],
-  allChat: ['전체 대화', 'TRUE면 참가자 모두가 쓰는 전체 대화창이 열립니다. 게임 중에는 낮에만 쓸 수 있고, 사망자는 읽기만 합니다.'],
+  allChat: ['전체 대화', '비워 두면 진행자 없는 모드에서만 켜집니다. TRUE면 참가자 모두가 쓰는 전체 대화창이 열립니다. 게임 중에는 낮에만 쓸 수 있고, 사망자는 읽기만 합니다.'],
   dayLimit: ['낮 제한 시간 (분)', '0이면 제한 없음. 진행자 없는 모드에서는 시간이 끝나면 투표를 자동으로 마감하고 밤으로 넘어갑니다. 진행자 있는 모드에서는 남은 시간만 보여 줍니다.']
 };
 function newNight_() { return { kill: {}, protect: {}, shoot: {}, guess: {}, inv: {} }; }
@@ -105,7 +105,24 @@ function autoDeadline_(st) {
   return (st.status === 'playing' && st.mode === 'auto' && st.phase === 'day' && !st.intro && st.dayEnd) ? st.dayEnd : 0;
 }
 function startDay_(st, cfg) { st.dayEnd = cfg.dayLimit > 0 ? Date.now() + cfg.dayLimit * 60000 : 0; }
-function endIntro_(st, logs) { st.intro = false; st.ready = {}; logs.push(log_(st, '역할 확인 끝 · 1번째 밤 시작')); }
+/** 낮을 연다: 제한 시간, 힌트, (진행자 없는 모드) 자동 투표 */
+function beginDay_(st, cfg, killPicks) {
+  startDay_(st, cfg);
+  if (!(st.hints || []).some(function (x) { return x.r === st.round; })) makeHint_(st, cfg, killPicks);
+  if (st.mode === 'auto') {
+    st.voteSeq = (st.voteSeq || 0) + 1;
+    st.vote = {
+      id: st.voteSeq, round: st.round, phase: 'day', open: true, pub: !!cfg.opts.autoPub, yn: false, skip: true, auto: true,
+      cands: st.players.filter(function (p) { return p.alive; }).map(function (p) { return p.id; }), ballots: {}
+    };
+  }
+}
+/** 첫날 밤은 역할 확인만 한다. 모두 확인하면 아무도 죽지 않은 채 바로 1번째 낮이 된다. */
+function endIntro_(st, cfg, logs) {
+  st.intro = false; st.ready = {}; st.phase = 'day'; st.first = true;
+  beginDay_(st, cfg, null);
+  logs.push(log_(st, '역할 확인 끝 · 1번째 낮 시작'));
+}
 /** 낮 제한 시간이 지났으면 투표를 마감하고 넘어간다. (진행자 없는 모드) */
 function expireDay_(cfg) {
   try {
@@ -158,7 +175,8 @@ function refreshCfg_() {
   /* 남은 역할 공개: off(비공개) / on(공개) / every3(3판마다). 예전 시트에는 '역할 구성 공개' 체크만 있다 */
   var cm = String(m.compMode == null ? '' : m.compMode).trim();
   cfg.comp = /3|every/i.test(cm) ? 'every3' : (/비공개|off|숨/i.test(cm) ? 'off' : (cm ? 'on' : (cfg.opts.showComp ? 'on' : 'off')));
-  cfg.opts.allChat = bool_(m.allChat, false);
+  /* 전체 대화: 시트에서 정한 적이 없으면 진행자 없는 모드는 켜짐, 진행자 있는 모드는 꺼짐 */
+  cfg.opts.allChat = bool_(m.allChat, cfg.mode === 'auto');
   /* 마피아 힌트: off(없음) / daily(매일 아침) / alt(이틀마다: 1·3·5번째 낮) */
   var hm = String(m.hintMode == null ? '' : m.hintMode).trim();
   cfg.hint = /이틀|alt|2/i.test(hm) ? 'alt' : (/매일|daily|every/i.test(hm) ? 'daily' : 'off');
@@ -287,6 +305,7 @@ function news_(st) {
   var list;
   if (st.phase === 'day') {
     list = st.players.filter(function (p) { return !p.alive && p.dr === st.round && p.dp === 'night'; });
+    if (st.first && st.round === 1 && !list.length) return { t: 'first', dead: [] };
     return { t: 'night', dead: list.map(function (p) { return p.name; }) };
   }
   if (st.round > 1) {
@@ -583,7 +602,7 @@ function ready_(q) {
       delete st.ready[me.id];
     } else if (st.intro) {
       st.ready[me.id] = 1;
-      if (st.mode === 'auto' && allReady_(st)) { endIntro_(st, logs); moved = true; }
+      if (st.mode === 'auto' && allReady_(st)) { endIntro_(st, cfg, logs); moved = true; }
     } else {
       if (!canReady_(st, me)) throw fail_('ACT_FIRST');
       st.ready[me.id] = 1;
@@ -754,19 +773,14 @@ function winCheck_(st, logs) {
 
 function advanceAuto_(st, cfg, logs) {
   var dead;
-  if (st.intro) { endIntro_(st, logs); return; }
+  if (st.intro) { endIntro_(st, cfg, logs); return; }
   if (st.phase === 'night') {
     var kp = st.players.filter(function (p) { return p.alive && p.role === 'mafia' && (st.night.kill || {})[p.id]; }).map(function (p) { return st.night.kill[p.id]; });
     dead = resolveNight_(st, cfg);
     logs.push(log_(st, dead.length ? '밤사이 사망: ' + names_(dead) : '밤사이 사망자 없음'));
     st.phase = 'day'; st.ready = {}; st.dayEnd = 0;
     if (!winCheck_(st, logs)) {
-      startDay_(st, cfg); makeHint_(st, cfg, kp);
-      st.voteSeq = (st.voteSeq || 0) + 1;
-      st.vote = {
-        id: st.voteSeq, round: st.round, phase: 'day', open: true, pub: !!cfg.opts.autoPub, yn: false, skip: true, auto: true,
-        cands: st.players.filter(function (p) { return p.alive; }).map(function (p) { return p.id; }), ballots: {}
-      };
+      beginDay_(st, cfg, kp);
     }
   } else {
     var vt = st.vote;
@@ -902,7 +916,7 @@ function hostOp_(q) {
           if (mc < 1 || mc * 2 >= st.players.length) throw fail_('BALANCE');
         }
         st.status = 'playing'; st.round = 1; st.phase = 'night'; st.winner = ''; st.vote = null;
-        st.intro = true; st.dayEnd = 0; st.pub = []; st.hints = []; st.lastVote = null; st.compSnap = null; snapComp_(st);
+        st.intro = true; st.first = false; st.dayEnd = 0; st.pub = []; st.hints = []; st.lastVote = null; st.compSnap = null; snapComp_(st);
         st.game = (st.game || 0) + 1;
         st.night = newNight_(); st.ready = {}; st.inv = []; st.shot = {}; st.chat = []; st.chatSeq = 0;
         logs.push(log_(st, '게임 시작 (' + (st.mode === 'auto' ? '진행자 없음' : '진행자 있음') + ', ' + st.players.length + '명)'));
@@ -925,8 +939,8 @@ function hostOp_(q) {
       case 'next':
         if (st.status !== 'playing') throw fail_('STATE');
         if (st.mode === 'auto') { advanceAuto_(st, cfg, logs); sync = true; break; }
-        if (st.intro) { endIntro_(st, logs); break; }
-        if (st.phase === 'night') { st.phase = 'day'; startDay_(st, cfg); if (!(st.hints || []).some(function (x) { return x.r === st.round; })) makeHint_(st, cfg, null); } else { st.round++; st.phase = 'night'; st.dayEnd = 0; snapComp_(st); }
+        if (st.intro) { endIntro_(st, cfg, logs); break; }
+        if (st.phase === 'night') { st.phase = 'day'; beginDay_(st, cfg, null); } else { st.round++; st.phase = 'night'; st.dayEnd = 0; snapComp_(st); }
         if (st.vote && !st.vote.open) st.vote = null;
         logs.push(log_(st, st.round + '번째 ' + PHASE_KO[st.phase] + ' 시작'));
         break;

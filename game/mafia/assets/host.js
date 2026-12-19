@@ -108,11 +108,16 @@
     return html + '</div>';
   }
 
+  function modeHTML(s) {
+    if (s.status !== 'lobby') return '';
+    var auto = s.mode === 'auto';
+    return '<section class="panel"><div class="setrow"><div class="lbl">' + esc(t('h.mode')) + '<small>' + esc(t(auto ? 'h.mode.auto.d' : 'h.mode.host.d')) + '</small></div>' +
+      '<div class="seg" role="group"><button type="button" data-act="mode" data-id="host" aria-pressed="' + (!auto) + '">' + esc(t('h.mode.host')) + '</button><button type="button" data-act="mode" data-id="auto" aria-pressed="' + auto + '">' + esc(t('h.mode.auto')) + '</button></div></div></section>';
+  }
   function setupHTML(s) {
     if (s.status !== 'lobby') return '';
     var auto = s.mode === 'auto', n = s.players.length, sum = SPECIAL.reduce(function (a, k) { return a + s.counts[k]; }, 0), cit = n - sum;
-    var html = '<section class="panel"><div class="setrow"><div class="lbl">' + esc(t('h.mode')) + '<small>' + esc(t(auto ? 'h.mode.auto.d' : 'h.mode.host.d')) + '</small></div>' +
-      '<div class="seg" role="group"><button type="button" data-act="mode" data-id="host" aria-pressed="' + (!auto) + '">' + esc(t('h.mode.host')) + '</button><button type="button" data-act="mode" data-id="auto" aria-pressed="' + auto + '">' + esc(t('h.mode.auto')) + '</button></div></div></section>';
+    var html = '';
     html += '<section class="panel"><h2>' + esc(t('h.counts')) + '</h2>';
     SPECIAL.forEach(function (k) {
       html += '<div class="setrow"><div class="lbl">' + M.roleTag(k) + (k === 'lover' ? ' <small style="display:inline">' + esc(t('h.lover.note')) + '</small>' : '') + '</div>' +
@@ -254,7 +259,9 @@
     M.scene(s); M.voteSound(s); M.deaths(s, '', false);
     M.syncAvatars(s, function () { $('#c-players').__html = null; render(); });
     if (s.status !== 'playing') H.endOpen = false;
+    if (H.lastStatus !== s.status) { H.lastStatus = s.status; H.optsOpen = s.status === 'lobby'; }   // 대기실에서는 옵션을 펼쳐 둔다
     M.patch($('#c-hero'), heroHTML(s));
+    M.patch($('#c-mode'), modeHTML(s));
     M.patch($('#c-setup'), setupHTML(s));
     M.patch($('#c-vote'), voteHTML(s));
     M.patch($('#c-players'), playersHTML(s));
@@ -315,7 +322,7 @@
     if (pending && ONCE[act]) return;
     setTimeout(function () { if (!pending) unmark(); }, 0);
     switch (act) {
-      case 'mode': if (s.mode !== id) { s.mode = id; render(); run('cfg', { key: 'mode', value: id }); } break;
+      case 'mode': if (s.mode !== id) { s.mode = id; if (!H.chatSet) s.opts.allChat = id === 'auto'; render(); run('cfg', { key: 'mode', value: id }); } break;
       case 'inc': case 'dec':
         var step = id === 'lover' ? 2 : 1, val = Math.max(0, s.counts[id] + (act === 'inc' ? step : -step));
         s.counts[id] = val; render();
@@ -370,6 +377,7 @@
       saveDraft(); $('#c-players').__html = null; render();
     } else if (el.matches && el.matches('input[data-opt]')) {
       if (H.s && H.s.opts) H.s.opts[el.getAttribute('data-opt')] = el.checked;
+      if (el.getAttribute('data-opt') === 'allChat') H.chatSet = true;
       run('cfg', { key: el.getAttribute('data-opt'), value: el.checked });
     }
   });
