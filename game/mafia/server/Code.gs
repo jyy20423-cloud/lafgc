@@ -50,6 +50,7 @@ function route_(q) {
     case 'act': return act_(q);
     case 'ready': return ready_(q);
     case 'chat': return chat_(q);
+    case 'story': return story_();
     case 'avatar': return avatar_(q);
     case 'avatars': return avatars_(q);
     case 'hostLogin': return hostLogin_(q);
@@ -138,6 +139,9 @@ function expireDay_(cfg) {
     });
   } catch (e) {}
 }
+
+/** 화면에 보이는 것이 바뀌지 않았을 때: 판 번호를 올리지 않고 저장한다. */
+function saveQuiet_(st) { st.v = (st.v || 1) - 1; saveState_(st); }
 
 function saveState_(st) {
   st.v = (st.v || 0) + 1;
@@ -349,6 +353,7 @@ function publicView_(st, cfg) {
   if (st.status === 'playing' && cfg.comp !== 'off' && o.comp) o.compAt = cfg.comp === 'every3' ? { r: st.compSnap.r, next: st.compSnap.r + 3 } : { live: true };
   var hv = hintsView_(st); if (hv) o.hints = hv;
   var sv = storyView_(st); if (sv) o.story = sv;
+  if (cfg.gk && cfg.opts.story && (storyPending_(st) || preWanted_(st))) o.sgen = (st.game || 0) + ':' + st.round + ':' + st.phase;   // 화면이 story 요청을 한 번 보내라는 표시
   if (st.status === 'playing') {
     if (st.intro) o.intro = true;
     if (st.phase === 'day' && !st.intro && st.dayEnd) { o.left = Math.max(0, st.dayEnd - Date.now()); o.limit = cfg.dayLimit; }
@@ -726,6 +731,10 @@ var STORY_FALLBACK_NONE = [
 ];
 
 function storyPending_(st) { return !!(st.story && !st.story.ko && st.status !== 'lobby'); }
+/** 밤 동안 다음 아침에 쓸 이야기(희생자 1명 기준)를 미리 받아 둔다. AI 응답이 느려도 아침에 바로 나오게 하기 위해서다. */
+function preWanted_(st) {
+  return st.status === 'playing' && st.mode === 'auto' && st.phase === 'night' && !st.intro && !!st.preWant && !(st.pre && st.pre.r === st.round);
+}
 function storyView_(st) {
   var y = st.story;
   if (!y || st.status === 'lobby') return null;
@@ -734,24 +743,53 @@ function storyView_(st) {
 function storyFallback_(n) { var a = n ? STORY_FALLBACK : STORY_FALLBACK_NONE; return a[Math.floor(Math.random() * a.length)]; }
 
 /**
- * 이야기가 아직 없으면 지금 만든다. 한 번에 한 요청만 AI를 부르고, 나머지는 기다린다.
- * AI에게는 희생자 수와 분위기만 보낸다. 이름·역할은 보내지 않는다.
+ * 화면을 받아 가는 요청(poll)에서는 AI를 부르지 않는다. 느린 AI 때문에 화면이 멈추면 안 되기 때문이다.
+ * 여기서는 키가 없거나 너무 오래 기다렸을 때만 미리 써 둔 이야기를 채운다.
  */
 function storyTick_(st, cfg) {
   if (!storyPending_(st)) return st;
-  var y = st.story, c = cache_(), late = Date.now() - y.at > 15000;
-  if (c.get('sg') === String(st.game) + ':' + y.id && !late) return st;       // 다른 요청이 쓰는 중
-  c.put('sg', String(st.game) + ':' + y.id, 30);
-  var txt = null;
-  if (cfg.gk && !late) { try { txt = geminiStory_(cfg, y.names.length); } catch (e) { txt = null; } }
-  var ai = !!txt;
-  if (!txt) txt = storyFallback_(y.names.length);
+  var y = st.story;
+  if (cfg.gk && Date.now() - y.at <= 25000) return st;                       // AI가 쓰는 중 (story 요청이 따로 처리)
+  return storyFill_(st, y, storyFallback_(y.names.length), false);
+}
+function storyFill_(st, y, txt, ai) {
   try { return withLock_(function () {
     var cur = loadState_();
     if (cur.story && cur.story.id === y.id && (cur.game || 0) === (st.game || 0) && !cur.story.ko) {
       cur.story.ko = txt.ko; cur.story.en = txt.en; cur.story.ai = ai;
       saveState_(cur);
     }
+    return cur;
+  }); } catch (e) { return st; }
+}
+/**
+ * 화면들이 따로 보내는 "이야기 써 줘" 요청. 한 번에 한 요청만 AI를 부른다.
+ * AI에게는 희생자 수와 분위기만 보낸다. 이름·역할은 보내지 않는다.
+ */
+function story_() {
+  var cfg = readCfg_(), st = loadState_();
+  if (preWanted_(st)) { storyAhead_(st, cfg); return { ok: true }; }
+  if (!storyPending_(st) || !cfg.gk) return { ok: true };
+  var y = st.story, c = cache_(), key = String(st.game) + ':' + y.id;
+  if (c.get('sg') === key) return { ok: true };
+  c.put('sg', key, 240);
+  var txt = null;
+  try { txt = geminiStory_(cfg, y.names.length); } catch (e) { txt = null; }
+  storyFill_(st, y, txt || storyFallback_(y.names.length), !!txt);
+  return { ok: true };
+}
+
+function storyAhead_(st, cfg) {
+  var c = cache_(), key = String(st.game) + ':' + st.round;
+  if (!cfg.gk || !cfg.opts.story) return st;
+  if (c.get('sp') === key) return st;                  // 이미 받는 중이거나, 이번 밤에는 실패했다
+  c.put('sp', key, 240);
+  var txt = null;
+  try { txt = geminiStory_(cfg, 1); } catch (e) { txt = null; }
+  if (!txt) return st;
+  try { return withLock_(function () {
+    var cur = loadState_();
+    if (cur.status === 'playing' && (cur.game || 0) === (st.game || 0) && cur.round === st.round && cur.phase === 'night') { cur.pre = { r: cur.round, ko: txt.ko, en: txt.en }; saveQuiet_(cur); }
     return cur;
   }); } catch (e) { return st; }
 }
@@ -767,7 +805,8 @@ function geminiModel_(cfg) {
     return ok && /gemini-[\d.]+-flash/.test(m.name) && !/image|tts|live|audio|embedding|robotics|computer/i.test(m.name);
   }).map(function (m) {
     var n = String(m.name).replace(/^models\//, ''), v = parseFloat((n.match(/gemini-([\d.]+)/) || [])[1]) || 0;
-    return { n: n, v: v, plain: /^gemini-[\d.]+-flash$/.test(n) ? 2 : (/preview|exp|lite/.test(n) ? 0 : 1) };
+    /* 짧은 글이라 가장 빠른 것을 고른다: 정식 flash-lite → 정식 flash → 나머지 */
+    return { n: n, v: v, plain: /^gemini-[\d.]+-flash-lite$/.test(n) ? 3 : (/^gemini-[\d.]+-flash$/.test(n) ? 2 : (/preview|exp/.test(n) ? 0 : 1)) };
   }).sort(function (a, b) { return (b.plain - a.plain) || (b.v - a.v); });
   if (!list.length) throw new Error('no flash model');
   c.put('gmodel', list[0].n, 21600);
@@ -784,10 +823,15 @@ function geminiStory_(cfg, n) {
     '- 한국어 4문장, 그리고 같은 내용의 영어 4문장. 한국어는 문장마다 55자 이내, "~습니다" 체. 영어는 문장마다 110자 이내.\n' +
     (n ? '- 마지막 문장은 곧 희생자가 밝혀진다는 여운으로 끝내라.\n' : '') +
     '- 다른 말 없이 JSON만 출력: {"ko":["...","...","...","..."],"en":["...","...","...","..."]}';
-  var res = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + geminiModel_(cfg) + ':generateContent', {
-    method: 'post', contentType: 'application/json', headers: { 'x-goog-api-key': cfg.gk }, muteHttpExceptions: true,
-    payload: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 1, maxOutputTokens: 2048, responseMimeType: 'application/json' } })
-  });
+  var url = 'https://generativelanguage.googleapis.com/v1beta/models/' + geminiModel_(cfg) + ':generateContent';
+  var call = function (think) {
+    var gc = { temperature: 1, maxOutputTokens: 2048, responseMimeType: 'application/json' };
+    if (think) gc.thinkingConfig = { thinkingLevel: 'low' };            // 오래 생각하지 않게 한다
+    return UrlFetchApp.fetch(url, { method: 'post', contentType: 'application/json', headers: { 'x-goog-api-key': cfg.gk }, muteHttpExceptions: true,
+      payload: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: gc }) });
+  };
+  var res = call(true);
+  if (res.getResponseCode() === 400) res = call(false);                  // 그 설정을 모르는 모델이면 빼고 다시
   if (res.getResponseCode() !== 200) { cache_().remove('gmodel'); throw new Error('gemini ' + res.getResponseCode()); }
   var body = JSON.parse(res.getContentText()), parts = (((body.candidates || [])[0] || {}).content || {}).parts || [];
   var text = parts.map(function (p) { return p.text || ''; }).join('').replace(/^\s*```(?:json)?/i, '').replace(/```\s*$/, '').trim();
@@ -808,8 +852,9 @@ function authorizeStory() {
   ensureSettingRow_('story'); ensureSettingRow_('geminiKey'); ensureSettingRow_('geminiModel');
   var cfg = readCfg_();
   if (!cfg.gk) { Logger.log('설정 시트의 "Gemini 키" 칸이 비어 있습니다. 권한은 승인되었습니다. 키를 넣은 뒤 다시 실행하면 시험 이야기를 볼 수 있습니다.'); UrlFetchApp.getRequest('https://generativelanguage.googleapis.com/'); return; }
-  var s = geminiStory_(cfg, 1);
-  Logger.log('모델: ' + geminiModel_(cfg)); Logger.log(s.ko.join('\n'));
+  cache_().remove('gmodel');
+  var t0 = Date.now(), model = geminiModel_(cfg), t1 = Date.now(), s = geminiStory_(cfg, 1), t2 = Date.now();
+  Logger.log('모델: ' + model + ' · 모델 고르기 ' + (t1 - t0) + 'ms · 이야기 쓰기 ' + (t2 - t1) + 'ms'); Logger.log(s.ko.join('\n'));
 }
 
 /* ───────────── 마피아 힌트 ───────────── */
@@ -906,7 +951,9 @@ function advanceAuto_(st, cfg, logs) {
   if (st.phase === 'night') {
     var kp = st.players.filter(function (p) { return p.alive && p.role === 'mafia' && (st.night.kill || {})[p.id]; }).map(function (p) { return st.night.kill[p.id]; });
     dead = resolveNight_(st, cfg);
-    if (cfg.opts.story) { st.storySeq = (st.storySeq || 0) + 1; st.story = { id: st.storySeq, r: st.round, names: dead.map(function (p) { return p.name; }), at: Date.now() }; }
+    if (cfg.opts.story) { st.storySeq = (st.storySeq || 0) + 1; st.story = { id: st.storySeq, r: st.round, names: dead.map(function (p) { return p.name; }), at: Date.now() };
+      if (dead.length === 1 && st.pre && st.pre.r === st.round) { st.story.ko = st.pre.ko; st.story.en = st.pre.en; st.story.ai = true; }
+      st.pre = null; }
     else st.story = null;
     logs.push(log_(st, dead.length ? '밤사이 사망: ' + names_(dead) : '밤사이 사망자 없음'));
     st.phase = 'day'; st.ready = {}; st.dayEnd = 0;
@@ -919,7 +966,7 @@ function advanceAuto_(st, cfg, logs) {
     if (vt) { appendVotes_(st, vt); }
     logs.push(log_(st, dead.length ? '투표로 처형: ' + names_(dead) : '투표 결과 처형 없음'));
     st.ready = {}; st.dayEnd = 0;
-    if (!winCheck_(st, logs)) { st.round++; st.phase = 'night'; st.night = newNight_(); snapComp_(st); }
+    if (!winCheck_(st, logs)) { st.round++; st.phase = 'night'; st.night = newNight_(); snapComp_(st); st.preWant = !!(cfg.opts.story && cfg.gk); st.pre = null; }
   }
 }
 

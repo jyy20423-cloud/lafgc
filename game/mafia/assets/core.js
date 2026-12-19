@@ -538,9 +538,11 @@
   }
 
   /* ── 스토리 모드: 밤이 지나면 이야기를 한 줄씩 보여 주고(대시보드는 읽어 주고) 마지막에 희생자를 밝힌다 ── */
-  var yBusy = false, yInit = false, yKey = '', yDone = '', yStarted = false, yTV = false, yTimer = 0;
+  var yKick = '', yBusy = false, yInit = false, yKey = '', yDone = '', yStarted = false, yTV = false, yTimer = 0;
   function story(s, tv) {
     var y = s.story, first = !yInit; yInit = true; yTV = !!tv;
+    /* AI 이야기는 화면 갱신과 따로 요청한다. 여러 화면이 보내도 서버가 하나만 처리한다. */
+    if (s.sgen && s.sgen !== yKick) { yKick = s.sgen; setTimeout(function () { api('story', {}).catch(function () {}); }, tv ? 0 : 300 + Math.random() * 1500); }
     if (!y || s.status === 'lobby') return;
     var key = s.game + ':' + y.id;
     if (key === yDone) return;
