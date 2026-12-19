@@ -521,3 +521,29 @@ input, textarea, .selectable { -webkit-user-select: text; user-select: text; }
 .hintrow span:last-child { word-break: keep-all; line-height: 1.5; }
 
 body[data-phase="day"] .hintline { background: #fff; border-color: var(--line); box-shadow: inset 4px 0 0 #C9AB6E, var(--lift-sm); }
+
+/* ── 스토리 모드 ── */
+.storyfx { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 28px 24px; opacity: 0; pointer-events: none; transition: opacity .6s ease;
+  color: #EDE6D8; background: radial-gradient(120% 90% at 50% 20%, rgba(34,36,58,.94), rgba(7,8,14,.985) 70%), #07080E; }
+.storyfx.show { opacity: 1; pointer-events: auto; }
+.storyfx .s-in { width: min(34em, 100%); text-align: left; }
+.storyfx .s-kind { font-size: 14px; font-weight: 700; letter-spacing: .02em; color: #C9AB6E; margin: 0 0 18px; }
+.storyfx .s-line { font-family: var(--font-tale); font-size: 21px; line-height: 1.75; font-weight: 500; margin: 0 0 12px; word-break: keep-all; opacity: 0; transform: translateY(8px); transition: opacity 1s ease, transform 1s ease; }
+.storyfx .s-line.in { opacity: 1; transform: none; }
+.storyfx .s-line:not(:last-child) { color: rgba(237,230,216,.72); }
+.storyfx .s-rev { margin-top: 26px; padding-top: 22px; border-top: 1px solid rgba(201,171,110,.45); font-size: 27px; font-weight: 700; color: #fff; }
+.storyfx .s-wait { font-family: var(--font-tale); font-size: 19px; color: rgba(237,230,216,.7); animation: swait 1.8s ease-in-out infinite; }
+.storyfx .s-close { margin-top: 26px; font-size: 14px; color: rgba(237,230,216,.5); text-align: center; }
+@keyframes swait { 50% { opacity: .35; } }
+.storyfx.tv { padding: 6vh 8vw; }
+.storyfx.tv .s-in { width: min(46em, 100%); font-size: min(1.25vw, 2.2vh); }
+.storyfx.tv .s-kind { font-size: 1.2em; margin-bottom: 1.4em; }
+.storyfx.tv .s-line { font-size: 2.5em; line-height: 1.6; margin-bottom: .55em; }
+.storyfx.tv .s-rev { font-size: 3.4em; margin-top: .7em; padding-top: .6em; }
+.storyfx.tv .s-wait { font-size: 2.2em; }
+@media (prefers-reduced-motion: reduce) { .storyfx .s-line { transition: none; } .storyfx .s-wait { animation: none; } }
+.storyfx.tv .s-in { width: min(62em, 100%); }
+.storyfx.tv .s-line { font-size: 2.15em; line-height: 1.5; margin-bottom: .5em; }
+.storyfx.tv .s-rev { font-size: 3.1em; margin-top: .55em; padding-top: .5em; }
+.storyfx { align-content: center; justify-content: center; }
+.storyfx .s-in { align-self: center; justify-self: center; margin: auto; }

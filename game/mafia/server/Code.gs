@@ -80,6 +80,9 @@ function newState_(old) {
   };
 }
 var ADDED_SETTINGS = {
+  story: ['스토리 모드', 'TRUE면 진행자 없는 모드에서 밤이 지날 때마다 추리소설풍 이야기를 들려주고 마지막에 희생자를 밝힙니다. 역할은 밝히지 않습니다.'],
+  geminiKey: ['Gemini 키', 'Google AI Studio에서 만든 API 키를 붙여 넣으면 AI가 매번 새 이야기를 씁니다. 비워 두면 미리 써 둔 이야기를 씁니다. 이 키는 다른 사람에게 보여 주지 마세요.'],
+  geminiModel: ['Gemini 모델', '비워 두면 쓸 수 있는 Flash 모델을 자동으로 고릅니다. 특정 모델을 쓰려면 이름을 적으세요.'],
   hintMode: ['마피아 힌트', '없음 / 매일 / 이틀마다 중 하나. 아침마다 "세 사람 중 마피아가 정확히 1명" 같은 힌트를 모두에게 보여 줍니다. 3판마다 한 번은 지난 밤·낮의 마피아 행동 힌트가 나옵니다.'],
   compMode: ['남은 역할 공개', '비공개 / 공개 / 3판마다 중 하나. 공개: 살아 있는 역할별 인원을 항상 보여 줍니다. 3판마다: 1·4·7번째 밤이 시작될 때의 인원만 알려 줍니다.'],
   allChat: ['전체 대화', '비워 두면 진행자 없는 모드에서만 켜집니다. TRUE면 참가자 모두가 쓰는 전체 대화창이 열립니다. 게임 중에는 낮에만 쓸 수 있고, 사망자는 읽기만 합니다.'],
@@ -96,7 +99,7 @@ function loadState_() {
   var st = null;
   if (s) { try { st = JSON.parse(s); } catch (e) {} }
   if (!st) { st = newState_(); s = JSON.stringify(st); }
-  try { cache_().putAll({ st: s, v: String(st.v), dl: String(autoDeadline_(st)) }, ST_TTL); } catch (e) {}
+  try { cache_().putAll({ st: s, v: String(st.v), dl: String(autoDeadline_(st)), sw: storyPending_(st) ? '1' : '0' }, ST_TTL); } catch (e) {}
   return st;
 }
 
@@ -142,8 +145,8 @@ function saveState_(st) {
   for (var i = 0; i < n; i++) obj['st_' + i] = s.substr(i * CHUNK, CHUNK);
   obj.st_n = String(n);
   props_().setProperties(obj);
-  try { cache_().putAll({ st: s, v: String(st.v), dl: String(autoDeadline_(st)) }, ST_TTL); }
-  catch (e) { cache_().removeAll(['st', 'v', 'dl']); }
+  try { cache_().putAll({ st: s, v: String(st.v), dl: String(autoDeadline_(st)), sw: storyPending_(st) ? '1' : '0' }, ST_TTL); }
+  catch (e) { cache_().removeAll(['st', 'v', 'dl', 'sw']); }
 }
 
 function withLock_(fn) {
@@ -177,6 +180,10 @@ function refreshCfg_() {
   cfg.comp = /3|every/i.test(cm) ? 'every3' : (/비공개|off|숨/i.test(cm) ? 'off' : (cm ? 'on' : (cfg.opts.showComp ? 'on' : 'off')));
   /* 전체 대화: 시트에서 정한 적이 없으면 진행자 없는 모드는 켜짐, 진행자 있는 모드는 꺼짐 */
   cfg.opts.allChat = bool_(m.allChat, cfg.mode === 'auto');
+  /* 스토리 모드(진행자 없는 모드): 밤이 지나면 추리소설풍 이야기를 들려주고 마지막에 희생자를 밝힌다 */
+  cfg.opts.story = bool_(m.story, false);
+  cfg.gk = String(m.geminiKey == null ? '' : m.geminiKey).trim();          // 화면으로는 절대 내려보내지 않는다
+  cfg.gm = String(m.geminiModel == null ? '' : m.geminiModel).trim();
   /* 마피아 힌트: off(없음) / daily(매일 아침) / alt(이틀마다: 1·3·5번째 낮) */
   var hm = String(m.hintMode == null ? '' : m.hintMode).trim();
   cfg.hint = /이틀|alt|2/i.test(hm) ? 'alt' : (/매일|daily|every/i.test(hm) ? 'daily' : 'off');
@@ -333,6 +340,7 @@ function publicView_(st, cfg) {
   };
   if (st.status === 'playing' && cfg.comp !== 'off' && o.comp) o.compAt = cfg.comp === 'every3' ? { r: st.compSnap.r, next: st.compSnap.r + 3 } : { live: true };
   var hv = hintsView_(st); if (hv) o.hints = hv;
+  var sv = storyView_(st); if (sv) o.story = sv;
   if (st.status === 'playing') {
     if (st.intro) o.intro = true;
     if (st.phase === 'day' && !st.intro && st.dayEnd) { o.left = Math.max(0, st.dayEnd - Date.now()); o.limit = cfg.dayLimit; }
@@ -444,7 +452,7 @@ function hostView_(st, cfg) {
       };
     }),
     counts: cfg.counts, opts: cfg.opts, cfgMode: cfg.mode, vote: voteView_(st, true), news: news_(st),
-    dayLimit: cfg.dayLimit, comp: cfg.comp, hint: cfg.hint, hints: hintsView_(st), intro: st.status === 'playing' && !!st.intro
+    dayLimit: cfg.dayLimit, comp: cfg.comp, storyKey: !!cfg.gk, story: storyView_(st), hint: cfg.hint, hints: hintsView_(st), intro: st.status === 'playing' && !!st.intro
   };
   if (st.status === 'playing' && st.phase === 'day' && !st.intro && st.dayEnd) o.left = Math.max(0, st.dayEnd - Date.now());
   return o;
@@ -457,13 +465,15 @@ function pollResult_(st, me, cfg) {
 /* ───────────── 플레이어 ───────────── */
 
 function poll_(q) {
-  var c = cache_().getAll(['v', 'cfg', 'dl']), cfg = null;
+  var c = cache_().getAll(['v', 'cfg', 'dl', 'sw']), cfg = null;
   if (c.cfg) { try { cfg = JSON.parse(c.cfg); } catch (e) {} }
   if (!cfg) cfg = refreshCfg_();
-  var due = Number(c.dl || 0) > 0 && Date.now() >= Number(c.dl);
+  var due = (Number(c.dl || 0) > 0 && Date.now() >= Number(c.dl)) || c.sw === '1';
   if (!due && q.v && c.v && String(q.v) === c.v + '.' + cfg.h) return { ok: true, same: true };
   var st = loadState_();
   if (autoDeadline_(st) && Date.now() >= autoDeadline_(st)) { expireDay_(cfg); st = loadState_(); }
+  st = storyTick_(st, cfg);
+  if (c.sw === '1' && q.v && String(q.v) === ver_(st, cfg)) return { ok: true, same: true };
   var me = q.pid ? findPlayer_(st, q.pid, q.key) : null;
   var r = pollResult_(st, me, cfg);
   r.gone = !!(q.pid && !me);
@@ -683,6 +693,116 @@ function resolveNight_(st, cfg) {
   return dead;
 }
 
+/* ───────────── 스토리 모드 ───────────── */
+
+var STORY_MOTIFS = ['안개 낀 새벽 골목', '멈춰 선 괘종시계', '비에 젖은 가로등', '반쯤 열린 창문', '식어 버린 찻잔', '끊어진 전화선', '낡은 여관의 복도', '불 꺼진 서재', '발자국이 끊긴 눈길', '잠기지 않은 뒷문', '찢어진 편지 한 장', '꺼져 가는 벽난로'];
+var STORY_FALLBACK = [
+  { ko: ['자정이 지나자 골목의 가로등이 하나씩 꺼졌습니다.', '누군가의 발소리가 돌바닥 위에서 조용히 멈췄습니다.', '아침이 되어 문을 두드렸지만 안에서는 아무 대답이 없었습니다.', '식탁 위에는 식어 버린 찻잔 하나만 남아 있었습니다.'],
+    en: ['After midnight the street lamps went out one by one.', 'Someone\'s footsteps stopped quietly on the cobblestones.', 'In the morning a knock at the door went unanswered.', 'Only a cold cup of tea was left on the table.'] },
+  { ko: ['밤새 내린 비가 창틀을 두드렸습니다.', '새벽 세 시, 복도 끝 방의 불이 잠깐 켜졌다 꺼졌습니다.', '그 방의 창문은 아침까지 반쯤 열려 있었습니다.', '젖은 발자국은 문 앞에서 끊겨 있었습니다.'],
+    en: ['Rain tapped on the window frames all night.', 'At three in the morning a light at the end of the hall flickered on and off.', 'That window stayed half open until dawn.', 'The wet footprints ended at the door.'] },
+  { ko: ['괘종시계가 두 번 울리고는 멈춰 버렸습니다.', '마을 사람들은 그 소리를 꿈결에 들었다고 했습니다.', '아침 안개 속에서 한 집의 굴뚝만 연기가 오르지 않았습니다.', '현관에는 누군가 급히 떨어뜨린 장갑 한 짝이 있었습니다.'],
+    en: ['The grandfather clock struck twice and then stopped.', 'The townsfolk said they heard it in their sleep.', 'In the morning fog one chimney alone gave no smoke.', 'A single glove lay dropped in the doorway.'] },
+  { ko: ['그날 밤은 유난히 조용했습니다.', '개 한 마리가 어둠을 향해 오래 짖다가 뚝 그쳤습니다.', '아침 신문은 한 집 문 앞에 그대로 놓여 있었습니다.', '우편함에는 받는 이를 잃은 편지가 꽂혀 있었습니다.'],
+    en: ['That night was strangely quiet.', 'A dog barked into the dark for a long time, then fell silent.', 'The morning paper lay untouched on one doorstep.', 'A letter sat in the mailbox with no one left to read it.'] },
+  { ko: ['서재의 촛불이 바람도 없이 흔들렸습니다.', '책장 사이로 그림자 하나가 스쳐 지나갔습니다.', '날이 밝자 펼쳐진 책 위에 안경만 놓여 있었습니다.', '의자는 아직 따뜻했지만, 앉아 있던 사람은 없었습니다.'],
+    en: ['The candle in the study wavered though there was no wind.', 'A shadow slipped between the bookshelves.', 'At daybreak only a pair of glasses lay on the open book.', 'The chair was still warm, but no one was sitting in it.'] },
+  { ko: ['눈이 그친 새벽, 길 위에는 두 줄의 발자국이 있었습니다.', '하나는 마을 밖으로 이어졌고, 하나는 중간에서 사라졌습니다.', '사람들은 서로의 얼굴을 보며 아무 말도 하지 못했습니다.', '오늘 아침, 한 자리가 비어 있습니다.'],
+    en: ['When the snow stopped before dawn, two trails of footprints marked the road.', 'One led out of town. The other simply ended.', 'People looked at each other and said nothing.', 'This morning one seat is empty.'] }
+];
+var STORY_FALLBACK_NONE = [
+  { ko: ['자정이 지나자 골목에 낯선 발소리가 울렸습니다.', '어느 집 문고리가 천천히 돌아가다 멈췄습니다.', '안에서 불이 켜지자 그림자는 어둠 속으로 사라졌습니다.', '범인의 계획은 오늘 밤 어긋났습니다.'],
+    en: ['After midnight strange footsteps echoed in the alley.', 'A doorknob turned slowly, then stopped.', 'When a light came on inside, the shadow slipped back into the dark.', 'Tonight the plan went wrong.'] },
+  { ko: ['밤새 안개가 마을을 덮었습니다.', '누군가는 끝내 잠들지 못하고 창밖을 지켜보았습니다.', '새벽닭이 울 때까지 아무 문도 열리지 않았습니다.', '아침이 되자 모두가 무사히 광장에 모였습니다.'],
+    en: ['Fog covered the town all night.', 'Someone stayed awake, watching from the window.', 'No door opened before the rooster crowed.', 'In the morning everyone gathered safely in the square.'] }
+];
+
+function storyPending_(st) { return !!(st.story && !st.story.ko && st.status !== 'lobby'); }
+function storyView_(st) {
+  var y = st.story;
+  if (!y || st.status === 'lobby') return null;
+  return y.ko ? { id: y.id, r: y.r, names: y.names, ko: y.ko, en: y.en, ai: !!y.ai } : { id: y.id, r: y.r, wait: true };
+}
+function storyFallback_(n) { var a = n ? STORY_FALLBACK : STORY_FALLBACK_NONE; return a[Math.floor(Math.random() * a.length)]; }
+
+/**
+ * 이야기가 아직 없으면 지금 만든다. 한 번에 한 요청만 AI를 부르고, 나머지는 기다린다.
+ * AI에게는 희생자 수와 분위기만 보낸다. 이름·역할은 보내지 않는다.
+ */
+function storyTick_(st, cfg) {
+  if (!storyPending_(st)) return st;
+  var y = st.story, c = cache_(), late = Date.now() - y.at > 15000;
+  if (c.get('sg') === String(st.game) + ':' + y.id && !late) return st;       // 다른 요청이 쓰는 중
+  c.put('sg', String(st.game) + ':' + y.id, 30);
+  var txt = null;
+  if (cfg.gk && !late) { try { txt = geminiStory_(cfg, y.names.length); } catch (e) { txt = null; } }
+  var ai = !!txt;
+  if (!txt) txt = storyFallback_(y.names.length);
+  try { return withLock_(function () {
+    var cur = loadState_();
+    if (cur.story && cur.story.id === y.id && (cur.game || 0) === (st.game || 0) && !cur.story.ko) {
+      cur.story.ko = txt.ko; cur.story.en = txt.en; cur.story.ai = ai;
+      saveState_(cur);
+    }
+    return cur;
+  }); } catch (e) { return st; }
+}
+
+function geminiModel_(cfg) {
+  if (cfg.gm) return cfg.gm.replace(/^models\//, '');
+  var c = cache_(), hit = c.get('gmodel');
+  if (hit) return hit;
+  var res = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200', { method: 'get', headers: { 'x-goog-api-key': cfg.gk }, muteHttpExceptions: true });
+  if (res.getResponseCode() !== 200) throw new Error('models ' + res.getResponseCode());
+  var list = (JSON.parse(res.getContentText()).models || []).filter(function (m) {
+    var ok = !m.supportedGenerationMethods || m.supportedGenerationMethods.indexOf('generateContent') >= 0;
+    return ok && /gemini-[\d.]+-flash/.test(m.name) && !/image|tts|live|audio|embedding|robotics|computer/i.test(m.name);
+  }).map(function (m) {
+    var n = String(m.name).replace(/^models\//, ''), v = parseFloat((n.match(/gemini-([\d.]+)/) || [])[1]) || 0;
+    return { n: n, v: v, plain: /^gemini-[\d.]+-flash$/.test(n) ? 2 : (/preview|exp|lite/.test(n) ? 0 : 1) };
+  }).sort(function (a, b) { return (b.plain - a.plain) || (b.v - a.v); });
+  if (!list.length) throw new Error('no flash model');
+  c.put('gmodel', list[0].n, 21600);
+  return list[0].n;
+}
+
+function geminiStory_(cfg, n) {
+  var motif = STORY_MOTIFS[Math.floor(Math.random() * STORY_MOTIFS.length)];
+  var prompt = '마피아 게임에서 밤이 지난 뒤 읽어 줄 내레이션을 고전 추리소설 문체로 써라.\n' +
+    '- 오늘의 소재: ' + motif + '\n' +
+    (n ? '- 지난밤 희생자는 ' + n + '명이다. 희생자가 누구인지는 끝까지 밝히지 말고 "그 사람"(여럿이면 "그들")으로만 불러라.\n' : '- 지난밤에는 아무도 희생되지 않았다. 범인의 계획이 어긋난 밤으로 써라.\n') +
+    '- 사람 이름, 성별, 나이, 직업, 그리고 마피아·경찰·의사 같은 역할 이름을 절대 쓰지 마라.\n' +
+    '- 피, 시신, 폭력 장면을 묘사하지 마라. 서늘한 분위기와 단서(소리, 빛, 물건)만으로 써라. 초등학생이 들어도 괜찮은 수준이어야 한다.\n' +
+    '- 한국어 4문장, 그리고 같은 내용의 영어 4문장. 한국어는 문장마다 55자 이내, "~습니다" 체. 영어는 문장마다 110자 이내.\n' +
+    (n ? '- 마지막 문장은 곧 희생자가 밝혀진다는 여운으로 끝내라.\n' : '') +
+    '- 다른 말 없이 JSON만 출력: {"ko":["...","...","...","..."],"en":["...","...","...","..."]}';
+  var res = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + geminiModel_(cfg) + ':generateContent', {
+    method: 'post', contentType: 'application/json', headers: { 'x-goog-api-key': cfg.gk }, muteHttpExceptions: true,
+    payload: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 1, maxOutputTokens: 2048, responseMimeType: 'application/json' } })
+  });
+  if (res.getResponseCode() !== 200) { cache_().remove('gmodel'); throw new Error('gemini ' + res.getResponseCode()); }
+  var body = JSON.parse(res.getContentText()), parts = (((body.candidates || [])[0] || {}).content || {}).parts || [];
+  var text = parts.map(function (p) { return p.text || ''; }).join('').replace(/^\s*```(?:json)?/i, '').replace(/```\s*$/, '').trim();
+  var j = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1));
+  var clean = function (a, max) {
+    if (!a || !a.length) return null;
+    var out = a.map(function (x) { return String(x == null ? '' : x).replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, max); }).filter(function (x) { return x; }).slice(0, 5);
+    return out.length >= 2 ? out : null;
+  };
+  var ko = clean(j.ko, 90), en = clean(j.en, 170);
+  if (!ko) throw new Error('bad story');
+  if (/마피아|경찰|의사|비질란테|러버/.test(ko.join(' '))) throw new Error('role word');
+  return { ko: ko, en: en || ko };
+}
+
+/** 편집기에서 한 번 실행해 "외부 서비스 연결" 권한을 승인한다. (스토리 모드의 AI 이야기용) */
+function authorizeStory() {
+  var cfg = readCfg_();
+  if (!cfg.gk) { Logger.log('설정 시트의 "Gemini 키" 칸이 비어 있습니다. 권한은 승인되었습니다. 키를 넣은 뒤 다시 실행하면 시험 이야기를 볼 수 있습니다.'); UrlFetchApp.getRequest('https://generativelanguage.googleapis.com/'); return; }
+  var s = geminiStory_(cfg, 1);
+  Logger.log('모델: ' + geminiModel_(cfg)); Logger.log(s.ko.join('\n'));
+}
+
 /* ───────────── 마피아 힌트 ───────────── */
 
 /**
@@ -777,6 +897,8 @@ function advanceAuto_(st, cfg, logs) {
   if (st.phase === 'night') {
     var kp = st.players.filter(function (p) { return p.alive && p.role === 'mafia' && (st.night.kill || {})[p.id]; }).map(function (p) { return st.night.kill[p.id]; });
     dead = resolveNight_(st, cfg);
+    if (cfg.opts.story) { st.storySeq = (st.storySeq || 0) + 1; st.story = { id: st.storySeq, r: st.round, names: dead.map(function (p) { return p.name; }), at: Date.now() }; }
+    else st.story = null;
     logs.push(log_(st, dead.length ? '밤사이 사망: ' + names_(dead) : '밤사이 사망자 없음'));
     st.phase = 'day'; st.ready = {}; st.dayEnd = 0;
     if (!winCheck_(st, logs)) {
@@ -840,11 +962,13 @@ function hostPoll_(q) {
     var lock = LockService.getScriptLock();
     if (lock.tryLock(1500)) { try { syncSheets_(loadState_()); } finally { lock.releaseLock(); } }
   }
-  var hc = cache_().getAll(['v', 'dl']), cv = hc.v;
-  var due = Number(hc.dl || 0) > 0 && Date.now() >= Number(hc.dl);
+  var hc = cache_().getAll(['v', 'dl', 'sw']), cv = hc.v;
+  var due = (Number(hc.dl || 0) > 0 && Date.now() >= Number(hc.dl)) || hc.sw === '1';
   if (!due && q.v && cv && String(q.v) === cv + '.' + cfg.h) return { ok: true, same: true };
   var st = loadState_();
   if (autoDeadline_(st) && Date.now() >= autoDeadline_(st)) { expireDay_(cfg); st = loadState_(); }
+  st = storyTick_(st, cfg);
+  if (hc.sw === '1' && q.v && String(q.v) === ver_(st, cfg)) return { ok: true, same: true };
   return { ok: true, v: ver_(st, cfg), s: hostView_(st, cfg) };
 }
 
@@ -867,8 +991,8 @@ function hostOp_(q) {
       writeSetting_('compMode', val === 'every3' ? '3판마다' : (val === 'off' ? '비공개' : '공개'));
     } else if (key === 'hintMode') {
       writeSetting_('hintMode', val === 'daily' ? '매일' : (val === 'alt' ? '이틀마다' : '없음'));
-    } else if (key === 'allChat') {
-      writeSetting_('allChat', !!val);
+    } else if (key === 'allChat' || key === 'story') {
+      writeSetting_(key, !!val);
     } else if (key === 'dayLimit') {
       writeSetting_('dayLimit', Math.min(60, int_(val)));
     } else if (key === 'mode') {
@@ -916,7 +1040,7 @@ function hostOp_(q) {
           if (mc < 1 || mc * 2 >= st.players.length) throw fail_('BALANCE');
         }
         st.status = 'playing'; st.round = 1; st.phase = 'night'; st.winner = ''; st.vote = null;
-        st.intro = true; st.first = false; st.dayEnd = 0; st.pub = []; st.hints = []; st.lastVote = null; st.compSnap = null; snapComp_(st);
+        st.intro = true; st.first = false; st.story = null; st.dayEnd = 0; st.pub = []; st.hints = []; st.lastVote = null; st.compSnap = null; snapComp_(st);
         st.game = (st.game || 0) + 1;
         st.night = newNight_(); st.ready = {}; st.inv = []; st.shot = {}; st.chat = []; st.chatSeq = 0;
         logs.push(log_(st, '게임 시작 (' + (st.mode === 'auto' ? '진행자 없음' : '진행자 있음') + ', ' + st.players.length + '명)'));
@@ -1142,7 +1266,10 @@ function setup() {
       [ADDED_SETTINGS.dayLimit[0], 0, ADDED_SETTINGS.dayLimit[1], 'dayLimit'],
       [ADDED_SETTINGS.compMode[0], '공개', ADDED_SETTINGS.compMode[1], 'compMode'],
       [ADDED_SETTINGS.allChat[0], false, ADDED_SETTINGS.allChat[1], 'allChat'],
-      [ADDED_SETTINGS.hintMode[0], '없음', ADDED_SETTINGS.hintMode[1], 'hintMode']
+      [ADDED_SETTINGS.hintMode[0], '없음', ADDED_SETTINGS.hintMode[1], 'hintMode'],
+      [ADDED_SETTINGS.story[0], false, ADDED_SETTINGS.story[1], 'story'],
+      [ADDED_SETTINGS.geminiKey[0], '', ADDED_SETTINGS.geminiKey[1], 'geminiKey'],
+      [ADDED_SETTINGS.geminiModel[0], '', ADDED_SETTINGS.geminiModel[1], 'geminiModel']
     ];
     s.getRange(1, 1, rows.length, 4).setValues(rows);
     s.getRange(1, 1, s.getMaxRows(), 4).setFontFamily(FONT).setVerticalAlignment('middle').setWrap(true);
@@ -1150,14 +1277,14 @@ function setup() {
     s.getRange('A2').setFontColor('#6B6790');
     s.getRange('A1:C1').merge(); s.getRange('A2:C2').merge();
     [7, 16].forEach(function (r) { s.getRange(r, 1, 1, 3).setFontWeight('bold').setBackground(INK).setFontColor('#FFFFFF'); });
-    s.getRange('A4:A5').setFontWeight('bold'); s.getRange('A8:A14').setFontWeight('bold'); s.getRange('A17:A25').setFontWeight('bold');
+    s.getRange('A4:A5').setFontWeight('bold'); s.getRange('A8:A14').setFontWeight('bold'); s.getRange('A17:A28').setFontWeight('bold');
     s.getRange('B4').setNumberFormat('@').setValue('0000');
     s.getRange('B4:B5').setBackground(PAPER).setHorizontalAlignment('center').setFontWeight('bold');
     s.getRange('B8:B12').setBackground(PAPER).setHorizontalAlignment('center').setFontWeight('bold').setFontSize(13);
     s.getRange('B13:B14').setBackground(SOFT).setHorizontalAlignment('center').setFontWeight('bold').setFontSize(13);
     s.getRange('B17:B21').insertCheckboxes().setBackground(PAPER).setHorizontalAlignment('center');
-    s.getRange('B22:B25').setBackground(PAPER).setHorizontalAlignment('center').setFontWeight('bold');
-    s.getRange('C4:C25').setFontColor('#6B6790').setFontSize(10);
+    s.getRange('B22:B28').setBackground(PAPER).setHorizontalAlignment('center').setFontWeight('bold');
+    s.getRange('C4:C28').setFontColor('#6B6790').setFontSize(10);
     s.getRange('B5').setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(['진행자 있음', '진행자 없음'], true).setAllowInvalid(false).build());
     s.getRange('B8:B11').setDataValidation(SpreadsheetApp.newDataValidation().requireNumberGreaterThanOrEqualTo(0).setAllowInvalid(false).setHelpText('0 이상의 숫자를 입력하세요.').build());
     s.getRange('B12').setDataValidation(SpreadsheetApp.newDataValidation().requireFormulaSatisfied('=AND(ISNUMBER(B12),B12>=0,MOD(B12,2)=0)').setAllowInvalid(false).setHelpText('러버는 2의 배수로 입력하세요 (0, 2, 4 …).').build());

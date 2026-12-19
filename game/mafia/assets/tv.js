@@ -121,6 +121,7 @@
     M.setPhase(s);
     M.scene(s); M.voteSound(s);
     M.syncAvatars(s, function () { $('#t-right').__html = null; render(); });
+    M.story(s, true);
     M.deaths(s, '', true);
     M.patch($('#t-left'), leftHTML(s));
     M.patch($('#t-right'), rightHTML(s));

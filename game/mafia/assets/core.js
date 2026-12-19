@@ -66,7 +66,7 @@
       'night.saved': '선택했습니다. 밤이 끝나기 전까지 바꿀 수 있습니다.',
       'night.matepick': '{name}: {target}', 'night.matepick.none': '{name}: 고르는 중',
       'inv.h': '조사 기록', 'inv.yes': '{name} 님은 마피아입니다.', 'inv.no': '{name} 님은 마피아가 아닙니다.',
-      'chat.h': '비밀 대화', 'pub.h': '전체 대화', 'news.first.none': '첫날입니다. 아직 아무 일도 일어나지 않았습니다.', 'hint.h': '힌트', 'hint.when': '{n}번째 낮', 'hint.group': '{names} 중 마피아가 정확히 {n}명 있습니다.', 'hint.kill.same': '어젯밤 마피아들은 모두 같은 사람을 골랐습니다.', 'hint.kill.split': '어젯밤 마피아들의 선택이 서로 갈렸습니다.', 'hint.vote.same': '어제 낮 투표에서 마피아들은 모두 같은 곳에 투표했습니다.', 'hint.vote.split': '어제 낮 투표에서 마피아들의 표가 서로 갈렸습니다.', 'hint.votetop.yes': '어제 낮 투표에서 마피아는 가장 많은 표를 받은 사람에게 투표했습니다.', 'hint.votetop.no': '어제 낮 투표에서 마피아는 가장 많은 표를 받은 사람에게 투표하지 않았습니다.', 'h.hint': '마피아 힌트', 'h.hint.note': '아침마다 "세 사람 중 마피아가 정확히 1명" 같은 힌트를 모두에게 공개', 'h.hint.off': '없음', 'h.hint.daily': '매일', 'h.hint.alt': '이틀마다', 'pub.on': '모든 참가자에게 보입니다.', 'pub.night': '밤에는 전체 대화가 잠깁니다. 낮이 되면 다시 열립니다.', 'pub.dead': '사망자는 읽기만 할 수 있습니다.', 'comp.live': '남은 역할', 'comp.asof': '{r}번째 밤 기준 (다음 공개: {n}번째 밤)', 'h.comp': '남은 역할 공개', 'h.comp.note': '3판마다: 1·4·7번째 밤이 시작될 때의 인원만 공개', 'h.comp.off': '비공개', 'h.comp.every3': '3판마다', 'h.comp.on': '공개', 'h.opt.allChat': '전체 대화 (낮에만, 사망자는 읽기만)', 'chat.with': '같은 역할끼리만 보입니다. 상대: {names}', 'chat.none': '지금은 대화할 상대가 없습니다.', 'card.team': '같은 역할: {names}', 'chat.ph': '메시지', 'chat.send': '보내기', 'chat.empty': '아직 대화가 없습니다.',
+      'chat.h': '비밀 대화', 'pub.h': '전체 대화', 'story.h': '{n}번째 밤의 이야기', 'story.wait': '지난밤의 일을 되짚고 있습니다…', 'story.rev': '희생자는 {names} 님입니다.', 'story.rev.none': '지난밤에는 아무도 죽지 않았습니다.', 'story.close': '화면을 누르면 닫힙니다', 'h.opt.story': '스토리 모드 (진행자 없는 모드)', 'h.story.ai': '밤이 지나면 AI(Gemini)가 추리소설풍 이야기를 쓰고 대시보드가 읽어 줍니다.', 'h.story.noai': '밤이 지나면 미리 써 둔 추리소설풍 이야기를 대시보드가 읽어 줍니다. 시트 설정의 "Gemini 키" 칸에 키를 넣으면 AI가 매번 새로 씁니다.', 'news.first.none': '첫날입니다. 아직 아무 일도 일어나지 않았습니다.', 'hint.h': '힌트', 'hint.when': '{n}번째 낮', 'hint.group': '{names} 중 마피아가 정확히 {n}명 있습니다.', 'hint.kill.same': '어젯밤 마피아들은 모두 같은 사람을 골랐습니다.', 'hint.kill.split': '어젯밤 마피아들의 선택이 서로 갈렸습니다.', 'hint.vote.same': '어제 낮 투표에서 마피아들은 모두 같은 곳에 투표했습니다.', 'hint.vote.split': '어제 낮 투표에서 마피아들의 표가 서로 갈렸습니다.', 'hint.votetop.yes': '어제 낮 투표에서 마피아는 가장 많은 표를 받은 사람에게 투표했습니다.', 'hint.votetop.no': '어제 낮 투표에서 마피아는 가장 많은 표를 받은 사람에게 투표하지 않았습니다.', 'h.hint': '마피아 힌트', 'h.hint.note': '아침마다 "세 사람 중 마피아가 정확히 1명" 같은 힌트를 모두에게 공개', 'h.hint.off': '없음', 'h.hint.daily': '매일', 'h.hint.alt': '이틀마다', 'pub.on': '모든 참가자에게 보입니다.', 'pub.night': '밤에는 전체 대화가 잠깁니다. 낮이 되면 다시 열립니다.', 'pub.dead': '사망자는 읽기만 할 수 있습니다.', 'comp.live': '남은 역할', 'comp.asof': '{r}번째 밤 기준 (다음 공개: {n}번째 밤)', 'h.comp': '남은 역할 공개', 'h.comp.note': '3판마다: 1·4·7번째 밤이 시작될 때의 인원만 공개', 'h.comp.off': '비공개', 'h.comp.every3': '3판마다', 'h.comp.on': '공개', 'h.opt.allChat': '전체 대화 (낮에만, 사망자는 읽기만)', 'chat.with': '같은 역할끼리만 보입니다. 상대: {names}', 'chat.none': '지금은 대화할 상대가 없습니다.', 'card.team': '같은 역할: {names}', 'chat.ph': '메시지', 'chat.send': '보내기', 'chat.empty': '아직 대화가 없습니다.',
       'ready.night': '밤 끝내기에 동의', 'ready.day': '낮 끝내기에 동의', 'ready.on': '동의했습니다 (누르면 취소)',
       'ready.progress': '{t}명 중 {n}명 동의', 'ready.first.night': '먼저 밤의 선택을 해 주세요.', 'ready.first.day': '먼저 투표해 주세요.',
       'ready.wait': '기다리는 중: {names}',
@@ -166,7 +166,7 @@
       'night.saved': 'Saved. You can change it until the night ends.',
       'night.matepick': '{name}: {target}', 'night.matepick.none': '{name}: choosing',
       'inv.h': 'Investigation log', 'inv.yes': '{name} is Mafia.', 'inv.no': '{name} is not Mafia.',
-      'chat.h': 'Private chat', 'pub.h': 'Everyone chat', 'news.first.none': 'It is the first day. Nothing has happened yet.', 'hint.h': 'Hints', 'hint.when': 'Day {n}', 'hint.group': 'Exactly {n} of {names} is mafia.', 'hint.kill.same': 'Last night the mafia all picked the same person.', 'hint.kill.split': 'Last night the mafia disagreed on who to pick.', 'hint.vote.same': 'In yesterday\'s vote the mafia all voted the same way.', 'hint.vote.split': 'In yesterday\'s vote the mafia split their votes.', 'hint.votetop.yes': 'In yesterday\'s vote the mafia voted for the person with the most votes.', 'hint.votetop.no': 'In yesterday\'s vote the mafia did not vote for the person with the most votes.', 'h.hint': 'Mafia hints', 'h.hint.note': 'Each morning everyone sees a hint such as "exactly 1 of these three is mafia"', 'h.hint.off': 'Off', 'h.hint.daily': 'Daily', 'h.hint.alt': 'Every 2 days', 'pub.on': 'Everyone in the game can see this.', 'pub.night': 'Everyone chat is locked at night. It opens again in the day.', 'pub.dead': 'Players who are out can only read.', 'comp.live': 'Roles left', 'comp.asof': 'As of night {r} (next update: night {n})', 'h.comp': 'Show roles left', 'h.comp.note': 'Every 3: only the counts at the start of nights 1, 4, 7', 'h.comp.off': 'Hidden', 'h.comp.every3': 'Every 3', 'h.comp.on': 'Shown', 'h.opt.allChat': 'Everyone chat (day only, read-only when out)', 'chat.with': 'Only your own role can see this. With: {names}', 'chat.none': 'No one to chat with right now.', 'card.team': 'Same role: {names}', 'chat.ph': 'Message', 'chat.send': 'Send', 'chat.empty': 'No messages yet.',
+      'chat.h': 'Private chat', 'pub.h': 'Everyone chat', 'story.h': 'The story of night {n}', 'story.wait': 'Piecing together what happened last night…', 'story.rev': 'The victim is {names}.', 'story.rev.none': 'No one died last night.', 'story.close': 'Tap to close', 'h.opt.story': 'Story mode (hostless)', 'h.story.ai': 'After each night, AI (Gemini) writes a mystery-style story and the dashboard reads it aloud.', 'h.story.noai': 'After each night the dashboard reads a built-in mystery-style story. Put a key in the "Gemini 키" row of the settings sheet to have AI write a new one each time.', 'news.first.none': 'It is the first day. Nothing has happened yet.', 'hint.h': 'Hints', 'hint.when': 'Day {n}', 'hint.group': 'Exactly {n} of {names} is mafia.', 'hint.kill.same': 'Last night the mafia all picked the same person.', 'hint.kill.split': 'Last night the mafia disagreed on who to pick.', 'hint.vote.same': 'In yesterday\'s vote the mafia all voted the same way.', 'hint.vote.split': 'In yesterday\'s vote the mafia split their votes.', 'hint.votetop.yes': 'In yesterday\'s vote the mafia voted for the person with the most votes.', 'hint.votetop.no': 'In yesterday\'s vote the mafia did not vote for the person with the most votes.', 'h.hint': 'Mafia hints', 'h.hint.note': 'Each morning everyone sees a hint such as "exactly 1 of these three is mafia"', 'h.hint.off': 'Off', 'h.hint.daily': 'Daily', 'h.hint.alt': 'Every 2 days', 'pub.on': 'Everyone in the game can see this.', 'pub.night': 'Everyone chat is locked at night. It opens again in the day.', 'pub.dead': 'Players who are out can only read.', 'comp.live': 'Roles left', 'comp.asof': 'As of night {r} (next update: night {n})', 'h.comp': 'Show roles left', 'h.comp.note': 'Every 3: only the counts at the start of nights 1, 4, 7', 'h.comp.off': 'Hidden', 'h.comp.every3': 'Every 3', 'h.comp.on': 'Shown', 'h.opt.allChat': 'Everyone chat (day only, read-only when out)', 'chat.with': 'Only your own role can see this. With: {names}', 'chat.none': 'No one to chat with right now.', 'card.team': 'Same role: {names}', 'chat.ph': 'Message', 'chat.send': 'Send', 'chat.empty': 'No messages yet.',
       'ready.night': 'Agree to end the night', 'ready.day': 'Agree to end the day', 'ready.on': 'Agreed (tap to undo)',
       'ready.progress': '{n} of {t} agreed', 'ready.first.night': 'Make your night choice first.', 'ready.first.day': 'Vote first.',
       'ready.wait': 'Waiting for: {names}',
@@ -521,6 +521,7 @@
   }
   function deathNext() {
     if (dBusy || !dQ.length) return;
+    if (yBusy) { setTimeout(deathNext, 400); return; }   // 이야기가 끝난 뒤에 사망 알림
     dBusy = true;
     var it = dQ.shift(), p = it.p, kind = p.dp === 'day' ? 'day' : 'night';
     var el = $('#deathfx');
@@ -536,8 +537,73 @@
     else setTimeout(close, dLong ? 5200 : 3200);
   }
 
+  /* ── 스토리 모드: 밤이 지나면 이야기를 한 줄씩 보여 주고(대시보드는 읽어 주고) 마지막에 희생자를 밝힌다 ── */
+  var yBusy = false, yInit = false, yKey = '', yDone = '', yStarted = false, yTV = false, yTimer = 0;
+  function story(s, tv) {
+    var y = s.story, first = !yInit; yInit = true; yTV = !!tv;
+    if (!y || s.status === 'lobby') return;
+    var key = s.game + ':' + y.id;
+    if (key === yDone) return;
+    if (first && !y.wait) { yDone = key; return; }               // 새로고침했을 때 지난 이야기를 다시 틀지 않는다
+    var el = $('#storyfx');
+    if (key !== yKey) {
+      yKey = key; yStarted = false; yBusy = true; clearTimeout(yTimer);
+      if (!el) { el = document.createElement('div'); el.id = 'storyfx'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-live', 'polite'); document.body.appendChild(el); }
+      el.className = 'storyfx' + (tv ? ' tv' : '');
+      el.innerHTML = '<div class="s-in"><p class="s-kind">' + esc(t('story.h', { n: y.r })) + '</p><div class="s-lines"></div><p class="s-wait">' + esc(t('story.wait')) + '</p></div>';
+      void el.offsetWidth; el.classList.add('show');
+      yTimer = setTimeout(function () { if (!yStarted) storyEnd(key); }, 40000);   // 이야기가 끝내 오지 않으면 닫는다
+    }
+    if (y.wait || yStarted) return;
+    yStarted = true; clearTimeout(yTimer);
+    var lines = ((lang === 'en' ? y.en : y.ko) || y.ko || []).slice();
+    var rev = y.names && y.names.length ? t('story.rev', { names: list(y.names) }) : t('story.rev.none');
+    var box = el.querySelector('.s-lines'), wait = el.querySelector('.s-wait'), i = 0;
+    if (wait) wait.remove();
+    (function next() {
+      if (yKey !== key) return;
+      var last = i >= lines.length, text = last ? rev : lines[i++];
+      var p = document.createElement('p'); p.className = 's-line' + (last ? ' s-rev' : ''); p.textContent = text; box.appendChild(p);
+      void p.offsetWidth; p.classList.add('in');
+      if (last) sfx('reveal');
+      speak(text, last, function () {
+        if (!last) { setTimeout(next, 450); return; }
+        if (tv) setTimeout(function () { storyEnd(key); }, 3200);
+        else {
+          var hint = document.createElement('p'); hint.className = 's-close'; hint.textContent = t('story.close'); box.parentNode.appendChild(hint);
+          el.addEventListener('click', function close() { el.removeEventListener('click', close); storyEnd(key); });
+          setTimeout(function () { storyEnd(key); }, 9000);
+        }
+      });
+    })();
+  }
+  function storyEnd(key) {
+    if (yDone === key) return;
+    yDone = key; clearTimeout(yTimer);
+    try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) {}
+    var el = $('#storyfx'); if (el) el.classList.remove('show');
+    setTimeout(function () { yBusy = false; }, 500);
+  }
+  /* 대시보드에서만 소리 내어 읽는다. 읽을 수 없으면 글자 수에 맞춰 기다린다. */
+  function speak(text, last, done) {
+    var fired = false, fin = function () { if (fired) return; fired = true; done(); };
+    var read = 1100 + text.length * (lang === 'en' ? 55 : 95) + (last ? 600 : 0);
+    var synth = window.speechSynthesis;
+    if (!yTV || sndMuted || !sndUnlocked || !synth || typeof SpeechSynthesisUtterance === 'undefined') { setTimeout(fin, read); return; }
+    try {
+      var u = new SpeechSynthesisUtterance(text), want = lang === 'en' ? 'en' : 'ko';
+      var vs = synth.getVoices().filter(function (v) { return String(v.lang).toLowerCase().indexOf(want) === 0; });
+      if (vs.length) u.voice = vs.filter(function (v) { return /Google|Yuna|Siri|Neural|Natural/i.test(v.name); })[0] || vs[0];
+      u.lang = want === 'en' ? 'en-US' : 'ko-KR'; u.rate = last ? 0.82 : 0.9; u.pitch = 0.85;
+      u.onend = function () { setTimeout(fin, 150); }; u.onerror = function () { setTimeout(fin, read); };
+      synth.cancel(); synth.speak(u);
+      setTimeout(fin, read * 2 + 4000);          // 음성이 멈춰도 다음 줄로 넘어간다
+    } catch (e) { setTimeout(fin, read); }
+  }
+  try { if (window.speechSynthesis) speechSynthesis.getVoices(); } catch (e) {}
+
   window.M = {
-    deaths: deaths,
+    deaths: deaths, story: story,
     roleTag: roleTag, sfx: sfx, initSound: initSound, voteSound: voteSound,
     avatar: avatar, syncAvatars: syncAvatars, scene: scene, art: art,
     CFG: CFG, LS: LS, t: t, initLang: initLang, setLang: setLang, getLang: function () { return lang; },

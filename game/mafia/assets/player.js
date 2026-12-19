@@ -233,6 +233,7 @@
     S.booted = true; $('#boot').hidden = true;
     M.setPhase(s);
     M.scene(s);
+    M.story(s, false);
     M.deaths(s, S.me ? S.me.id : '', false);
     document.body.classList.toggle('im-dead', !!(S.me && s.status === 'playing' && !S.me.alive));
     M.syncAvatars(s, function () { $('#roster').__html = null; render(); });

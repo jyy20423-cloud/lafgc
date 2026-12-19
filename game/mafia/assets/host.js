@@ -3,7 +3,7 @@
   'use strict';
   var M = window.M, t = M.t, esc = M.esc, $ = M.$, LS = M.LS;
   var SPECIAL = ['mafia', 'police', 'doctor', 'vigilante', 'lover'];
-  var OPTS = ['reveal', 'mafiaKnow', 'allChat', 'autoPub', 'loverDie'];
+  var OPTS = ['reveal', 'mafiaKnow', 'allChat', 'story', 'autoPub', 'loverDie'];
   var H = { token: LS.get('host') || '', v: '', s: null, draft: {}, draftGame: -1, vc: {}, vpub: true, endOpen: false, optsOpen: false, busy: false };
 
   try { var d0 = JSON.parse(LS.get('draft') || 'null'); if (d0) { H.draft = d0.map || {}; H.draftGame = d0.game; } } catch (e) {}
@@ -247,7 +247,7 @@
       '<div class="setrow stack"><div class="lbl">' + esc(t('h.hint')) + '<small>' + esc(t('h.hint.note')) + '</small></div><div class="seg" role="group">' +
       ['off', 'alt', 'daily'].map(function (k) { return '<button type="button" data-act="hintmode" data-id="' + k + '" aria-pressed="' + (s.hint === k) + '">' + esc(t('h.hint.' + k)) + '</button>'; }).join('') + '</div></div>' +
       OPTS.map(function (k) {
-      return '<div class="setrow"><div class="lbl">' + esc(t('h.opt.' + k)) + '</div><label class="switch"><input type="checkbox" data-opt="' + k + '"' + (s.opts[k] ? ' checked' : '') + ' aria-label="' + esc(t('h.opt.' + k)) + '"><i></i></label></div>';
+      return '<div class="setrow"><div class="lbl">' + esc(t('h.opt.' + k)) + (k === 'story' ? '<small>' + esc(t(s.storyKey ? 'h.story.ai' : 'h.story.noai')) + '</small>' : '') + '</div><label class="switch"><input type="checkbox" data-opt="' + k + '"' + (s.opts[k] ? ' checked' : '') + ' aria-label="' + esc(t('h.opt.' + k)) + '"><i></i></label></div>';
     }).join('') + '</details>';
   }
 
@@ -256,7 +256,7 @@
     if (!s) return;
     $('#login').hidden = true; $('#console').hidden = false; $('#logout').hidden = false;
     M.setPhase(s);
-    M.scene(s); M.voteSound(s); M.deaths(s, '', false);
+    M.scene(s); M.voteSound(s); M.story(s, false); M.deaths(s, '', false);
     M.syncAvatars(s, function () { $('#c-players').__html = null; render(); });
     if (s.status !== 'playing') H.endOpen = false;
     if (H.lastStatus !== s.status) { H.lastStatus = s.status; H.optsOpen = s.status === 'lobby'; }   // 대기실에서는 옵션을 펼쳐 둔다
