@@ -168,14 +168,14 @@
     }
     function sync() {
       if (!tracks.length) return;
-      var ended = M.TVSTATE && M.TVSTATE.status === 'ended';
+      var ended = false;   // 게임이 끝난 화면에서도 계속 튼다
       if (on && unlocked && !ended && !started) play(idx);
       if (audio && (!on || ended) && !audio.paused && vol < 0.02) { audio.pause(); started = false; }
       if (audio && on && !ended && started && audio.paused && unlocked) { var p = audio.play(); if (p && p.catch) p.catch(function () {}); }
     }
     /* 이야기 낭독·사망 알림 중에는 소리를 낮추고, 켜고 끌 때는 서서히 바꾼다 */
     setInterval(function () {
-      var ended = M.TVSTATE && M.TVSTATE.status === 'ended';
+      var ended = false;   // 게임이 끝난 화면에서도 계속 튼다
       var want = (!on || ended) ? 0 : (M.busy() ? LOW_VOL : BASE_VOL);
       vol += Math.max(-0.03, Math.min(0.03, want - vol));
       if (audio) { try { audio.volume = Math.max(0, Math.min(1, vol)); } catch (e) {} }
