@@ -886,20 +886,20 @@ html,body{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%;text-size-adjus
 .fast .fday h3{font-size:16px;font-weight:800;margin:0 2px 8px;display:flex;align-items:center;gap:8px}
 .fast .fday h3 em{font-style:normal;font-size:11.5px;font-weight:800;color:#fff;background:var(--brand);padding:2px 8px;border-radius:99px}
 .fast .fday.past{opacity:.55}
-.fast .fslot{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:11px 12px;margin-bottom:8px}
+.fast .fslot{display:grid;grid-template-columns:1fr auto;align-items:center;gap:10px 10px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:8px}
 .fast .fslot.mine{border-color:var(--brand);background:var(--brandSoft)}
 .fast .fslot.empty{border-style:dashed}
-.fast .fl{flex:none;width:82px}
-.fast .fl b{display:block;font-size:15px;font-weight:800}
-.fast .fl span{display:block;font-size:11.5px;color:var(--mut);margin-top:1px;line-height:1.35;word-break:keep-all}
-.fast .fw{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:5px}
-.fast .fn{display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:700;background:var(--card2);padding:3px 9px 3px 3px;border-radius:99px}
+.fast .fl{grid-column:1;grid-row:1;display:flex;align-items:baseline;gap:8px;min-width:0;flex-wrap:wrap}
+.fast .fl b{font-size:16px;font-weight:800}
+.fast .fl span{font-size:13px;color:var(--mut);font-weight:600;word-break:keep-all}
+.fast .fslot .btn{grid-column:2;grid-row:1;flex:none}
+.fast .fw{grid-column:1 / -1;grid-row:2;display:flex;flex-wrap:wrap;gap:6px}
+.fast .fn{flex:none;min-width:auto;overflow:visible;text-overflow:clip;display:inline-flex;align-items:center;gap:7px;font-size:16px;font-weight:700;line-height:1.25;background:var(--card2);padding:4px 12px 4px 4px;border-radius:99px;white-space:nowrap;max-width:100%}
 .fast .fn.me{background:var(--brand);color:#fff}
-.fast .fn .av{width:22px;height:22px;border-radius:8px;font-size:9.5px}
+.fast .fn .av{width:28px;height:28px;border-radius:10px;font-size:11px;flex:none}
 .fast .fn button{border:0;background:none;color:inherit;padding:0 0 0 2px;display:grid;place-items:center;opacity:.6}
-.fast .fn button .i{width:13px;height:13px}
-.fast .none{font-size:13px;font-weight:700;color:#E8A400}
-.fast .fslot .btn{flex:none}
+.fast .fn button .i{width:15px;height:15px}
+.fast .none{font-size:14px;font-weight:700;color:#E8A400}
 /* 일정 달력 */
 .cal{padding:12px 12px 10px;margin-bottom:12px}
 .calh{display:flex;align-items:center;gap:4px;margin-bottom:6px}
