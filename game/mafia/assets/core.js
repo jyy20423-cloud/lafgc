@@ -62,11 +62,11 @@
       'night.protect': '오늘 밤 살릴 사람을 고르세요. 자신도 고를 수 있습니다.',
       'night.shoot': '처단할 사람을 고르세요. 기회는 게임 중 한 번뿐입니다.',
       'night.guess': '가장 수상한 사람을 골라 두세요. 게임에 영향은 없고, 모두가 화면을 누르게 해서 역할을 감춰 줍니다.',
-      'night.skip': '이번 밤은 쏘지 않기', 'night.inv.btn': '{name} 조사하기', 'night.inv.pick': '조사할 사람을 고르세요',
+      'night.inv.team': '경찰끼리 상의해서 조사할 한 사람을 고르세요. 모두 같은 사람을 고르면 바로 조사합니다. 밤이 끝날 때까지 갈리면 많이 고른 쪽(같으면 무작위)을 조사합니다.', 'night.protect.team': '의사끼리 상의해서 살릴 한 사람을 고르세요. 갈리면 많이 고른 쪽(같으면 무작위) 한 사람만 살립니다. 자신도 고를 수 있습니다.', 'night.inv.wait': '동료 경찰이 같은 사람을 고르면 조사 결과가 나옵니다.', 'night.skip': '이번 밤은 쏘지 않기', 'night.inv.btn': '{name} 조사하기', 'night.inv.pick': '조사할 사람을 고르세요',
       'night.saved': '선택했습니다. 밤이 끝나기 전까지 바꿀 수 있습니다.',
       'night.matepick': '{name}: {target}', 'night.matepick.none': '{name}: 고르는 중',
       'inv.h': '조사 기록', 'inv.yes': '{name} 님은 마피아입니다.', 'inv.no': '{name} 님은 마피아가 아닙니다.',
-      'chat.h': '비밀 대화', 'pub.h': '전체 대화', 'bgm.on': '배경음악 켜짐 (누르면 끔)', 'bgm.off': '배경음악 꺼짐 (누르면 켬)', 'bgm.tap': '화면을 한 번 누르면 배경음악이 시작됩니다', 'story.h': '{n}번째 밤의 이야기', 'story.wait': '지난밤의 일을 되짚고 있습니다…', 'story.rev': '희생자는 {names} 님입니다.', 'story.rev.none': '지난밤에는 아무도 죽지 않았습니다.', 'story.close': '화면을 누르면 닫힙니다', 'h.opt.story': '스토리 모드 (진행자 없는 모드)', 'h.story.ai': '밤이 지나면 AI(Gemini)가 추리소설풍 이야기를 쓰고 대시보드가 읽어 줍니다.', 'h.story.noai': '밤이 지나면 미리 써 둔 추리소설풍 이야기를 대시보드가 읽어 줍니다. 시트 설정의 "Gemini 키" 칸에 키를 넣으면 AI가 매번 새로 씁니다.', 'news.first.none': '첫날입니다. 아직 아무 일도 일어나지 않았습니다.', 'hint.h': '힌트', 'hint.when': '{n}번째 낮', 'hint.group': '{names} 중 마피아가 정확히 {n}명 있습니다.', 'hint.kill.same': '어젯밤 마피아들은 모두 같은 사람을 골랐습니다.', 'hint.kill.split': '어젯밤 마피아들의 선택이 서로 갈렸습니다.', 'hint.vote.same': '어제 낮 투표에서 마피아들은 모두 같은 곳에 투표했습니다.', 'hint.vote.split': '어제 낮 투표에서 마피아들의 표가 서로 갈렸습니다.', 'hint.votetop.yes': '어제 낮 투표에서 마피아는 가장 많은 표를 받은 사람에게 투표했습니다.', 'hint.votetop.no': '어제 낮 투표에서 마피아는 가장 많은 표를 받은 사람에게 투표하지 않았습니다.', 'h.hint': '마피아 힌트', 'h.hint.note': '아침마다 "세 사람 중 마피아가 정확히 1명" 같은 힌트를 모두에게 공개', 'h.hint.off': '없음', 'h.hint.daily': '매일', 'h.hint.alt': '이틀마다', 'pub.on': '모든 참가자에게 보입니다.', 'pub.night': '밤에는 전체 대화가 잠깁니다. 낮이 되면 다시 열립니다.', 'pub.dead': '사망자는 읽기만 할 수 있습니다.', 'comp.live': '남은 역할', 'comp.asof': '{r}번째 밤 기준 (다음 공개: {n}번째 밤)', 'h.comp': '남은 역할 공개', 'h.comp.note': '3판마다: 1·4·7번째 밤이 시작될 때의 인원만 공개', 'h.comp.off': '비공개', 'h.comp.every3': '3판마다', 'h.comp.on': '공개', 'h.opt.allChat': '전체 대화 (낮에만, 사망자는 읽기만)', 'chat.with': '같은 역할끼리만 보입니다. 상대: {names}', 'chat.none': '지금은 대화할 상대가 없습니다.', 'card.team': '같은 역할: {names}', 'chat.ph': '메시지', 'chat.send': '보내기', 'chat.empty': '아직 대화가 없습니다.',
+      'chat.h': '비밀 대화', 'pub.h': '전체 대화', 'will.h': '유언', 'will.of': '{name} 님의 유언', 'will.ask': '마지막으로 한 마디를 남길 수 있습니다. 한 번 보내면 고칠 수 없습니다.', 'will.ph': '100자 이내', 'will.send': '유언 남기기', 'will.skip': '남기지 않기', 'will.wait': '유언을 남겼습니다. 다음 밤이나 아침이 시작될 때 모두에게 공개됩니다.', 'will.out': '유언이 모두에게 공개되었습니다.', 'will.none': '유언을 남기지 않았습니다.', 'will.when.night': '{n}번째 밤', 'will.when.day': '{n}번째 낮', 'ghost.h': '관전 · 오늘 밤의 선택', 'ghost.h.day': '관전', 'ghost.h.day': '관전', 'ghost.note': '죽은 사람에게만 보입니다. 모든 참가자의 역할은 아래 목록에 표시됩니다.', 'ghost.none': '아직 아무도 고르지 않았습니다.', 'ghost.lock': '유언을 남기거나 건너뛰면 모든 역할이 공개됩니다.', 'ghost.k.kill': '죽일 사람', 'ghost.k.protect': '살릴 사람', 'ghost.k.inv': '조사', 'ghost.k.shoot': '저격', 'ghost.k.guess': '지목', 'ghost.skip': '선택 안 함', 'h.opt.nightLimit': '밤 제한 시간', 'h.opt.nightLimit.note': '진행자 없는 모드는 시간이 끝나면 그때까지 고른 것만 반영하고 아침으로', 'h.opt.deadSee': '죽은 사람에게 결과 공개 (모든 역할, 밤의 선택)', 'h.opt.lastWords': '유언 (죽은 사람이 한 마디, 다음 밤·아침에 공개)', 'bgm.on': '배경음악 켜짐 (누르면 끔)', 'bgm.off': '배경음악 꺼짐 (누르면 켬)', 'bgm.tap': '화면을 한 번 누르면 배경음악이 시작됩니다', 'story.h': '{n}번째 밤의 이야기', 'story.wait': '지난밤의 일을 되짚고 있습니다…', 'story.rev': '희생자는 {names} 님입니다.', 'story.rev.none': '지난밤에는 아무도 죽지 않았습니다.', 'story.close': '화면을 누르면 닫힙니다', 'h.opt.story': '스토리 모드 (진행자 없는 모드)', 'h.story.ai': '밤이 지나면 AI(Gemini)가 추리소설풍 이야기를 쓰고 대시보드가 읽어 줍니다.', 'h.story.noai': '밤이 지나면 미리 써 둔 추리소설풍 이야기를 대시보드가 읽어 줍니다. 시트 설정의 "Gemini 키" 칸에 키를 넣으면 AI가 매번 새로 씁니다.', 'news.first.none': '첫날입니다. 아직 아무 일도 일어나지 않았습니다.', 'hint.h': '힌트', 'hint.when': '{n}번째 낮', 'hint.group': '{names} 중 마피아가 정확히 {n}명 있습니다.', 'hint.kill.same': '어젯밤 마피아들은 모두 같은 사람을 골랐습니다.', 'hint.kill.split': '어젯밤 마피아들의 선택이 서로 갈렸습니다.', 'hint.vote.same': '어제 낮 투표에서 마피아들은 모두 같은 곳에 투표했습니다.', 'hint.vote.split': '어제 낮 투표에서 마피아들의 표가 서로 갈렸습니다.', 'hint.votetop.yes': '어제 낮 투표에서 마피아는 가장 많은 표를 받은 사람에게 투표했습니다.', 'hint.votetop.no': '어제 낮 투표에서 마피아는 가장 많은 표를 받은 사람에게 투표하지 않았습니다.', 'h.hint': '마피아 힌트', 'h.hint.note': '아침마다 "세 사람 중 마피아가 정확히 1명" 같은 힌트를 모두에게 공개', 'h.hint.off': '없음', 'h.hint.daily': '매일', 'h.hint.alt': '이틀마다', 'pub.on': '모든 참가자에게 보입니다.', 'pub.night': '밤에는 전체 대화가 잠깁니다. 낮이 되면 다시 열립니다.', 'pub.dead': '사망자는 읽기만 할 수 있습니다.', 'comp.live': '남은 역할', 'comp.asof': '{r}번째 밤 기준 (다음 공개: {n}번째 밤)', 'h.comp': '남은 역할 공개', 'h.comp.note': '3판마다: 1·4·7번째 밤이 시작될 때의 인원만 공개', 'h.comp.off': '비공개', 'h.comp.every3': '3판마다', 'h.comp.on': '공개', 'h.opt.allChat': '전체 대화 (낮에만, 사망자는 읽기만)', 'chat.with': '같은 역할끼리만 보입니다. 상대: {names}', 'chat.none': '지금은 대화할 상대가 없습니다.', 'card.team': '같은 역할: {names}', 'chat.ph': '메시지', 'chat.send': '보내기', 'chat.empty': '아직 대화가 없습니다.',
       'ready.night': '밤 끝내기에 동의', 'ready.day': '낮 끝내기에 동의', 'ready.on': '동의했습니다 (누르면 취소)',
       'ready.progress': '{t}명 중 {n}명 동의', 'ready.first.night': '먼저 밤의 선택을 해 주세요.', 'ready.first.day': '먼저 투표해 주세요.',
       'ready.wait': '기다리는 중: {names}',
@@ -162,11 +162,11 @@
       'night.protect': 'Choose who to save tonight. You may choose yourself.',
       'night.shoot': 'Choose who to take out. You only get one shot per game.',
       'night.guess': 'Pick who seems most suspicious. It doesn’t affect the game; it keeps everyone tapping so roles stay hidden.',
-      'night.skip': 'Hold fire tonight', 'night.inv.btn': 'Investigate {name}', 'night.inv.pick': 'Pick someone to investigate',
+      'night.inv.team': 'Agree with the other police on one person to investigate. If you all pick the same person, the check happens at once. If you still differ when the night ends, the majority (or a random tie-break) is checked.', 'night.protect.team': 'Agree with the other doctors on one person to save. If you differ, only the majority pick (or a random tie-break) is saved. You may choose yourself.', 'night.inv.wait': 'The result appears once the other police pick the same person.', 'night.skip': 'Hold fire tonight', 'night.inv.btn': 'Investigate {name}', 'night.inv.pick': 'Pick someone to investigate',
       'night.saved': 'Saved. You can change it until the night ends.',
       'night.matepick': '{name}: {target}', 'night.matepick.none': '{name}: choosing',
       'inv.h': 'Investigation log', 'inv.yes': '{name} is Mafia.', 'inv.no': '{name} is not Mafia.',
-      'chat.h': 'Private chat', 'pub.h': 'Everyone chat', 'bgm.on': 'Music on (tap to turn off)', 'bgm.off': 'Music off (tap to turn on)', 'bgm.tap': 'Tap the screen once to start the music', 'story.h': 'The story of night {n}', 'story.wait': 'Piecing together what happened last night…', 'story.rev': 'The victim is {names}.', 'story.rev.none': 'No one died last night.', 'story.close': 'Tap to close', 'h.opt.story': 'Story mode (hostless)', 'h.story.ai': 'After each night, AI (Gemini) writes a mystery-style story and the dashboard reads it aloud.', 'h.story.noai': 'After each night the dashboard reads a built-in mystery-style story. Put a key in the "Gemini 키" row of the settings sheet to have AI write a new one each time.', 'news.first.none': 'It is the first day. Nothing has happened yet.', 'hint.h': 'Hints', 'hint.when': 'Day {n}', 'hint.group': 'Exactly {n} of {names} is mafia.', 'hint.kill.same': 'Last night the mafia all picked the same person.', 'hint.kill.split': 'Last night the mafia disagreed on who to pick.', 'hint.vote.same': 'In yesterday\'s vote the mafia all voted the same way.', 'hint.vote.split': 'In yesterday\'s vote the mafia split their votes.', 'hint.votetop.yes': 'In yesterday\'s vote the mafia voted for the person with the most votes.', 'hint.votetop.no': 'In yesterday\'s vote the mafia did not vote for the person with the most votes.', 'h.hint': 'Mafia hints', 'h.hint.note': 'Each morning everyone sees a hint such as "exactly 1 of these three is mafia"', 'h.hint.off': 'Off', 'h.hint.daily': 'Daily', 'h.hint.alt': 'Every 2 days', 'pub.on': 'Everyone in the game can see this.', 'pub.night': 'Everyone chat is locked at night. It opens again in the day.', 'pub.dead': 'Players who are out can only read.', 'comp.live': 'Roles left', 'comp.asof': 'As of night {r} (next update: night {n})', 'h.comp': 'Show roles left', 'h.comp.note': 'Every 3: only the counts at the start of nights 1, 4, 7', 'h.comp.off': 'Hidden', 'h.comp.every3': 'Every 3', 'h.comp.on': 'Shown', 'h.opt.allChat': 'Everyone chat (day only, read-only when out)', 'chat.with': 'Only your own role can see this. With: {names}', 'chat.none': 'No one to chat with right now.', 'card.team': 'Same role: {names}', 'chat.ph': 'Message', 'chat.send': 'Send', 'chat.empty': 'No messages yet.',
+      'chat.h': 'Private chat', 'pub.h': 'Everyone chat', 'will.h': 'Last words', 'will.of': 'Last words of {name}', 'will.ask': 'You may leave one last message. It cannot be changed once sent.', 'will.ph': 'Up to 100 characters', 'will.send': 'Leave last words', 'will.skip': 'Leave nothing', 'will.wait': 'Your last words are saved. Everyone will see them when the next night or morning begins.', 'will.out': 'Your last words have been shown to everyone.', 'will.none': 'You left no last words.', 'will.when.night': 'Night {n}', 'will.when.day': 'Day {n}', 'ghost.h': 'Watching · tonight\'s picks', 'ghost.h.day': 'Watching', 'ghost.h.day': 'Watching', 'ghost.note': 'Only players who are out can see this. Everyone\'s role is shown in the list below.', 'ghost.none': 'No one has picked yet.', 'ghost.lock': 'Leave or skip your last words to see every role.', 'ghost.k.kill': 'To kill', 'ghost.k.protect': 'To save', 'ghost.k.inv': 'Investigate', 'ghost.k.shoot': 'Shoot', 'ghost.k.guess': 'Names', 'ghost.skip': 'No pick', 'h.opt.nightLimit': 'Night time limit', 'h.opt.nightLimit.note': 'Hostless mode moves on to morning when time runs out', 'h.opt.deadSee': 'Show results to players who are out (all roles, night picks)', 'h.opt.lastWords': 'Last words (one message, shown at the next night or morning)', 'bgm.on': 'Music on (tap to turn off)', 'bgm.off': 'Music off (tap to turn on)', 'bgm.tap': 'Tap the screen once to start the music', 'story.h': 'The story of night {n}', 'story.wait': 'Piecing together what happened last night…', 'story.rev': 'The victim is {names}.', 'story.rev.none': 'No one died last night.', 'story.close': 'Tap to close', 'h.opt.story': 'Story mode (hostless)', 'h.story.ai': 'After each night, AI (Gemini) writes a mystery-style story and the dashboard reads it aloud.', 'h.story.noai': 'After each night the dashboard reads a built-in mystery-style story. Put a key in the "Gemini 키" row of the settings sheet to have AI write a new one each time.', 'news.first.none': 'It is the first day. Nothing has happened yet.', 'hint.h': 'Hints', 'hint.when': 'Day {n}', 'hint.group': 'Exactly {n} of {names} is mafia.', 'hint.kill.same': 'Last night the mafia all picked the same person.', 'hint.kill.split': 'Last night the mafia disagreed on who to pick.', 'hint.vote.same': 'In yesterday\'s vote the mafia all voted the same way.', 'hint.vote.split': 'In yesterday\'s vote the mafia split their votes.', 'hint.votetop.yes': 'In yesterday\'s vote the mafia voted for the person with the most votes.', 'hint.votetop.no': 'In yesterday\'s vote the mafia did not vote for the person with the most votes.', 'h.hint': 'Mafia hints', 'h.hint.note': 'Each morning everyone sees a hint such as "exactly 1 of these three is mafia"', 'h.hint.off': 'Off', 'h.hint.daily': 'Daily', 'h.hint.alt': 'Every 2 days', 'pub.on': 'Everyone in the game can see this.', 'pub.night': 'Everyone chat is locked at night. It opens again in the day.', 'pub.dead': 'Players who are out can only read.', 'comp.live': 'Roles left', 'comp.asof': 'As of night {r} (next update: night {n})', 'h.comp': 'Show roles left', 'h.comp.note': 'Every 3: only the counts at the start of nights 1, 4, 7', 'h.comp.off': 'Hidden', 'h.comp.every3': 'Every 3', 'h.comp.on': 'Shown', 'h.opt.allChat': 'Everyone chat (day only, read-only when out)', 'chat.with': 'Only your own role can see this. With: {names}', 'chat.none': 'No one to chat with right now.', 'card.team': 'Same role: {names}', 'chat.ph': 'Message', 'chat.send': 'Send', 'chat.empty': 'No messages yet.',
       'ready.night': 'Agree to end the night', 'ready.day': 'Agree to end the day', 'ready.on': 'Agreed (tap to undo)',
       'ready.progress': '{n} of {t} agreed', 'ready.first.night': 'Make your night choice first.', 'ready.first.day': 'Vote first.',
       'ready.wait': 'Waiting for: {names}',
@@ -335,6 +335,40 @@
     if (!s.news) return '';
     var k = 'news.' + s.news.t;
     return s.news.dead.length ? t(k, { names: list(s.news.dead) }) : t(k + '.none');
+  }
+
+  /* ── 유언: 새로 공개된 유언을 전체화면으로 잠깐 보여 준다 (대시보드는 더 오래) ── */
+  var wInit = false, wGame = null, wSeen = 0, wQ = [], wBusy = false, wTV = false;
+  function wills(s, tv) {
+    var ws = s.wills || [], first = !wInit; wInit = true; wTV = !!tv;
+    if (wGame !== s.game) { wGame = s.game; wSeen = 0; wQ = []; }
+    var fresh = ws.filter(function (w) { return w.i > wSeen; });
+    if (!fresh.length) return;
+    wSeen = ws[ws.length - 1].i;
+    if (first || s.status !== 'playing') return;                 // 새로고침했을 때 지난 유언을 다시 띄우지 않는다
+    fresh.forEach(function (w) { wQ.push(w); });
+    setTimeout(willNext, 3200);                                  // 밤·아침 전환 장면이 지나간 뒤
+  }
+  function willNext() {
+    if (wBusy || !wQ.length) return;
+    if (yBusy || dBusy) { setTimeout(willNext, 600); return; }
+    wBusy = true;
+    var w = wQ.shift(), el = $('#willfx');
+    if (!el) { el = document.createElement('div'); el.id = 'willfx'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-live', 'polite'); document.body.appendChild(el); }
+    el.className = 'storyfx willfx' + (wTV ? ' tv' : '');
+    el.innerHTML = '<div class="s-in"><p class="s-kind">' + esc(t('will.of', { name: w.n })) + '</p><p class="s-line s-will">' + esc(w.t) + '</p></div>';
+    void el.offsetWidth; el.classList.add('show');
+    var p = el.querySelector('.s-will'); void p.offsetWidth; p.classList.add('in');
+    sfx('flip');
+    var done = false, close = function () { if (done) return; done = true; el.classList.remove('show'); setTimeout(function () { wBusy = false; willNext(); }, 600); };
+    el.onclick = close;
+    setTimeout(close, wTV ? 5000 + w.t.length * 70 : 4000 + w.t.length * 50);
+  }
+  function willList(s) {
+    var ws = s.wills; if (!ws || !ws.length) return '';
+    return '<section class="panel"><h2>' + esc(t('will.h')) + '</h2>' + ws.slice().reverse().map(function (w) {
+      return '<div class="hrow hintrow"><span class="meta">' + esc(w.n) + '<br>' + esc(t('will.when.' + (w.p === 'day' ? 'day' : 'night'), { n: w.r })) + '</span><span>' + esc(w.t) + '</span></div>';
+    }).join('') + '</section>';
   }
 
   /* ── 마피아 힌트 ── */
@@ -605,12 +639,12 @@
   try { if (window.speechSynthesis) speechSynthesis.getVoices(); } catch (e) {}
 
   window.M = {
-    deaths: deaths, story: story, busy: function () { return yBusy || dBusy; },
+    deaths: deaths, story: story, busy: function () { return yBusy || dBusy || wBusy; },
     roleTag: roleTag, sfx: sfx, initSound: initSound, voteSound: voteSound,
     avatar: avatar, syncAvatars: syncAvatars, scene: scene, art: art,
     CFG: CFG, LS: LS, t: t, initLang: initLang, setLang: setLang, getLang: function () { return lang; },
     api: api, errText: errText, poller: poller, $: $, esc: esc, patch: patch, toast: toast, nameOf: nameOf, list: list,
-    timerHTML: timerHTML, hintLatest: hintLatest, hintList: hintList,
+    timerHTML: timerHTML, wills: wills, willList: willList, hintLatest: hintLatest, hintList: hintList,
     icon: icon, ROLES: ROLES, setPhase: setPhase, taleOf: taleOf, newsOf: newsOf, voteChoices: voteChoices, voteBars: voteBars
   };
 })();

@@ -3,7 +3,7 @@
   'use strict';
   var M = window.M, t = M.t, esc = M.esc, $ = M.$, LS = M.LS;
   var SPECIAL = ['mafia', 'police', 'doctor', 'vigilante', 'lover'];
-  var OPTS = ['reveal', 'mafiaKnow', 'allChat', 'story', 'autoPub', 'loverDie'];
+  var OPTS = ['reveal', 'mafiaKnow', 'allChat', 'story', 'deadSee', 'lastWords', 'autoPub', 'loverDie'];
   var H = { token: LS.get('host') || '', v: '', s: null, draft: {}, draftGame: -1, vc: {}, vpub: true, endOpen: false, optsOpen: false, busy: false };
 
   try { var d0 = JSON.parse(LS.get('draft') || 'null'); if (d0) { H.draft = d0.map || {}; H.draftGame = d0.game; } } catch (e) {}
@@ -19,7 +19,7 @@
   function apply(r) {
     if (r.same) return;
     H.v = r.v; H.s = r.s;
-    Object.keys(cq).forEach(function (k) { if (k === 'dayLimit') H.s.dayLimit = cq[k]; else if (H.s.counts[k] != null) H.s.counts[k] = cq[k]; });
+    Object.keys(cq).forEach(function (k) { if (k === 'dayLimit' || k === 'nightLimit') H.s[k] = cq[k]; else if (H.s.counts[k] != null) H.s.counts[k] = cq[k]; });
     if (H.draftGame !== H.s.game) { H.draft = {}; H.draftGame = H.s.game; saveDraft(); }
     render();
   }
@@ -111,7 +111,7 @@
   function modeHTML(s) {
     if (s.status !== 'lobby') return '';
     var auto = s.mode === 'auto';
-    return '<section class="panel"><div class="setrow"><div class="lbl">' + esc(t('h.mode')) + '<small>' + esc(t(auto ? 'h.mode.auto.d' : 'h.mode.host.d')) + '</small></div>' +
+    return '<section class="panel"><div class="setrow stack"><div class="lbl">' + esc(t('h.mode')) + '<small>' + esc(t(auto ? 'h.mode.auto.d' : 'h.mode.host.d')) + '</small></div>' +
       '<div class="seg" role="group"><button type="button" data-act="mode" data-id="host" aria-pressed="' + (!auto) + '">' + esc(t('h.mode.host')) + '</button><button type="button" data-act="mode" data-id="auto" aria-pressed="' + auto + '">' + esc(t('h.mode.auto')) + '</button></div></div></section>';
   }
   function setupHTML(s) {
@@ -242,6 +242,8 @@
     return '<details class="panel" id="optsbox"' + (H.optsOpen ? ' open' : '') + '><summary>' + esc(t('h.opts')) + '</summary>' +
       '<div class="setrow"><div class="lbl">' + esc(t('h.opt.dayLimit')) + '<small>' + esc(t('h.opt.dayLimit.note')) + '</small></div>' +
       '<div class="stepper"><button type="button" data-act="tdec" aria-label="-"' + (!(s.dayLimit > 0) ? ' disabled' : '') + '>−</button><output style="min-width:3.4em">' + esc(s.dayLimit > 0 ? t('h.min', { n: s.dayLimit }) : t('h.nolimit')) + '</output><button type="button" data-act="tinc" aria-label="+"' + (s.dayLimit >= 60 ? ' disabled' : '') + '>+</button></div></div>' +
+      '<div class="setrow"><div class="lbl">' + esc(t('h.opt.nightLimit')) + '<small>' + esc(t('h.opt.nightLimit.note')) + '</small></div>' +
+      '<div class="stepper"><button type="button" data-act="ndec" aria-label="-"' + (!(s.nightLimit > 0) ? ' disabled' : '') + '>−</button><output style="min-width:3.4em">' + esc(s.nightLimit > 0 ? t('h.min', { n: s.nightLimit }) : t('h.nolimit')) + '</output><button type="button" data-act="ninc" aria-label="+"' + (s.nightLimit >= 30 ? ' disabled' : '') + '>+</button></div></div>' +
       '<div class="setrow stack"><div class="lbl">' + esc(t('h.comp')) + '<small>' + esc(t('h.comp.note')) + '</small></div><div class="seg" role="group">' +
       ['off', 'every3', 'on'].map(function (k) { return '<button type="button" data-act="comp" data-id="' + k + '" aria-pressed="' + (s.comp === k) + '">' + esc(t('h.comp.' + k)) + '</button>'; }).join('') + '</div></div>' +
       '<div class="setrow stack"><div class="lbl">' + esc(t('h.hint')) + '<small>' + esc(t('h.hint.note')) + '</small></div><div class="seg" role="group">' +
@@ -256,7 +258,7 @@
     if (!s) return;
     $('#login').hidden = true; $('#console').hidden = false; $('#logout').hidden = false;
     M.setPhase(s);
-    M.scene(s); M.voteSound(s); M.story(s, false); M.deaths(s, '', false);
+    M.scene(s); M.voteSound(s); M.story(s, false); M.deaths(s, '', false); M.wills(s, false);
     M.syncAvatars(s, function () { $('#c-players').__html = null; render(); });
     if (s.status !== 'playing') H.endOpen = false;
     if (H.lastStatus !== s.status) { H.lastStatus = s.status; H.optsOpen = s.status === 'lobby'; }   // 대기실에서는 옵션을 펼쳐 둔다
@@ -329,6 +331,9 @@
         queueCfg(id, val); break;
       case 'hintmode': if (s.hint !== id) { s.hint = id; render(); run('cfg', { key: 'hintMode', value: id }); } break;
       case 'comp': if (s.comp !== id) { s.comp = id; render(); run('cfg', { key: 'compMode', value: id }); } break;
+      case 'ninc': case 'ndec':
+        var nl = Math.max(0, Math.min(30, (s.nightLimit || 0) + (act === 'ninc' ? 1 : -1)));
+        s.nightLimit = nl; render(); queueCfg('nightLimit', nl); break;
       case 'tinc': case 'tdec':
         var lim = Math.max(0, Math.min(60, (s.dayLimit || 0) + (act === 'tinc' ? 1 : -1)));
         s.dayLimit = lim; render(); queueCfg('dayLimit', lim); break;

@@ -51,6 +51,7 @@ function route_(q) {
     case 'ready': return ready_(q);
     case 'chat': return chat_(q);
     case 'story': return story_();
+    case 'will': return will_(q);
     case 'avatar': return avatar_(q);
     case 'avatars': return avatars_(q);
     case 'hostLogin': return hostLogin_(q);
@@ -81,6 +82,9 @@ function newState_(old) {
   };
 }
 var ADDED_SETTINGS = {
+  nightLimit: ['밤 제한 시간 (분)', '0이면 제한 없음. 진행자 없는 모드에서는 시간이 끝나면 아직 고르지 않은 사람은 선택 없이 아침으로 넘어갑니다. 진행자 있는 모드에서는 남은 시간만 보여 줍니다.'],
+  deadSee: ['죽은 사람에게 결과 공개', 'TRUE면 죽은 사람은 모든 참가자의 역할과 밤마다 누가 누구를 골랐는지 볼 수 있습니다. 유언을 켠 경우에는 유언을 남기거나 건너뛴 뒤에 보입니다.'],
+  lastWords: ['유언', 'TRUE면 죽은 사람이 100자 이내의 유언을 한 번 남길 수 있습니다. 쓴 뒤 다음 밤(밤에 쓴 경우 다음 아침)이 시작될 때 모두에게 공개됩니다.'],
   story: ['스토리 모드', 'TRUE면 진행자 없는 모드에서 밤이 지날 때마다 추리소설풍 이야기를 들려주고 마지막에 희생자를 밝힙니다. 역할은 밝히지 않습니다.'],
   geminiKey: ['Gemini 키', 'Google AI Studio에서 만든 API 키를 붙여 넣으면 AI가 매번 새 이야기를 씁니다. 비워 두면 미리 써 둔 이야기를 씁니다. 이 키는 다른 사람에게 보여 주지 마세요.'],
   geminiModel: ['Gemini 모델', '비워 두면 쓸 수 있는 Flash 모델을 자동으로 고릅니다. 특정 모델을 쓰려면 이름을 적으세요.'],
@@ -106,9 +110,13 @@ function loadState_() {
 
 /** 진행자 없는 모드에서 낮이 자동으로 끝나야 하는 시각(ms). 없으면 0. */
 function autoDeadline_(st) {
-  return (st.status === 'playing' && st.mode === 'auto' && st.phase === 'day' && !st.intro && st.dayEnd) ? st.dayEnd : 0;
+  if (st.status !== 'playing' || st.mode !== 'auto' || st.intro) return 0;
+  return st.phase === 'day' ? (st.dayEnd || 0) : (st.nightEnd || 0);
 }
-function startDay_(st, cfg) { st.dayEnd = cfg.dayLimit > 0 ? Date.now() + cfg.dayLimit * 60000 : 0; }
+/** 지금 단계의 제한 시각(ms). 두 모드 공통, 화면 표시용. */
+function phaseEnd_(st) { return (st.status === 'playing' && !st.intro) ? ((st.phase === 'day' ? st.dayEnd : st.nightEnd) || 0) : 0; }
+function startNight_(st, cfg) { st.dayEnd = 0; st.nightEnd = cfg.nightLimit > 0 ? Date.now() + cfg.nightLimit * 60000 : 0; publishWills_(st); }
+function startDay_(st, cfg) { st.nightEnd = 0; st.dayEnd = cfg.dayLimit > 0 ? Date.now() + cfg.dayLimit * 60000 : 0; publishWills_(st); }
 /** 낮을 연다: 제한 시간, 힌트, (진행자 없는 모드) 자동 투표 */
 function beginDay_(st, cfg, killPicks) {
   startDay_(st, cfg);
@@ -133,7 +141,7 @@ function expireDay_(cfg) {
     withLock_(function () {
       var st = loadState_(), dl = autoDeadline_(st);
       if (!dl || Date.now() < dl) return;
-      var logs = [log_(st, '낮 제한 시간 종료')];
+      var logs = [log_(st, (st.phase === 'day' ? '낮' : '밤') + ' 제한 시간 종료')];
       advanceAuto_(st, cfg, logs);
       saveState_(st); syncSheets_(st); appendLogs_(logs);
     });
@@ -177,13 +185,16 @@ function refreshCfg_() {
       reveal: bool_(m.reveal, false), mafiaKnow: bool_(m.mafiaKnow, true), showComp: bool_(m.showComp, true),
       autoPub: bool_(m.autoPub, true), loverDie: bool_(m.loverDie, true)
     },
-    dayLimit: Math.min(60, int_(m.dayLimit))
+    dayLimit: Math.min(60, int_(m.dayLimit)),
+    nightLimit: Math.min(30, int_(m.nightLimit))
   };
   /* 남은 역할 공개: off(비공개) / on(공개) / every3(3판마다). 예전 시트에는 '역할 구성 공개' 체크만 있다 */
   var cm = String(m.compMode == null ? '' : m.compMode).trim();
   cfg.comp = /3|every/i.test(cm) ? 'every3' : (/비공개|off|숨/i.test(cm) ? 'off' : (cm ? 'on' : (cfg.opts.showComp ? 'on' : 'off')));
   /* 전체 대화: 시트에서 정한 적이 없으면 진행자 없는 모드는 켜짐, 진행자 있는 모드는 꺼짐 */
   cfg.opts.allChat = bool_(m.allChat, cfg.mode === 'auto');
+  cfg.opts.deadSee = bool_(m.deadSee, false);       // 죽은 사람에게 모든 역할과 밤의 선택을 보여 준다
+  cfg.opts.lastWords = bool_(m.lastWords, false);   // 죽은 사람이 유언 한 마디를 남긴다
   /* 스토리 모드(진행자 없는 모드): 밤이 지나면 추리소설풍 이야기를 들려주고 마지막에 희생자를 밝힌다 */
   cfg.opts.story = bool_(m.story, false);
   cfg.gk = String(m.geminiKey == null ? '' : m.geminiKey).trim();          // 화면으로는 절대 내려보내지 않는다
@@ -353,10 +364,11 @@ function publicView_(st, cfg) {
   if (st.status === 'playing' && cfg.comp !== 'off' && o.comp) o.compAt = cfg.comp === 'every3' ? { r: st.compSnap.r, next: st.compSnap.r + 3 } : { live: true };
   var hv = hintsView_(st); if (hv) o.hints = hv;
   var sv = storyView_(st); if (sv) o.story = sv;
+  var wv = willsView_(st); if (wv) o.wills = wv;
   if (cfg.gk && cfg.opts.story && (storyPending_(st) || preWanted_(st))) o.sgen = (st.game || 0) + ':' + st.round + ':' + st.phase;   // 화면이 story 요청을 한 번 보내라는 표시
   if (st.status === 'playing') {
     if (st.intro) o.intro = true;
-    if (st.phase === 'day' && !st.intro && st.dayEnd) { o.left = Math.max(0, st.dayEnd - Date.now()); o.limit = cfg.dayLimit; }
+    if (phaseEnd_(st)) { o.left = Math.max(0, phaseEnd_(st) - Date.now()); o.limit = st.phase === 'day' ? cfg.dayLimit : cfg.nightLimit; }
   }
   if ((mode === 'auto' || st.intro) && st.status === 'playing') {
     var alive = st.players.filter(function (p) { return p.alive; });
@@ -435,15 +447,19 @@ function privateView_(st, me, cfg) {
       o.canReady = canReady_(st, me);
       if (st.phase === 'night') {
         var kind = actKind_(st, me);
-        o.act = { kind: kind, targets: actTargets_(st, me, kind), pick: actPick_(st, me, kind), locked: kind === 'inv' && !!actPick_(st, me, kind) };
-        if (kind === 'kill') {
-          o.act.picks = st.players.filter(function (p) { return p.alive && p.role === 'mafia' && p.id !== me.id; })
-            .map(function (p) { return { n: p.name, g: (st.night.kill || {})[p.id] || '' }; });
+        o.act = { kind: kind, targets: actTargets_(st, me, kind), pick: actPick_(st, me, kind), locked: kind === 'inv' && !!st.night.invDone };
+        if (kind === 'kill' || kind === 'inv' || kind === 'protect') {
+          /* 같은 역할의 동료가 지금 누구를 골랐는지 (서로 상의해서 한 사람으로 맞추도록) */
+          o.act.picks = st.players.filter(function (p) { return p.alive && p.role === me.role && p.id !== me.id; })
+            .map(function (p) { return { n: p.name, g: (st.night[kind] || {})[p.id] || '' }; });
+          if (kind !== 'kill' && o.act.picks.length) o.act.team = true;
         }
       }
     }
   }
   if (st.status === 'playing' && st.intro && me.alive) { o.ready = !!st.ready[me.id]; o.canReady = true; }
+  if (cfg.opts.lastWords && st.status === 'playing' && !pubAlive_(st, me)) o.will = me.lw == null ? { can: true } : { sent: true, t: me.lw, out: !!me.lwAt };
+  var gv = ghostView_(st, me, cfg); if (gv) o.ghost = gv;
   if (cfg.opts.allChat) {
     o.pub = (st.pub || []).map(function (c) { var w = byId_(st, c.b); return { i: c.i, n: w ? w.name : '?', t: c.t, me: c.b === me.id }; });
     o.canPub = canPub_(st, me);
@@ -465,9 +481,9 @@ function hostView_(st, cfg) {
       };
     }),
     counts: cfg.counts, opts: cfg.opts, cfgMode: cfg.mode, vote: voteView_(st, true), news: news_(st),
-    dayLimit: cfg.dayLimit, comp: cfg.comp, storyKey: !!cfg.gk, story: storyView_(st), hint: cfg.hint, hints: hintsView_(st), intro: st.status === 'playing' && !!st.intro
+    dayLimit: cfg.dayLimit, nightLimit: cfg.nightLimit, wills: willsView_(st), comp: cfg.comp, storyKey: !!cfg.gk, story: storyView_(st), hint: cfg.hint, hints: hintsView_(st), intro: st.status === 'playing' && !!st.intro
   };
-  if (st.status === 'playing' && st.phase === 'day' && !st.intro && st.dayEnd) o.left = Math.max(0, st.dayEnd - Date.now());
+  if (phaseEnd_(st)) o.left = Math.max(0, phaseEnd_(st) - Date.now());
   return o;
 }
 
@@ -600,9 +616,11 @@ function act_(q) {
     } else {
       if (actTargets_(st, me, kind).indexOf(tg) < 0) throw fail_('BAD_CHOICE');
       if (kind === 'inv') {
-        if (N.inv[me.id]) throw fail_('LOCKED');
+        /* 경찰이 여럿이어도 하룻밤에 한 사람만 조사한다. 모두 같은 사람을 고르는 순간 바로 조사하고, 끝까지 갈리면 밤이 끝날 때 정한다. */
+        if (N.invDone) throw fail_('LOCKED');
         N.inv[me.id] = tg;
-        st.inv.push({ b: me.id, g: tg, r: st.round, m: byId_(st, tg).role === 'mafia' });
+        var pol = st.players.filter(function (p) { return p.alive && p.role === 'police'; });
+        if (pol.every(function (p) { return N.inv[p.id] === tg; })) investigate_(st, tg);
       } else {
         N[kind][me.id] = tg;
       }
@@ -684,8 +702,23 @@ function die_(st, p, cfg, list) {
   }
 }
 
+/** 한 팀(같은 역할의 살아 있는 사람들)이 고른 것 가운데 가장 많이 고른 하나. 같으면 무작위. 아무도 안 골랐으면 ''. */
+function teamPick_(st, role, picks) {
+  var tally = {}, best = 0, tops = [];
+  st.players.forEach(function (p) { var g = picks[p.id]; if (p.alive && p.role === role && g && g !== 'skip') tally[g] = (tally[g] || 0) + 1; });
+  Object.keys(tally).forEach(function (k) { if (tally[k] > best) { best = tally[k]; tops = [k]; } else if (tally[k] === best) tops.push(k); });
+  return tops.length ? tops[Math.floor(Math.random() * tops.length)] : '';
+}
+/** 오늘 밤의 조사 한 건. 결과는 살아 있는 경찰 모두의 기록에 남는다. */
+function investigate_(st, tg) {
+  var t = byId_(st, tg); if (!t) return;
+  st.night.invDone = tg;
+  st.players.forEach(function (p) { if (p.alive && p.role === 'police') st.inv.push({ b: p.id, g: tg, r: st.round, m: t.role === 'mafia' }); });
+}
+
 function resolveNight_(st, cfg) {
   var N = st.night || newNight_(), tally = {}, best = 0, tops = [], targets = [], prot = {}, dead = [];
+  if (!N.invDone) { var it = teamPick_(st, 'police', N.inv || {}); if (it) investigate_(st, it); }   // 경찰끼리 끝까지 갈렸으면 여기서 한 사람으로
   st.players.forEach(function (p) {
     var g = N.kill[p.id];
     if (p.alive && p.role === 'mafia' && g) tally[g] = (tally[g] || 0) + 1;
@@ -698,12 +731,53 @@ function resolveNight_(st, cfg) {
     var s = N.shoot[p.id];
     if (p.alive && p.role === 'vigilante' && s && s !== 'skip' && !st.shot[p.id]) { st.shot[p.id] = 1; targets.push(s); }
   });
-  st.players.forEach(function (p) {
-    var g = N.protect[p.id];
-    if (p.alive && p.role === 'doctor' && g) prot[g] = 1;
-  });
+  var saved = teamPick_(st, 'doctor', N.protect || {});                    // 의사가 여럿이어도 한 사람만 살린다
+  if (saved) prot[saved] = 1;
   targets.forEach(function (id) { if (!prot[id]) die_(st, byId_(st, id), cfg, dead); });
   return dead;
+}
+
+/* ───────────── 유언 · 죽은 사람의 관전 ───────────── */
+
+/** 낮이나 밤이 새로 시작될 때, 그 전에 써 둔 유언을 모두에게 공개한다. */
+function publishWills_(st) {
+  st.players.forEach(function (p) {
+    if (!p.alive && p.lw && !p.lwAt) { st.willSeq = (st.willSeq || 0) + 1; p.lwAt = st.willSeq; p.lwR = st.round; p.lwP = st.phase; }
+  });
+}
+function willsView_(st) {
+  if (st.status === 'lobby') return null;
+  var w = st.players.filter(function (p) { return p.lwAt; }).sort(function (a, b) { return a.lwAt - b.lwAt; })
+    .map(function (p) { return { i: p.lwAt, id: p.id, n: p.name, t: p.lw, r: p.lwR, p: p.lwP }; });
+  return w.length ? w : null;
+}
+/** 유언을 남기거나(text) 건너뛴다(빈 글). 공개적으로 죽은 뒤 한 번만. */
+function will_(q) {
+  var cfg = readCfg_();
+  return withLock_(function () {
+    var st = loadState_(), me = findPlayer_(st, q.pid, q.key);
+    if (!me) throw fail_('NO_PLAYER');
+    if (!cfg.opts.lastWords || st.status !== 'playing' || pubAlive_(st, me) || me.lw != null) throw fail_('NO_WILL');
+    me.lw = String(q.text == null ? '' : q.text).replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 100);
+    saveState_(st);
+    return pollResult_(st, me, cfg);
+  });
+}
+/** 죽은 사람에게만 보이는 것: 모든 역할과 오늘 밤의 선택 */
+function ghostView_(st, me, cfg) {
+  if (!cfg.opts.deadSee || st.status !== 'playing' || pubAlive_(st, me)) return null;
+  if (cfg.opts.lastWords && me.lw == null) return null;                 // 유언을 먼저 남기거나 건너뛴 뒤에
+  var g = { roles: {} }, nm = function (id) { var p = byId_(st, id); return p ? p.name : (id === 'skip' ? '' : '?'); };
+  st.players.forEach(function (p) { g.roles[p.id] = p.role; });
+  if (st.mode === 'auto' && st.phase === 'night' && !st.intro) {
+    var N = st.night || newNight_(), acts = [];
+    [['kill', 'kill'], ['protect', 'protect'], ['inv', 'inv'], ['shoot', 'shoot'], ['guess', 'guess']].forEach(function (kv) {
+      var m = N[kv[0]] || {};
+      Object.keys(m).forEach(function (id) { var a = byId_(st, id); if (a) acts.push({ n: a.name, role: a.role, k: kv[1], t: nm(m[id]), skip: m[id] === 'skip' }); });
+    });
+    g.acts = acts;
+  }
+  return g;
 }
 
 /* ───────────── 스토리 모드 ───────────── */
@@ -956,7 +1030,7 @@ function advanceAuto_(st, cfg, logs) {
       st.pre = null; }
     else st.story = null;
     logs.push(log_(st, dead.length ? '밤사이 사망: ' + names_(dead) : '밤사이 사망자 없음'));
-    st.phase = 'day'; st.ready = {}; st.dayEnd = 0;
+    st.phase = 'day'; st.ready = {}; st.dayEnd = 0; st.nightEnd = 0;
     if (!winCheck_(st, logs)) {
       beginDay_(st, cfg, kp);
     }
@@ -966,7 +1040,7 @@ function advanceAuto_(st, cfg, logs) {
     if (vt) { appendVotes_(st, vt); }
     logs.push(log_(st, dead.length ? '투표로 처형: ' + names_(dead) : '투표 결과 처형 없음'));
     st.ready = {}; st.dayEnd = 0;
-    if (!winCheck_(st, logs)) { st.round++; st.phase = 'night'; st.night = newNight_(); snapComp_(st); st.preWant = !!(cfg.opts.story && cfg.gk); st.pre = null; }
+    if (!winCheck_(st, logs)) { st.round++; st.phase = 'night'; st.night = newNight_(); snapComp_(st); st.preWant = !!(cfg.opts.story && cfg.gk); st.pre = null; startNight_(st, cfg); }
   }
 }
 
@@ -1047,11 +1121,13 @@ function hostOp_(q) {
       writeSetting_('compMode', val === 'every3' ? '3판마다' : (val === 'off' ? '비공개' : '공개'));
     } else if (key === 'hintMode') {
       writeSetting_('hintMode', val === 'daily' ? '매일' : (val === 'alt' ? '이틀마다' : '없음'));
-    } else if (key === 'allChat' || key === 'story') {
+    } else if (key === 'allChat' || key === 'story' || key === 'deadSee' || key === 'lastWords') {
       writeSetting_(key, !!val);
       if (key === 'story') { ensureSettingRow_('geminiKey'); ensureSettingRow_('geminiModel'); }   // 키를 넣을 칸을 미리 만들어 둔다
     } else if (key === 'dayLimit') {
       writeSetting_('dayLimit', Math.min(60, int_(val)));
+    } else if (key === 'nightLimit') {
+      writeSetting_('nightLimit', Math.min(30, int_(val)));
     } else if (key === 'mode') {
       writeSetting_('mode', val === 'auto' ? '진행자 없음' : '진행자 있음');
     } else throw fail_('NO_SETTING');
@@ -1097,7 +1173,7 @@ function hostOp_(q) {
           if (mc < 1 || mc * 2 >= st.players.length) throw fail_('BALANCE');
         }
         st.status = 'playing'; st.round = 1; st.phase = 'night'; st.winner = ''; st.vote = null;
-        st.intro = true; st.first = false; st.story = null; st.dayEnd = 0; st.pub = []; st.hints = []; st.lastVote = null; st.compSnap = null; snapComp_(st);
+        st.intro = true; st.first = false; st.nightEnd = 0; st.willSeq = 0; st.story = null; st.dayEnd = 0; st.pub = []; st.hints = []; st.lastVote = null; st.compSnap = null; snapComp_(st);
         st.game = (st.game || 0) + 1;
         st.night = newNight_(); st.ready = {}; st.inv = []; st.shot = {}; st.chat = []; st.chatSeq = 0;
         logs.push(log_(st, '게임 시작 (' + (st.mode === 'auto' ? '진행자 없음' : '진행자 있음') + ', ' + st.players.length + '명)'));
@@ -1112,6 +1188,7 @@ function hostOp_(q) {
           if (!x || x.alive === alive) return;
           x.alive = alive; x.dr = alive ? 0 : st.round; x.dp = alive ? '' : st.phase;
           if (!alive) delete st.ready[x.id];
+          if (alive) { delete x.lw; delete x.lwAt; delete x.lwR; delete x.lwP; }
           logs.push(log_(st, (alive ? '되살림: ' : '사망: ') + x.name));
         });
         if (st.mode === 'auto') { if (!winCheck_(st, logs) && allReady_(st)) advanceAuto_(st, cfg, logs); }
@@ -1121,14 +1198,14 @@ function hostOp_(q) {
         if (st.status !== 'playing') throw fail_('STATE');
         if (st.mode === 'auto') { advanceAuto_(st, cfg, logs); sync = true; break; }
         if (st.intro) { endIntro_(st, cfg, logs); break; }
-        if (st.phase === 'night') { st.phase = 'day'; beginDay_(st, cfg, null); } else { st.round++; st.phase = 'night'; st.dayEnd = 0; snapComp_(st); }
+        if (st.phase === 'night') { st.phase = 'day'; beginDay_(st, cfg, null); } else { st.round++; st.phase = 'night'; snapComp_(st); startNight_(st, cfg); }
         if (st.vote && !st.vote.open) st.vote = null;
         logs.push(log_(st, st.round + '번째 ' + PHASE_KO[st.phase] + ' 시작'));
         break;
 
       case 'prev':
         if (st.status !== 'playing' || st.mode === 'auto' || st.intro) throw fail_('STATE');
-        if (st.phase === 'day') { st.phase = 'night'; st.dayEnd = 0; }
+        if (st.phase === 'day') { st.phase = 'night'; startNight_(st, cfg); }
         else if (st.round > 1) { st.round--; st.phase = 'day'; startDay_(st, cfg); }
         break;
 
@@ -1167,7 +1244,7 @@ function hostOp_(q) {
       case 'newGame':
         st.status = 'lobby'; st.round = 0; st.phase = 'night'; st.winner = ''; st.vote = null;
         st.night = newNight_(); st.ready = {}; st.inv = []; st.shot = {}; st.chat = [];
-        st.players.forEach(function (x) { x.role = ''; x.pair = 0; x.alive = true; x.dr = 0; x.dp = ''; });
+        st.players.forEach(function (x) { x.role = ''; x.pair = 0; x.alive = true; x.dr = 0; x.dp = ''; delete x.lw; delete x.lwAt; delete x.lwR; delete x.lwP; });
         sync = true; break;
 
       case 'resetAll':
@@ -1209,7 +1286,7 @@ function randomRoles_(st, cfg) {
   shuffle_(bag);
   var lv = 0;
   st.players.forEach(function (p, i) {
-    p.role = bag[i]; p.pair = 0; p.alive = true; p.dr = 0; p.dp = '';
+    p.role = bag[i]; p.pair = 0; p.alive = true; p.dr = 0; p.dp = ''; delete p.lw; delete p.lwAt; delete p.lwR; delete p.lwP;
     if (p.role === 'lover') { p.pair = Math.floor(lv / 2) + 1; lv++; }
   });
 }
@@ -1220,7 +1297,7 @@ function manualRoles_(st, roles) {
     var r = roles[p.id] || {};
     p.role = ALL_ROLES.indexOf(r.role) >= 0 ? r.role : 'citizen';
     p.pair = p.role === 'lover' ? Math.max(1, int_(r.pair)) : 0;
-    p.alive = true; p.dr = 0; p.dp = '';
+    p.alive = true; p.dr = 0; p.dp = ''; delete p.lw; delete p.lwAt; delete p.lwR; delete p.lwP;
     if (p.pair) pairs[p.pair] = (pairs[p.pair] || 0) + 1;
   });
   Object.keys(pairs).forEach(function (k) { if (pairs[k] !== 2) throw fail_('PAIR'); });

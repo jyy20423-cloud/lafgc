@@ -124,6 +124,7 @@
     M.TVSTATE = s;
     M.story(s, true);
     M.deaths(s, '', true);
+    M.wills(s, true);
     M.patch($('#t-left'), leftHTML(s));
     M.patch($('#t-right'), rightHTML(s));
     M.patch($('#t-foot'), footHTML(s));

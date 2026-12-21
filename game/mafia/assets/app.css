@@ -547,3 +547,19 @@ body[data-phase="day"] .hintline { background: #fff; border-color: var(--line); 
 .storyfx.tv .s-rev { font-size: 3.1em; margin-top: .55em; padding-top: .5em; }
 .storyfx { align-content: center; justify-content: center; }
 .storyfx .s-in { align-self: center; justify-self: center; margin: auto; }
+
+/* 유언 · 관전 */
+.willbox textarea.input { width: 100%; min-height: 92px; padding: 12px 14px; line-height: 1.5; resize: none; font: inherit; font-size: 17px; }
+.willbox .row2 { display: flex; gap: 10px; margin-top: 12px; }
+.willbox .row2 .btn { flex: 1; }
+.willtext { font-family: var(--font-tale); font-size: 19px; line-height: 1.6; margin: 4px 0 10px; word-break: keep-all; }
+.ghostbox .hrow { gap: 10px; flex-wrap: wrap; }
+.ghostbox .hrow b { font-weight: 700; }
+.storyfx.willfx .s-will { font-size: 26px; font-weight: 600; color: #fff; }
+.storyfx.willfx .s-will::before { content: "\201C"; } .storyfx.willfx .s-will::after { content: "\201D"; }
+.storyfx.willfx.tv .s-will { font-size: 3.2em; line-height: 1.5; }
+.storyfx.willfx .s-in { text-align: center; }
+/* 참가자 목록의 역할 표시(죽은 사람의 관전·게임 종료): 칸이 좁아도 잘리지 않게 */
+.roster li .nm { flex: 1 1 0; min-width: 2.2em; }
+.roster .rtag { flex: none; font-size: 12.5px; padding: 2px 9px 2px 2px; gap: 5px; }
+.roster .rtag i { width: 22px; height: 22px; }

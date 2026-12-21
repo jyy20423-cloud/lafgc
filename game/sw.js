@@ -1,5 +1,5 @@
 /* LIFT game — app shell cache. 화면 파일은 항상 새 것을 먼저 받고, 끊겼을 때만 저장본을 씁니다. */
-var CACHE = 'lift-game-v30';
+var CACHE = 'lift-game-v31';
 var HEAVY = /\/(fonts|art|sfx|icons|music)\//;
 
 self.addEventListener('install', function () { self.skipWaiting(); });

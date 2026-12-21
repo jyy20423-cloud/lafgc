@@ -109,8 +109,8 @@
   function nightHTML(s) {
     var me = S.me, a = me.act, html = '';
     if (a && s.status === 'playing' && s.phase === 'night') {
-      var sel = a.kind === 'inv' ? (a.pick || S.nsel) : a.pick;
-      html += '<section class="panel"><h2>' + esc(t('night.h')) + '</h2><p class="hint">' + esc(t('night.' + a.kind)) + '</p><div class="opts" role="radiogroup">';
+      var sel = (a.kind === 'inv' && !a.team) ? (a.pick || S.nsel) : a.pick;
+      html += '<section class="panel"><h2>' + esc(t('night.h')) + '</h2><p class="hint">' + esc(t('night.' + a.kind + (a.team ? '.team' : ''))) + '</p><div class="opts" role="radiogroup">';
       html += a.targets.map(function (id) { return optRow('night', id, M.nameOf(s, id), sel === id, a.locked, '', id === me.id ? t('me') : ''); }).join('');
       if (a.kind === 'shoot') html += optRow('night', 'skip', t('night.skip'), sel === 'skip', false, 'plain');
       html += '</div>';
@@ -118,6 +118,8 @@
         if (a.locked) {
           var last = (me.inv || []).filter(function (x) { return x.r === s.round; }).pop();
           if (last) html += '<p class="result-line ' + (last.m ? 'bad' : 'ok') + '">' + esc(t(last.m ? 'inv.yes' : 'inv.no', { name: last.n })) + '</p>';
+        } else if (a.team) {
+          if (a.pick) html += '<p class="progress">' + esc(t('night.inv.wait')) + '</p>';
         } else {
           html += '<div class="after-opts"><button type="button" class="btn" data-act="inv"' + (S.nsel ? '' : ' disabled') + '>' +
             esc(S.nsel ? t('night.inv.btn', { name: M.nameOf(s, S.nsel) }) : t('night.inv.pick')) + '</button></div>';
@@ -125,7 +127,7 @@
       } else if (a.pick) {
         html += '<p class="progress">' + esc(t('night.saved')) + '</p>';
       }
-      if (a.kind === 'kill' && a.picks && a.picks.length) {
+      if (a.picks && a.picks.length) {
         html += '<p class="picks">' + a.picks.map(function (p) {
           return esc(p.g ? t('night.matepick', { name: p.n, target: M.nameOf(s, p.g) }) : t('night.matepick.none', { name: p.n }));
         }).join('<br>') + '</p>';
@@ -189,16 +191,37 @@
   function rosterHTML(s) {
     var me = S.me, alive = s.players.filter(function (p) { return p.alive; }), dead = s.players.filter(function (p) { return !p.alive; });
     var count = s.status === 'lobby' ? t('players.count', { n: s.players.length }) : t('players.alive', { a: alive.length, d: dead.length });
+    var gr = (me && me.ghost && me.ghost.roles) || {};       // 죽은 사람에게만: 모든 역할
     var li = alive.concat(dead).map(function (p) {
       var st = '', fresh = !seen[p.id]; seen[p.id] = 1;
       var deadtag = p.alive ? '' : '<span class="deadtag">' + esc(t('dead.badge')) + '</span>';
       if (!p.alive && p.dr) st = t('died.' + p.dp, { n: p.dr });
       else if (me && p.id === me.id) st = t('me');
       return '<li class="' + (p.alive ? '' : 'dead') + (me && p.id === me.id ? ' me' : '') + (fresh && S.rostered ? ' new' : '') + '">' + M.avatar(p) + '<span class="nm">' + esc(p.name) + '</span>' +
-        (p.role ? M.roleTag(p.role) : '') + deadtag +
+        ((p.role || gr[p.id]) ? M.roleTag(p.role || gr[p.id]) : '') + deadtag +
         (st ? '<span class="st">' + esc(st) + '</span>' : '') + '</li>';
     }).join('');
     return '<section class="sect"><h2>' + esc(t('players.h')) + '<span>' + esc(count) + '</span></h2>' + compHTML(s) + '<ul class="roster">' + li + '</ul></section>';
+  }
+
+  /* 유언: 죽은 뒤 한 번만 */
+  function willHTML(s) {
+    var w = S.me && S.me.will; if (!w || s.status !== 'playing') return '';
+    if (w.can) return '<section class="panel willbox"><h2>' + esc(t('will.h')) + '</h2><p class="hint">' + esc(t('will.ask')) + '</p>' +
+      '<textarea class="input" id="willin" maxlength="100" rows="3" placeholder="' + esc(t('will.ph')) + '">' + esc(S.willDraft || '') + '</textarea>' +
+      '<div class="row2"><button type="button" class="btn ghost" data-act="willskip">' + esc(t('will.skip')) + '</button><button type="button" class="btn" data-act="willsend">' + esc(t('will.send')) + '</button></div></section>';
+    return '<section class="panel willbox"><h2>' + esc(t('will.h')) + '</h2>' + (w.t ? '<p class="willtext">' + esc(w.t) + '</p>' : '') +
+      '<p class="hint">' + esc(t(!w.t ? 'will.none' : (w.out ? 'will.out' : 'will.wait'))) + '</p></section>';
+  }
+  /* 죽은 사람의 관전 화면: 오늘 밤 누가 누구를 골랐는지 */
+  function ghostHTML(s) {
+    var me = S.me; if (!me || s.status !== 'playing') return '';
+    if (!me.ghost) return '';
+    var g = me.ghost, body = '';
+    if (g.acts) body = g.acts.length ? g.acts.map(function (a) {
+      return '<div class="hrow"><span>' + M.roleTag(a.role) + ' <b>' + esc(a.n) + '</b></span><span class="meta">' + esc(t('ghost.k.' + a.k)) + ' → ' + esc(a.skip ? t('ghost.skip') : a.t) + '</span></div>';
+    }).join('') : '<p class="hint">' + esc(t('ghost.none')) + '</p>';
+    return '<section class="panel ghostbox"><h2>' + esc(t(g.acts ? 'ghost.h' : 'ghost.h.day')) + '</h2><p class="hint">' + esc(t('ghost.note')) + '</p>' + body + '</section>';
   }
 
   function dockHTML(s) {
@@ -251,7 +274,12 @@
     M.patch($('#hero'), heroHTML(s));
     if (M.patch($('#role'), roleHTML(s))) { bindCard(); var rc = $('#rolecard'); if (rc && S.dealt !== s.game) { S.dealt = s.game; rc.classList.add('deal'); } }
     M.patch($('#night'), nightHTML(s));
+    var wi = $('#willin'); if (wi) S.willDraft = wi.value;            // 화면이 다시 그려져도 쓰던 글을 지키고
+    if (!(wi && document.activeElement === wi)) M.patch($('#will'), willHTML(s));   // 쓰는 중에는 입력 칸을 건드리지 않는다
+    M.patch($('#ghost'), ghostHTML(s));
     M.patch($('#hints'), M.hintList(s));
+    M.patch($('#wills'), M.willList(s));
+    M.wills(s, false);
     M.patch($('#vote'), voteHTML(s));
     // 비밀 대화: 역할이 드러나지 않도록 모두에게 같은 모양으로 보이고, 기본은 닫혀 있다
     var inGame = s.status === 'playing';
@@ -316,8 +344,15 @@
     if (act === 'pick') { S.sel = id; S.selVote = s.vote ? s.vote.id : 0; render(); }
     else if (act === 'cast') { if (S.sel) { var ch = S.sel; me.vote = ch; S.sel = ''; render(); send('vote', { choice: ch }).catch(function () {}); } }
     else if (act === 'night') {
-      if (me.act && me.act.kind === 'inv') { S.nsel = id; render(); }
+      if (me.act && me.act.kind === 'inv' && !me.act.team) { S.nsel = id; render(); }
       else { if (me.act) { me.act.pick = id; me.canReady = true; render(); } send('act', { target: id }).catch(function () {}); }
+    }
+    else if (act === 'willsend' || act === 'willskip') {
+      var wi = $('#willin'), text = act === 'willsend' ? (wi ? wi.value.trim() : '') : '';
+      if (act === 'willsend' && !text) { if (wi) wi.focus(); return; }
+      if (wi) wi.blur();
+      S.willDraft = ''; me.will = { sent: true, t: text, out: false }; render();      // 누른 즉시 반영
+      send('will', { text: text }).catch(function () {});
     }
     else if (act === 'inv') { if (S.nsel) { b.disabled = true; b.classList.add('wait'); send('act', { target: S.nsel }).catch(function () {}); } }
     else if (act === 'ready') {
