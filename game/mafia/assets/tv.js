@@ -104,7 +104,9 @@
       if (c.citizen < 0) parts.push('<span class="warn">' + esc(t('comp.short', { n: -c.citizen })) + '</span>');
     }
     var cap = (c && s.compAt && parts.length) ? '<span class="cap">' + esc(s.compAt.live ? t('comp.live') : t('comp.asof', { r: s.compAt.r, n: s.compAt.next })) + '</span>' : '';
-    return '<div class="comp">' + cap + parts.join('') + '</div><span></span>';
+    /* 공개된 유언은 대시보드 아래쪽에 계속 남긴다 (최근 2개) */
+    var ws = (s.wills || []).slice(-2).map(function (w) { return '<p><b>' + esc(w.n) + '</b>' + esc(w.t) + '</p>'; }).join('');
+    return '<div class="comp">' + cap + parts.join('') + '</div>' + (ws ? '<div class="tv-wills"><span>' + esc(t('will.h')) + '</span><div>' + ws + '</div></div>' : '<span></span>');
   }
 
   function flashNext() {

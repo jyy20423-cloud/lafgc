@@ -156,3 +156,12 @@ body[data-phase="day"] .tv-left .tale { text-shadow: none; }
 .tv-left .timer { width: fit-content; align-self: flex-start; }
 .tv-left:has(.hintline) .tale { font-size: min(4.2vw, 7.8vh); }
 .tv-left:has(.hintline) .news { font-size: 1.6em; margin-top: .6em; }
+
+/* 공개된 유언 (대시보드 아래쪽, 작게) */
+.tv-foot { align-items: flex-end; }
+.tv-wills { display: flex; align-items: flex-start; gap: .8em; max-width: 62%; min-width: 0; padding: .5em .9em; border-radius: .7em; background: color-mix(in srgb, var(--bg-2) 82%, transparent); border: 1px solid var(--line); color: var(--ink); }
+.tv-wills > span { flex: none; font-weight: 750; color: #C9AB6E; font-size: .85em; padding-top: .12em; }
+.tv-wills > div { min-width: 0; }
+.tv-wills p { margin: 0; font-size: .95em; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: keep-all; }
+.tv-wills p + p { margin-top: .25em; }
+.tv-wills p b { margin-right: .6em; font-weight: 750; }

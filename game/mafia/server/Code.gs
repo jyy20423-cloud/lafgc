@@ -460,6 +460,7 @@ function privateView_(st, me, cfg) {
   if (st.status === 'playing' && st.intro && me.alive) { o.ready = !!st.ready[me.id]; o.canReady = true; }
   if (cfg.opts.lastWords && st.status === 'playing' && !pubAlive_(st, me)) o.will = me.lw == null ? { can: true } : { sent: true, t: me.lw, out: !!me.lwAt };
   var gv = ghostView_(st, me, cfg); if (gv) o.ghost = gv;
+  if (canDead_(st, me, cfg)) o.dchat = (st.dchat || []).map(function (c) { var w = byId_(st, c.b); return { i: c.i, n: w ? w.name : '?', t: c.t, me: c.b === me.id }; });
   if (cfg.opts.allChat) {
     o.pub = (st.pub || []).map(function (c) { var w = byId_(st, c.b); return { i: c.i, n: w ? w.name : '?', t: c.t, me: c.b === me.id }; });
     o.canPub = canPub_(st, me);
@@ -660,6 +661,10 @@ function canPub_(st, me) {
   if (st.status !== 'playing') return true;
   return !!me.alive && (!!st.intro || st.phase === 'day');
 }
+/** 죽은 사람끼리의 대화: 공개적으로 죽은 뒤에만. 유언을 켠 판에서는 유언을 남기거나 건너뛴 뒤에. (다른 사망자에게 들은 것을 유언에 쓰지 못하게) */
+function canDead_(st, me, cfg) {
+  return st.status === 'playing' && !pubAlive_(st, me) && !(cfg.opts.lastWords && me.lw == null);
+}
 function chat_(q) {
   var text = String(q.text || '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 140);
   if (!text) throw fail_('EMPTY');
@@ -674,6 +679,15 @@ function chat_(q) {
       if (!st.pub) st.pub = [];
       st.pub.push({ i: st.chatSeq, b: me.id, t: text });
       if (st.pub.length > 80) st.pub = st.pub.slice(-80);
+      saveState_(st);
+      return pollResult_(st, me, cfg);
+    }
+    if (q.to === 'dead') {
+      if (!canDead_(st, me, cfg)) throw fail_('NO_CHAT');
+      st.chatSeq = (st.chatSeq || 0) + 1;
+      if (!st.dchat) st.dchat = [];
+      st.dchat.push({ i: st.chatSeq, b: me.id, t: text });
+      if (st.dchat.length > 80) st.dchat = st.dchat.slice(-80);
       saveState_(st);
       return pollResult_(st, me, cfg);
     }
@@ -1173,7 +1187,7 @@ function hostOp_(q) {
           if (mc < 1 || mc * 2 >= st.players.length) throw fail_('BALANCE');
         }
         st.status = 'playing'; st.round = 1; st.phase = 'night'; st.winner = ''; st.vote = null;
-        st.intro = true; st.first = false; st.nightEnd = 0; st.willSeq = 0; st.story = null; st.dayEnd = 0; st.pub = []; st.hints = []; st.lastVote = null; st.compSnap = null; snapComp_(st);
+        st.intro = true; st.first = false; st.nightEnd = 0; st.willSeq = 0; st.dchat = []; st.story = null; st.dayEnd = 0; st.pub = []; st.hints = []; st.lastVote = null; st.compSnap = null; snapComp_(st);
         st.game = (st.game || 0) + 1;
         st.night = newNight_(); st.ready = {}; st.inv = []; st.shot = {}; st.chat = []; st.chatSeq = 0;
         logs.push(log_(st, '게임 시작 (' + (st.mode === 'auto' ? '진행자 없음' : '진행자 있음') + ', ' + st.players.length + '명)'));

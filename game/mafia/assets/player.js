@@ -318,6 +318,22 @@
         if (M.patch($('#publog'), ph)) { var pg = $('#publog'); pg.scrollTop = pg.scrollHeight; }
       }
     }
+    // 사망자 대화: 죽은 사람에게만
+    var dc = S.me.dchat, hasDead = !!dc && s.status === 'playing';
+    $('#deadbox').hidden = !hasDead;
+    if (hasDead) {
+      var dl = dc.length ? dc[dc.length - 1].i : 0;
+      if (S.deadGame !== s.game) { S.deadGame = s.game; S.deadSeen = 0; }
+      if (S.deadOpen) S.deadSeen = dl;
+      $('#deadbody').hidden = !S.deadOpen;
+      $('#deadcaret').textContent = S.deadOpen ? '−' : '+';
+      $('#deadtoggle').setAttribute('aria-expanded', S.deadOpen ? 'true' : 'false');
+      $('#deaddot').hidden = !(!S.deadOpen && dl > (S.deadSeen || 0) && !dc[dc.length - 1].me);
+      if (S.deadOpen) {
+        var dh = dc.length ? dc.map(function (m) { return '<div class="msg' + (m.me ? ' me' : '') + '">' + (m.me ? '' : '<b>' + esc(m.n) + '</b>') + esc(m.t) + '</div>'; }).join('') : '<p class="hint">' + esc(t('chat.empty')) + '</p>';
+        if (M.patch($('#deadlog'), dh)) { var dg = $('#deadlog'); dg.scrollTop = dg.scrollHeight; }
+      }
+    }
     M.patch($('#roster'), rosterHTML(s)); S.rostered = true;
     M.patch($('#foot'), footHTML(s));
     M.patch($('#dock'), dockHTML(s));
@@ -383,6 +399,16 @@
     /* 보낸 말은 바로 화면에 올린다 */
     if (S.me.pub) { S.me.pub.push({ i: (S.me.pub.length ? S.me.pub[S.me.pub.length - 1].i : 0) + 0.5, n: S.me.name, t: text, me: true }); render(); }
     send('chat', { text: text, to: 'all' }).catch(function () { inp.value = text; });
+  });
+
+  $('#deadtoggle').addEventListener('click', function () { S.deadOpen = !S.deadOpen; render(); if (S.deadOpen) { var dg = $('#deadlog'); dg.scrollTop = dg.scrollHeight; } });
+  $('#deadform').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var inp = $('#deadin'), text = inp.value.trim();
+    if (!text || !S.me) return;
+    inp.value = '';
+    if (S.me.dchat) { S.me.dchat.push({ i: (S.me.dchat.length ? S.me.dchat[S.me.dchat.length - 1].i : 0) + 0.5, n: S.me.name, t: text, me: true }); render(); }
+    send('chat', { text: text, to: 'dead' }).catch(function () { inp.value = text; });
   });
 
   function doJoin() {

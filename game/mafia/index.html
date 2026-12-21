@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="icons/player-180.png">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/player-32.png">
 <link rel="stylesheet" href="../shared/fonts/fonts.css">
-<link rel="stylesheet" href="assets/app.css?v=31">
+<link rel="stylesheet" href="assets/app.css?v=32">
 </head>
 <body data-phase="night">
 <div class="wrap">
@@ -90,14 +90,27 @@
           </div>
         </section>
       </div>
+      <div id="deadbox" hidden>
+        <section class="panel">
+          <button type="button" class="chathead" id="deadtoggle" aria-expanded="false"><span data-i18n="dead.chat.h">사망자 대화</span><i id="deaddot" hidden></i><b id="deadcaret">+</b></button>
+          <div id="deadbody" hidden>
+            <p class="hint" data-i18n="dead.chat.hint">죽은 사람끼리만 보입니다. 살아 있는 사람에게는 보이지 않습니다.</p>
+            <div id="deadlog" class="chatlog"></div>
+            <form id="deadform" class="chatform" autocomplete="off">
+              <input class="input" id="deadin" maxlength="140" data-i18n-ph="chat.ph" enterkeyhint="send" aria-label="message">
+              <button class="btn nofit" type="submit" data-i18n="chat.send">보내기</button>
+            </form>
+          </div>
+        </section>
+      </div>
       <div id="roster"></div>
       <div id="foot"></div>
       <div id="dock"></div>
     </section>
   </main>
 </div>
-<script src="assets/config.js?v=31"></script>
-<script src="assets/core.js?v=31"></script>
-<script src="assets/player.js?v=31"></script>
+<script src="assets/config.js?v=32"></script>
+<script src="assets/core.js?v=32"></script>
+<script src="assets/player.js?v=32"></script>
 </body>
 </html>
