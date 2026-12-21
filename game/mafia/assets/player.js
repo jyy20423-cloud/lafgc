@@ -249,6 +249,7 @@
     if (!s) return;
     S.booted = true; $('#boot').hidden = true;
     M.setPhase(s);
+    syncAsk();
     M.scene(s);
     M.story(s, false);
     M.deaths(s, S.me ? S.me.id : '', false);
@@ -344,18 +345,47 @@
     c.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   }
 
+  /* ── 고른 뒤 바로 묻기: 이번 낮/밤을 끝내는 데 동의할까요? ── */
+  function setReady(on) {
+    var s = S.pub, me = S.me; if (!s || !me || !!me.ready === on) return;
+    me.ready = on;
+    if (s.ready) s.ready.n = Math.max(0, Math.min(s.ready.total, s.ready.n + (on ? 1 : -1)));
+    render(); send('ready', { on: on }).catch(function () {});
+  }
+  function closeAsk() { var el = $('#endask'); if (el) el.remove(); }
+  function askEnd() {
+    var s = S.pub, me = S.me;
+    if (!s || !me || s.mode !== 'auto' || s.intro || s.status !== 'playing' || !s.ready || me.ready === undefined || me.ready) return;
+    closeAsk();
+    var ph = s.phase === 'night' ? 'night' : 'day', el = document.createElement('div');
+    el.id = 'endask'; el.className = 'ask'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('data-phase', ph + ':' + s.round);
+    el.innerHTML = '<div class="ask-card"><h3>' + esc(t('ask.' + ph)) + '</h3><p>' + esc(t('ask.note')) + '</p>' +
+      '<button type="button" class="btn nofit" data-act="askyes">' + esc(t('ready.' + ph)) + '</button>' +
+      '<button type="button" class="btn ghost nofit" data-act="askno">' + esc(t('ask.no')) + '</button></div>';
+    document.body.appendChild(el);
+    var y = el.querySelector('[data-act="askyes"]'); if (y) y.focus();
+  }
+  /* 물어보는 사이에 낮/밤이 넘어갔거나 내가 빠졌으면 창을 닫는다 */
+  function syncAsk() {
+    var el = $('#endask'); if (!el) return;
+    var s = S.pub, me = S.me;
+    if (!s || !me || s.status !== 'playing' || !s.ready || me.ready === undefined || me.ready || el.getAttribute('data-phase') !== (s.phase === 'night' ? 'night' : 'day') + ':' + s.round) closeAsk();
+  }
+
   /* ── 누르기 ── */
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-act]');
     if (!b || b.disabled) return;
     var act = b.getAttribute('data-act'), id = b.getAttribute('data-id'), s = S.pub, me = S.me;
+    if (act === 'askyes') { closeAsk(); setReady(true); return; }
+    if (act === 'askno') { closeAsk(); return; }
     if (act === 'install') { if (installEvt) { installEvt.prompt(); installEvt = null; render(); } return; }
     if (!s || !me) return;
     if (act === 'pick') { S.sel = id; S.selVote = s.vote ? s.vote.id : 0; render(); }
-    else if (act === 'cast') { if (S.sel) { var ch = S.sel; me.vote = ch; S.sel = ''; render(); send('vote', { choice: ch }).catch(function () {}); } }
+    else if (act === 'cast') { if (S.sel) { var ch = S.sel; me.vote = ch; S.sel = ''; render(); send('vote', { choice: ch }).catch(function () {}); me.canReady = true; askEnd(); } }
     else if (act === 'night') {
       if (me.act && me.act.kind === 'inv' && !me.act.team) { S.nsel = id; render(); }
-      else { if (me.act) { me.act.pick = id; me.canReady = true; render(); } send('act', { target: id }).catch(function () {}); }
+      else { if (me.act) { me.act.pick = id; me.canReady = true; render(); } send('act', { target: id }).catch(function () {}); if (me.act) askEnd(); }
     }
     else if (act === 'willsend' || act === 'willskip') {
       var wi = $('#willin'), text = act === 'willsend' ? (wi ? wi.value.trim() : '') : '';
@@ -365,11 +395,7 @@
       send('will', { text: text }).catch(function () {});
     }
     else if (act === 'inv') { if (S.nsel) { b.disabled = true; b.classList.add('wait'); send('act', { target: S.nsel }).catch(function () {}); } }
-    else if (act === 'ready') {
-      var on = !me.ready; me.ready = on;
-      if (s.ready) s.ready.n = Math.max(0, Math.min(s.ready.total, s.ready.n + (on ? 1 : -1)));
-      render(); send('ready', { on: on }).catch(function () {});
-    }
+    else if (act === 'ready') { setReady(!me.ready); }
     else if (act === 'leave') {
       if (window.confirm(t('leave.q'))) send('leave', {}).then(function () { clearCreds(); S.v = ''; S.me = null; P.now(); }, function () {});
     }

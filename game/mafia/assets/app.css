@@ -572,3 +572,16 @@ body[data-phase="day"] .hintline { background: #fff; border-color: var(--line); 
 .comp .clab { font-style: normal; font-weight: 750; font-size: 13px; padding: 1px 8px; border-radius: 99px; flex: none; }
 .comp .clab.alive { background: color-mix(in srgb, #5FA37C 24%, transparent); color: var(--ink); }
 .comp .clab.dead { background: color-mix(in srgb, var(--danger) 26%, transparent); color: var(--ink); }
+
+/* 고른 뒤 묻는 창: 이번 낮/밤을 마칠까요? */
+.ask { position: fixed; inset: 0; z-index: 60; display: grid; place-items: end center; padding: 20px 20px calc(20px + env(safe-area-inset-bottom)); background: rgba(8, 9, 14, .62); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); animation: askIn .16s ease-out; }
+.ask-card { width: min(100%, 440px); padding: 24px 20px 18px; border-radius: 22px; background: #1B1D27; color: #F3EFE6; border: 1px solid rgba(255,255,255,.12); box-shadow: 0 24px 60px rgba(0,0,0,.55); animation: askUp .2s cubic-bezier(.2,.8,.2,1); }
+.ask-card h3 { margin: 0 0 8px; font-size: 23px; line-height: 1.3; word-break: keep-all; }
+.ask-card p { margin: 0 0 18px; font-size: 15.5px; line-height: 1.55; color: rgba(243,239,230,.72); word-break: keep-all; }
+.ask-card .btn { width: 100%; }
+.ask-card .btn + .btn { margin-top: 10px; }
+#endask .ask-card .btn { background: linear-gradient(180deg, #EBCB82, #C9993F); color: #1D1505; border: 1px solid rgba(255,255,255,.28); box-shadow: 0 3px 0 #8A6622, 0 14px 24px -12px rgba(0,0,0,.7); text-shadow: none; }
+#endask .ask-card .btn.ghost { background: transparent; color: #F3EFE6; border: 1px solid rgba(255,255,255,.24); box-shadow: none; }
+@keyframes askIn { from { opacity: 0; } }
+@keyframes askUp { from { transform: translateY(18px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .ask, .ask-card { animation: none; } }
