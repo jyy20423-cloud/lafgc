@@ -295,9 +295,15 @@ function aliveComp_(st) {
   st.players.forEach(function (p) { if (pubAlive_(st, p) && c[p.role] != null) c[p.role]++; });
   return c;
 }
+/** 공개적으로 죽은 사람들의 역할별 인원 */
+function deadComp_(st) {
+  var c = { mafia: 0, police: 0, doctor: 0, vigilante: 0, lover: 0, citizen: 0 };
+  st.players.forEach(function (p) { if (!pubAlive_(st, p) && c[p.role] != null) c[p.role]++; });
+  return c;
+}
 /** 1·4·7…번째 밤이 시작될 때 남은 역할 인원을 적어 둔다. ('3판마다' 공개용) */
 function snapComp_(st) {
-  if (st.status === 'playing' && (st.round - 1) % 3 === 0 && !(st.compSnap && st.compSnap.r === st.round)) st.compSnap = { r: st.round, c: aliveComp_(st) };
+  if (st.status === 'playing' && (st.round - 1) % 3 === 0 && !(st.compSnap && st.compSnap.r === st.round)) st.compSnap = { r: st.round, c: aliveComp_(st), d: deadComp_(st) };
 }
 function comp_(st, cfg) {
   var c = { mafia: 0, police: 0, doctor: 0, vigilante: 0, lover: 0, citizen: 0 };
@@ -361,7 +367,11 @@ function publicView_(st, cfg) {
     status: st.status, mode: mode, round: st.round, phase: st.phase, winner: st.winner || '', game: st.game || 0,
     players: players, comp: comp_(st, cfg), vote: voteView_(st, false), news: news_(st), reveal: cfg.opts.reveal
   };
-  if (st.status === 'playing' && cfg.comp !== 'off' && o.comp) o.compAt = cfg.comp === 'every3' ? { r: st.compSnap.r, next: st.compSnap.r + 3 } : { live: true };
+  if (st.status === 'playing' && cfg.comp !== 'off' && o.comp) {
+    o.compAt = cfg.comp === 'every3' ? { r: st.compSnap.r, next: st.compSnap.r + 3 } : { live: true };
+    /* 남은 역할을 공개하는 판에서는 죽은 사람들의 역할별 인원도 함께 보여 준다 */
+    o.compDead = cfg.comp === 'every3' ? (st.compSnap.d || null) : deadComp_(st);
+  }
   var hv = hintsView_(st); if (hv) o.hints = hv;
   var sv = storyView_(st); if (sv) o.story = sv;
   var wv = willsView_(st); if (wv) o.wills = wv;

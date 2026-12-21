@@ -180,13 +180,7 @@
     return c.map(function (m) { return '<div class="msg' + (m.me ? ' me' : '') + '">' + (m.me ? '' : '<b>' + esc(m.n) + '</b>') + esc(m.t) + '</div>'; }).join('');
   }
 
-  function compHTML(s) {
-    var c = s.comp; if (!c) return '';
-    var cap = s.compAt ? '<span class="cap">' + esc(s.compAt.live ? t('comp.live') : t('comp.asof', { r: s.compAt.r, n: s.compAt.next })) + '</span>' : '';
-    var parts = M.ROLES.filter(function (k) { return c[k] > 0; }).map(function (k) { return '<span>' + esc(t('role.' + k)) + ' <b>' + c[k] + '</b></span>'; });
-    if (c.citizen < 0) parts.push('<span class="warn">' + esc(t('comp.short', { n: -c.citizen })) + '</span>');
-    return parts.length ? '<div class="comp">' + cap + parts.join('') + '</div>' : '';
-  }
+  function compHTML(s) { return M.compRows(s); }
 
   function rosterHTML(s) {
     var me = S.me, alive = s.players.filter(function (p) { return p.alive; }), dead = s.players.filter(function (p) { return !p.alive; });

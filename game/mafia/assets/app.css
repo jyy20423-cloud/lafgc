@@ -563,3 +563,12 @@ body[data-phase="day"] .hintline { background: #fff; border-color: var(--line); 
 .roster li .nm { flex: 1 1 0; min-width: 2.2em; }
 .roster .rtag { flex: none; font-size: 12.5px; padding: 2px 9px 2px 2px; gap: 5px; }
 .roster .rtag i { width: 22px; height: 22px; }
+
+/* 역할별 인원: 생존 / 사망 */
+.comp.two { display: block; }
+.comp.two .cap { display: block; margin-bottom: 4px; }
+.comp .crow { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
+.comp .crow + .crow { margin-top: 4px; }
+.comp .clab { font-style: normal; font-weight: 750; font-size: 13px; padding: 1px 8px; border-radius: 99px; flex: none; }
+.comp .clab.alive { background: color-mix(in srgb, #5FA37C 24%, transparent); color: var(--ink); }
+.comp .clab.dead { background: color-mix(in srgb, var(--danger) 26%, transparent); color: var(--ink); }

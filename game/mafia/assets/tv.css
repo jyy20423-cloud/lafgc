@@ -165,3 +165,7 @@ body[data-phase="day"] .tv-left .tale { text-shadow: none; }
 .tv-wills p { margin: 0; font-size: .95em; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: keep-all; }
 .tv-wills p + p { margin-top: .25em; }
 .tv-wills p b { margin-right: .6em; font-weight: 750; }
+
+.tv-foot .comp.two .cap { display: inline-block; margin: 0 0 .25em; }
+.tv-foot .comp .crow { gap: .2em 1.4em; }
+.tv-foot .comp .clab { font-size: .78em; padding: .08em .7em; }
