@@ -33,6 +33,9 @@ APPS = [
  ('mission', '선교국', '선교국', '#EF4444', '#B91C1C',
   f'<circle cx="256" cy="256" r="112" {W}/><ellipse cx="256" cy="256" rx="48" ry="112" {W}/><path d="M152 256h208" stroke="{G}" stroke-width="30" stroke-linecap="round"/>'
   f'<path d="M166 196h180M166 316h180" stroke="#fff" stroke-width="22" stroke-linecap="round"/>', {'dept': '선교국'}),
+ ('facility', '관리국', '관리국', '#84CC16', '#3F6212',
+  f'<g transform="translate(112 124) scale(11.5)"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g>'
+  f'<circle cx="166" cy="346" r="15" fill="{G}"/>', {'dept': '관리국'}),
  ('pastor', '담임목사', '담임목사', '#1E5A8C', '#0B2A47',
   f'<path d="M256 126 L336 238 L284 360 H228 L176 238 Z" {W}/><path d="M256 182v88" stroke="#fff" stroke-width="22" stroke-linecap="round"/>'
   f'<circle cx="256" cy="282" r="18" fill="{G}"/><path d="M210 394h92" stroke="{G}" stroke-width="26" stroke-linecap="round"/>', {'page': 'pastor'}),

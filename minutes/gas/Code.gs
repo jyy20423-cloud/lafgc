@@ -25,12 +25,12 @@ var MIN_COLS = ['ID', '국', '회의 날짜', '제목', '상태', '참석자', '
 var META_N = 16;
 var ST = { DRAFT: '작성중', SUB: '제출', DONE: '서명완료', DEL: '삭제' };
 // 홈 화면 앱 — GitHub minutes/app/<영문 이름>/ 폴더 (국을 새로 만들면 GitHub에 앱 폴더도 하나 더 만들어야 함)
-var APP_SLUG = { '총무국': 'chongmu', '미디어국': 'media', '재정국': 'finance', '대외협력국': 'partners', '실버새가족국': 'silver', '교육국': 'edu', '예배국': 'worship', '선교국': 'mission' };
+var APP_SLUG = { '총무국': 'chongmu', '미디어국': 'media', '재정국': 'finance', '대외협력국': 'partners', '실버새가족국': 'silver', '교육국': 'edu', '예배국': 'worship', '선교국': 'mission', '관리국': 'facility' };
 var BRAND = '#2A6FA8'; // LA 나성순복음교회 로고 파랑 (진하게)
 var PALETTE = ['#2563EB', '#7C3AED', '#059669', '#64748B', '#EA580C', '#DB2777', '#0891B2', '#CA8A04', '#DC2626', '#0D9488', '#9333EA', '#B45309'];
 var DEFAULT_DEPTS = [
   ['총무국', 'O', '#2563EB'], ['미디어국', 'O', '#7C3AED'], ['재정국', 'O', '#059669'], ['교무국', 'X', '#64748B'],
-  ['대외협력국', 'O', '#EA580C'], ['실버새가족국', 'O', '#DB2777'], ['교육국', 'O', '#0891B2'], ['예배국', 'O', '#CA8A04'], ['선교국', 'O', '#DC2626']
+  ['대외협력국', 'O', '#EA580C'], ['실버새가족국', 'O', '#DB2777'], ['교육국', 'O', '#0891B2'], ['예배국', 'O', '#CA8A04'], ['선교국', 'O', '#DC2626'], ['관리국', 'O', '#65A30D']
 ];
 var SETTINGS = [
   ['교회 이름', 'LA 나성순복음교회', '화면 · PDF · 이메일에 나오는 이름'],
@@ -1123,6 +1123,7 @@ function onOpen() {
   SpreadsheetApp.getUi().createMenu('제직기도회 회의록')
     .addItem('처음 설치 (시트 만들기)', 'setup')
     .addItem('주소 시트 새로고침', 'refreshUrls')
+    .addItem('빠진 기본 국 추가하기', 'addMissingDepts')
     .addItem('PDF 폴더 열기 주소 보기', 'showFolder')
     .addToUi();
 }
@@ -1233,6 +1234,20 @@ function buildUrlSheet_() {
   sh.getRange(7, 1, rows.length, 1).setFontWeight('bold');
 }
 
+// 기본 국 목록(DEFAULT_DEPTS)에 있는데 「국」 시트에 없는 국을 맨 아래에 추가 (이미 있는 국은 건드리지 않음)
+function addMissingDepts() {
+  var sh = sheet_(SH.DEPT), v = sh.getDataRange().getValues(), have = {}, maxO = 0;
+  for (var i = 1; i < v.length; i++) { have[String(v[i][1] || '').trim()] = 1; maxO = Math.max(maxO, Number(v[i][0]) || 0); }
+  var add = DEFAULT_DEPTS.filter(function (d) { return !have[d[0]]; });
+  add.forEach(function (d) {
+    var row = sh.getLastRow() + 1;
+    sh.getRange(row, 1, 1, 9).setNumberFormat('@').setValues([[String(++maxO), d[0], d[1], DEPT_PW, '', '', d[2], '', '']]);
+    sh.getRange(row, 7).setBackground(d[2]).setFontColor('#FFFFFF');
+  });
+  _D = null;
+  buildUrlSheet_();
+  return add.map(function (d) { return d[0]; });
+}
 function refreshUrls() {
   var sh = ss_().getSheetByName(SH.URL);
   var u = '';
