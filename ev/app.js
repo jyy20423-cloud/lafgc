@@ -160,7 +160,7 @@ const LIVE = {
     if (S.cur) return LIVE.inuse();
     if (S.q.length) return top_() + stage('box', BASE + 'img/home.webp', '') + `<div class="mt">${chip(L('다음 분 차례', 'Reserved'), 'bl')}</div><h2 class="big">${L('다음 분을 기다리고 있습니다', 'Waiting for the next person')}</h2><p class="sm">${esc(L(`${S.q[0].name} 님이 ${clock(S.q[0].until)}까지 체크인할 수 있습니다`, `${S.q[0].name} has until ${clock(S.q[0].until)} to check in`))}</p>` + queue() + joinAct();
     const d = here && S.cfg.lat != null ? Math.round(dist(S.cfg.lat, S.cfg.lng, here.lat, here.lng)) : null;
-    return top_() + stage('box', BASE + 'img/home.webp', L('비어 있는 충전기', 'Available charger')) + `<div class="mt">${chip(L('사용 가능', 'Available'), 'gr')}</div><h2 class="big">${L('지금 충전할 수 있습니다', 'Ready to charge')}</h2><p class="sm">${L(`다음 분을 위해 ${S.cfg.hours}시간 사용을 권장합니다`, `Please keep it to about ${S.cfg.hours} hours for the next person`)}</p><p class="note warn">${L('차가 꽂혀 있다면 체크인하지 않은 차입니다.', 'If a car is plugged in right now, it has not checked in.')}</p>`
+    return top_() + stage('box', BASE + 'img/home.webp', L('비어 있는 충전기', 'Available charger')) + `<div class="mt">${chip(L('사용 가능', 'Available'), 'gr')}</div><h2 class="big">${L('지금 충전할 수 있습니다', 'Ready to charge')}</h2><p class="sm">${L(`다음 분을 위해 ${S.cfg.hours}시간 사용을 권장합니다. 기다리는 분이 없으면 더 쓰셔도 됩니다.`, `Please keep it to about ${S.cfg.hours} hours, unless no one is waiting.`)}</p><p class="note warn">${L('차가 꽂혀 있다면 체크인하지 않은 차입니다. 서로의 편리한 사용을 위해 체크인해 주세요.', 'If a car is plugged in right now, it has not checked in. Please check in so charging is easy for everyone.')}</p>`
       + rows([[L('권장 시간', 'Suggested time'), L(`${S.cfg.hours}시간`, `${S.cfg.hours} hours`)], [L('내 위치', 'Your location'), d == null ? `<button class="lk" data-a="where">${L('확인하기', 'Check')}</button>` : d > 2000 ? L('교회에서 멀리 있음', 'Far from church') : L(`충전기에서 ${d}m`, `${d} m away`)]])
       + (me ? carCard(me, true) : '') + act_(btn(L('체크인하기', 'Check in'), 'startIn') + (me ? '' : `<button class="lk" data-a="restore">${L('전에 등록했어요', 'I registered before')}</button>`));
   },
@@ -169,12 +169,12 @@ const LIVE = {
     return top_() + curShot(x, late) + `<div class="mt">${late ? chip(L('권장 시간 지남', 'Over suggested time'), 'or') : chip(L('사용 중', 'In use'), 'bl')}</div><h2 class="big">${late ? L('곧 자리가 날 예정입니다', 'Should be free soon') : L(`${clock(x.end)}에 끝날 예정입니다`, `Expected to end at ${clock(x.end)}`)}</h2><p class="sm"><span data-left="${x.end}"></span></p>` + idCard(x) + queue() + vacantNote() + joinAct();
   },
   mine() {
-    const x = S.cur, late = x.end <= now(), left = x.end - now(), can = !S.q.length && left <= 18e5 && !S.blocked;
-    return head(L('내 충전', 'My charge'), late ? chip(L('권장 시간 지남', 'Time is up'), 'or') : chip(L('충전 중', 'Charging'), 'bl'), false) + (store.get('photo') && me && me.photo ? `<div class="stage car photo"><img src="${store.get('photo')}" alt=""></div>` : stage('plug', pic(late ? 'late' : 'plug', x.kind, x.color), L('충전 중인 내 차', 'Your car charging')))
-      + `<p class="sm mt" style="font-weight:500">${late ? L('권장 시간이 지난 지', 'Past suggested time') : L('남은 권장 시간', 'Suggested time left')}</p><div class="time" data-${late ? 'up' : 'down'}="${x.end}" role="timer"></div><div class="bar ${late ? 'late' : ''}"><i data-bar="${x.start},${x.end}"></i></div><div class="ends"><span>${L(clock(x.start) + ' 시작', 'Started ' + clock(x.start))}</span><span>${L(clock(x.end) + ' 권장 종료', 'Ends ' + clock(x.end))}</span></div>`
-      + (late ? `<h2 class="mid mt">${L('다음 분을 위해 차를 옮겨 주세요', 'Please move your car for the next person')}</h2><p class="sm">${S.q.length ? L(`${S.q.length}명이 기다리고 있습니다. `, `${S.q.length} waiting. `) : ''}${L(`옮길 때까지 ${S.cfg.repeatMin}분마다 알려 드립니다.`, `We will remind you every ${S.cfg.repeatMin} minutes until you check out.`)}</p>` : '')
-      + rows([[L('차량', 'Car'), `${esc(x.car)} · ${cname(x.color)}`], [L('대기', 'Waiting'), S.q.length ? L(`${S.q.length}명`, String(S.q.length)) : L('없음', 'None')], [L('다음 알림', 'Next alert'), clock(x.next)]]) + bellCard()
-      + act_((can ? btn(L(`${S.cfg.extendMin}분 연장`, `Extend ${S.cfg.extendMin} min`), 'extend', 's') : '') + btn(L('차 뺐어요, 체크아웃', 'I moved my car'), 'checkout', late ? 'o' : 'p'));
+    const x = S.cur, over = x.end <= now(), hurry = S.q.length || S.blocked, late = over && hurry, free = over && !hurry;
+    return head(L('내 충전', 'My charge'), late ? chip(L('권장 시간 지남', 'Time is up'), 'or') : free ? chip(L('계속 충전 가능', 'OK to stay'), 'gr') : chip(L('충전 중', 'Charging'), 'bl'), false) + (store.get('photo') && me && me.photo ? `<div class="stage car photo"><img src="${store.get('photo')}" alt=""></div>` : stage('plug', pic(late ? 'late' : 'plug', x.kind, x.color), L('충전 중인 내 차', 'Your car charging')))
+      + `<p class="sm mt" style="font-weight:500">${over ? L('권장 시간이 지난 지', 'Past suggested time') : L('남은 권장 시간', 'Suggested time left')}</p><div class="time" data-${over ? 'up' : 'down'}="${x.end}" role="timer"></div><div class="bar ${late ? 'late' : ''}"><i data-bar="${x.start},${x.end}"></i></div><div class="ends"><span>${L(clock(x.start) + ' 시작', 'Started ' + clock(x.start))}</span><span>${L(clock(x.end) + ' 권장 종료', 'Ends ' + clock(x.end))}</span></div>`
+      + (late ? `<h2 class="mid mt">${S.blocked ? L('주일 사용 제한 시간입니다. 차를 옮겨 주세요', 'Closed for Sunday worship. Please move your car') : L('다음 분을 위해 차를 옮겨 주세요', 'Please move your car for the next person')}</h2><p class="sm">${S.q.length ? L(`${S.q.length}명이 기다리고 있습니다. `, `${S.q.length} waiting. `) : ''}${L(`옮길 때까지 ${S.cfg.repeatMin}분마다 알려 드립니다.`, `We will remind you every ${S.cfg.repeatMin} minutes until you check out.`)}</p>` : free ? `<h2 class="mid mt">${L('기다리는 분이 없어 계속 충전하셔도 됩니다', 'No one is waiting, so you can keep charging')}</h2><p class="sm">${L('기다리는 분이 생기면 바로 알려 드립니다.', 'We will tell you as soon as someone joins the waitlist.')}</p>` : '')
+      + rows([[L('차량', 'Car'), `${esc(x.car)} · ${cname(x.color)}`], [L('대기', 'Waiting'), S.q.length ? L(`${S.q.length}명`, String(S.q.length)) : L('없음', 'None')], [L('다음 알림', 'Next alert'), x.next ? clock(x.next) : L('기다리는 분이 생기면', 'When someone is waiting')]]) + bellCard()
+      + act_(btn(L('차 뺐어요, 체크아웃', 'I moved my car'), 'checkout', late ? 'o' : 'p'));
   },
   waiting() {
     const i = S.q.findIndex(x => x.mine), x = S.cur, late = x && x.end < now(), tel = x && x.phone ? x.phone.replace(/[^\d+]/g, '') : '';
@@ -233,7 +233,7 @@ function draw() {
   else { el.innerHTML = LIVE.home(); sig = sign(); photoCur(); }
   second();
 }
-const sign = () => JSON.stringify([S.cur, S.q, S.blocked, S.cfg, me, lang, S.cur && S.cur.end <= now(), S.cur && S.cur.mine && S.cur.end - now() <= 18e5, here]);
+const sign = () => JSON.stringify([S.cur, S.q, S.blocked, S.cfg, me, lang, S.cur && S.cur.end <= now(), here]);
 function refresh() { if (FORM[scr]) return; if (sign() !== sig) { const y = scrollY; draw(); scrollTo(0, y); } }
 async function photoCur() {
   const x = S.cur; if (!x || !x.photo || x.mine || curPhoto.v === x.photo) return;

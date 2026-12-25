@@ -22,7 +22,7 @@ var COLORS = { white: ['흰색', 'White'], silver: ['은색', 'Silver'], gray: [
 var SET_ROWS = [
   ['adminPw', '관리자 비밀번호', '', '관리자 페이지에 들어갈 때 씁니다'],
   ['hours', '권장 사용 시간 (시간)', 3, '이 시간이 지나면 앱과 이메일로 알립니다'],
-  ['repeatMin', '반복 알림 간격 (분)', 30, '권장 시간이 지난 뒤 체크아웃할 때까지 이 간격으로 알립니다'],
+  ['repeatMin', '반복 알림 간격 (분)', 30, '권장 시간이 지난 뒤, 기다리는 분이 있으면 체크아웃할 때까지 이 간격으로 알립니다'],
   ['preMin', '미리 알림 (분 전)', 15, '권장 시간이 끝나기 전에 한 번 알립니다. 0이면 보내지 않습니다'],
   ['extendMin', '연장 시간 (분)', 30, '대기자가 없을 때만 연장할 수 있습니다'],
   ['queueMax', '대기 인원', 3, '최대 대기 인원'],
@@ -322,7 +322,7 @@ function state_(q) {
   if (st.cur) {
     var x = st.cur;
     cur = { start: x.start, end: x.end, car: x.car, kind: x.kind, color: x.color, photo: x.photo || '', mine: x.uid === uid };
-    if (cur.mine) cur.next = nextAlert_(x, c);
+    if (cur.mine) cur.next = nextAlert_(x, c, st);
     if (member) {
       var o = userById_(x.uid);
       cur.name = x.name;
@@ -339,9 +339,13 @@ function state_(q) {
   if (q.id) r.me = u ? mine_(u) : null;
   return r;
 }
-function nextAlert_(x, c) {
+function nextAlert_(x, c, st) {
   if (!x.pre && c.preMin > 0 && Date.now() < x.end) return x.end - c.preMin * MIN;
-  return x.end + (x.n || 0) * c.repeatMin * MIN;
+  if (!x.n) return x.end;
+  // 권장 시간이 지난 뒤에는, 기다리는 분이 있거나 주일 제한 중일 때만 다시 알림
+  var hurry = (st || getSt_()).q.length || blockEnd_(Date.now(), c);
+  if (!hurry) return 0;
+  return x.calm ? x.last : x.last + c.repeatMin * MIN;
 }
 
 /* ───────── 충전 ───────── */
@@ -387,7 +391,7 @@ function extend_(q) {
   if (blockEnd_(t, c)) fail_('SUNDAY');
   var from = Math.max(x.end, t), e = endFor_(from, c.extendMin * MIN, c);
   if (e <= from) fail_('SUNDAY');
-  x.end = e; x.n = 0; x.pre = x.end - t <= c.preMin * MIN ? 1 : 0; x.ext = (x.ext || 0) + 1;
+  x.end = e; x.n = 0; x.calm = 0; x.pre = x.end - t <= c.preMin * MIN ? 1 : 0; x.ext = (x.ext || 0) + 1;
   putSt_(st);
   return state_(q);
 }
@@ -418,6 +422,7 @@ function join_(q) {
   near_(q, c);
   st.q.push(person_(u));
   putSt_(st); touch_(u);
+  advance_();   // 이미 권장 시간이 지난 차가 있으면 바로 알림
   return state_(q);
 }
 function leave_(q) {
@@ -451,7 +456,7 @@ function nudge_(q) {
 
 function due_(st) {
   var c = cfg_(), t = Date.now(), x = st.cur;
-  if (x && nextAlert_(x, c) <= t) return true;
+  if (x) { var nx = nextAlert_(x, c, st); if (nx && nx <= t) return true; }
   if (st.q.length && ((st.q[0].until && st.q[0].until <= t) || blockEnd_(t, c) || (!x && !st.q[0].until))) return true;
   return false;
 }
@@ -479,16 +484,19 @@ function advance_() {
     if (!x.pre && c.preMin > 0 && t >= x.end - c.preMin * MIN && t < x.end) {
       x.pre = 1; ch = true;
       tell_(x.uid, function (en) {
-        return en ? [c.preMin + ' minutes left', 'Your recommended time ends at ' + clock_(x.end, true) + '.' + wait_(st, true)] : ['권장 시간이 ' + c.preMin + '분 남았습니다', clock_(x.end) + '에 권장 시간이 끝납니다.' + wait_(st)];
+        return en ? [c.preMin + ' minutes left', 'Your recommended time ends at ' + clock_(x.end, true) + '.' + (st.q.length ? wait_(st, true) : ' If no one is waiting then, you can keep charging.')] : ['권장 시간이 ' + c.preMin + '분 남았습니다', clock_(x.end) + '에 권장 시간이 끝납니다.' + (st.q.length ? wait_(st) : ' 그때 기다리는 분이 없으면 계속 충전하셔도 됩니다.')];
       }, x);
     }
-    if (t >= x.end + (x.n || 0) * c.repeatMin * MIN) {
-      // 타이머가 멈췄다 돌아와도 밀린 알림을 한꺼번에 보내지 않음
-      x.n = Math.floor((t - x.end) / (c.repeatMin * MIN)) + 1; x.pre = 1; ch = true;
-      var late = (x.n - 1) * c.repeatMin, sun = blockEnd_(t, c);
+    var nx = t >= x.end ? nextAlert_(x, c, st) : 0;
+    if (nx && nx <= t) {
+      var sun = blockEnd_(t, c), calm = !st.q.length && !sun, late = Math.floor((t - x.end) / MIN), nb = calm ? nextBlock_(t, c) : 0;
+      x.pre = 1; x.n = (x.n || 0) + 1; x.calm = calm ? 1 : 0; ch = true;
+      // 30분 간격을 지키되, 타이머가 멈췄다 돌아와도 밀린 알림을 한꺼번에 보내지 않음
+      x.last = nx > t - MIN * 2 ? nx : t;
       tell_(x.uid, function (en) {
-        if (en) return [late ? 'Your recommended time ended ' + dur_(late, true) + ' ago' : 'Your recommended time is up', (sun ? c.sunMsgEn + ' ' : '') + 'Please move your car for the next person.' + wait_(st, true)];
-        return [late ? '권장 시간이 ' + dur_(late) + ' 지났습니다' : '권장 시간이 끝났습니다', (sun ? c.sunMsg + ' ' : '') + '다음 분을 위해 차를 옮겨 주세요.' + wait_(st)];
+        var head = late < 1 ? (en ? 'Your recommended time is up' : '권장 시간이 끝났습니다') : (en ? 'Your recommended time ended ' + dur_(late, true) + ' ago' : '권장 시간이 ' + dur_(late) + ' 지났습니다');
+        if (calm) return [head, en ? 'No one is waiting, so you can keep charging. We will tell you if someone joins the waitlist.' + (nb ? ' Please move your car before ' + clock_(nb, true) + ', when the charger closes for Sunday worship.' : '') : '지금은 기다리는 분이 없어 계속 충전하셔도 됩니다. 기다리는 분이 생기면 알려 드립니다.' + (nb ? ' 단, 주일 사용 제한이 시작되는 ' + clock_(nb) + ' 전에는 차를 빼 주세요.' : '')];
+        return [head, (sun ? (en ? c.sunMsgEn : c.sunMsg) + ' ' : '') + (en ? 'Please move your car for the next person.' : '다음 분을 위해 차를 옮겨 주세요.') + wait_(st, en)];
       }, x);
     }
   }
