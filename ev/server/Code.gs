@@ -627,7 +627,7 @@ function flush_() {
 }
 function esc_(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 // 메일은 lift@lafgc.com 계정의 발송 스크립트(Mail.gs)로 보내고, 안 되면 이 계정으로 보냄
-var MAIL_URL = '';
+var MAIL_URL = 'https://script.google.com/macros/s/AKfycbzLWFgSrCo-kvsIjNTFcRmEHTFKZUgwhRIFWoRoUSloIYyRM1JLPfMhxNQqAjgnfqhV/exec';
 function sendMail_(m) {
   var x = { to: m.to, subject: '[EV] ' + m.subj, body: m.head + '\n\n' + m.body + (m.info ? '\n\n' + m.info.map(function (r) { return r[0] + ': ' + r[1]; }).join('\n') : '') + (m.btn ? '\n\n' + m.btn[0] + ': ' + m.btn[1] : ''), htmlBody: mailHtml_(m), name: m.en ? 'LA Full Gospel Church EV Charging' : 'LA 나성순복음교회 EV 충전' };
   var key = MAIL_URL && prop_('mailKey');
