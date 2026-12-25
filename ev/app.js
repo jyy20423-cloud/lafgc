@@ -1,0 +1,359 @@
+/* EV 충전 · 나성순복음교회 — 화면 */
+'use strict';
+const $ = s => document.querySelector(s);
+const store = {
+  get(k) { try { return JSON.parse(localStorage.getItem('ev.' + k)); } catch (e) { return null; } },
+  set(k, v) { try { v == null ? localStorage.removeItem('ev.' + k) : localStorage.setItem('ev.' + k, JSON.stringify(v)); } catch (e) { } }
+};
+const DEMO = window.EV_DEMO || null;
+const BASE = window.EV_BASE || '';
+let auth = store.get('auth'), lang = store.get('lang') || (/^ko/i.test(navigator.language || 'ko') ? 'ko' : 'en');
+let S = null, off = 0, scr = 'home', draft = null, intent = 'checkin', here = null, busy = false, outTok = null, outInfo = null, curPhoto = {}, sig = '', installEvt = null, neterr = false;
+const L = (k, e) => lang === 'en' ? e : k;
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const now = () => Date.now() + off;
+const TZ = 'America/Los_Angeles';
+const clock = t => {
+  const p = {}; new Intl.DateTimeFormat('en-US', { timeZone: TZ, hour: 'numeric', minute: '2-digit', hour12: true }).formatToParts(new Date(t)).forEach(x => p[x.type] = x.value);
+  return lang === 'en' ? `${p.hour}:${p.minute} ${p.dayPeriod}` : `${p.dayPeriod === 'AM' ? '오전' : '오후'} ${p.hour}:${p.minute}`;
+};
+const hms = ms => { const s = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, z = n => String(n).padStart(2, '0'); return `${h}:${z(m)}:${z(s % 60)}`; };
+const ms2 = ms => { const s = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+const span = ms => { const m = Math.max(0, Math.round(ms / 60000)), h = Math.floor(m / 60), r = m % 60; return L(((h ? h + '시간 ' : '') + (r || !h ? r + '분' : '')).trim(), ((h ? h + ' hr ' : '') + (r || !h ? r + ' min' : '')).trim()); };
+
+const COLORS = [['white', '흰색', 'White', '#F4F6F8'], ['silver', '은색', 'Silver', '#B4BEC5'], ['gray', '회색', 'Gray', '#59656E'], ['black', '검정', 'Black', '#1B2228'], ['blue', '파랑', 'Blue', '#2A5DB8'], ['red', '빨강', 'Red', '#B3261E']];
+const cname = c => { const x = COLORS.find(y => y[0] === c) || COLORS[0]; return L(x[1], x[2]); };
+const pic = (type, k, c) => `${BASE}img/${type}-${k || 'cuv'}-${c || 'white'}.webp`;
+
+const ERR = {
+  BUSY: ['잠시 후 다시 눌러 주세요.', 'Please try again in a moment.'], AUTH: ['내 정보를 다시 등록해 주세요.', 'Please register again.'],
+  NAME: ['이름을 입력해 주세요.', 'Enter your name.'], PHONE: ['전화번호 10자리를 입력해 주세요.', 'Enter a 10-digit phone number.'], EMAIL: ['이메일 주소를 확인해 주세요.', 'Check your email address.'],
+  CAR: ['차량 모델을 입력해 주세요.', 'Enter your car model.'], PHOTO: ['사진을 다시 골라 주세요.', 'Please choose another photo.'],
+  NOLOC: ['충전기 위치가 아직 설정되지 않았습니다. 교회 사무실에 알려 주세요.', 'The charger location is not set yet. Please tell the church office.'],
+  GPS: ['위치를 확인할 수 없습니다. 위치 권한을 허용해 주세요.', 'We could not get your location. Please allow location access.'],
+  ACC: ['위치가 정확하지 않습니다. 충전기 앞 야외에서 다시 눌러 주세요.', 'Your location is not accurate enough. Try again outdoors by the charger.'],
+  SUNDAY: ['주일 사용 제한 시간입니다.', 'The charger is closed for Sunday worship.'], TAKEN: ['방금 다른 분이 체크인했습니다.', 'Someone just checked in.'], ALREADY: ['이미 충전 중입니다.', 'You are already charging.'],
+  TURN: ['먼저 기다리신 분의 차례입니다.', 'Someone ahead of you is up first.'], QUEUE: ['기다리는 분이 있어 연장할 수 없습니다.', 'Someone is waiting, so you cannot extend.'], EARLY: ['권장 시간이 30분 남았을 때부터 연장할 수 있습니다.', 'You can extend in the last 30 minutes.'],
+  QFULL: ['대기 자리가 모두 찼습니다.', 'The waitlist is full.'], FREE: ['충전기가 비었습니다. 바로 체크인해 주세요.', 'The charger is free. You can check in now.'], WAIT: ['조금 뒤에 다시 시도해 주세요. (10분)', 'Please try again in 10 minutes.'],
+  CODE: ['번호가 맞지 않거나 시간이 지났습니다.', 'That code is wrong or has expired.'], INUSE: ['체크아웃한 뒤에 삭제할 수 있습니다.', 'Check out first, then delete.'], NONE: ['이미 끝난 충전입니다.', 'This session has already ended.'],
+  SETUP: ['서버 준비가 끝나지 않았습니다.', 'The server is not ready yet.'], NET: ['연결할 수 없습니다. 인터넷을 확인해 주세요.', 'Could not connect. Check your internet.'], SERVER: ['오류가 났습니다. 다시 시도해 주세요.', 'Something went wrong. Please try again.']
+};
+const say = e => { if (e.code === 'FAR') return L(`충전기에서 약 ${e.info.m > 2000 ? (e.info.m / 1609).toFixed(1) + '마일' : e.info.m + 'm'} 떨어져 있습니다. ${e.info.r}m 안에서만 할 수 있습니다.`, `You are about ${e.info.m > 2000 ? (e.info.m / 1609).toFixed(1) + ' miles' : e.info.m + ' m'} away. You need to be within ${e.info.r} m of the charger.`); const m = ERR[e.code] || ERR.SERVER; return L(m[0], m[1]); };
+const fail = (code, info) => Object.assign(new Error(code), { code, info });
+
+async function api(a, body) {
+  const p = Object.assign({ a }, auth ? { id: auth.id, key: auth.key } : {}, body || {});
+  let j;
+  if (DEMO) j = await DEMO.call(p);
+  else {
+    if (!window.EV_API) throw fail('SETUP');
+    const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 30000);
+    try { const r = await fetch(window.EV_API, { method: 'POST', body: JSON.stringify(p), redirect: 'follow', cache: 'no-store', signal: ctl.signal }); j = await r.json(); }
+    catch (e) { throw fail('NET'); } finally { clearTimeout(tm); }
+  }
+  if (!j.ok) throw fail(j.err, j.info);
+  return j;
+}
+function take(j) {
+  S = j; off = j.now - Date.now(); neterr = false;
+  if (auth && 'me' in j) { if (j.me) { me = j.me; store.set('me', me); } else { auth = null; me = null; store.set('auth', null); store.set('me', null); } }
+}
+let me = store.get('me');
+
+let polling = false;
+async function poll() {
+  if (polling || busy || document.hidden) return;
+  polling = true;
+  try { const j = await api('state'); if (!busy) { take(j); refresh(); } }
+  catch (e) { if (!neterr) { neterr = true; if (!S) draw(); } }
+  finally { polling = false; }
+}
+
+/* ───────── 도구 ───────── */
+let tt;
+function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), Math.max(3200, m.length * 90)); }
+function ask(title, body, yes, danger) {
+  return new Promise(ok => {
+    const d = document.createElement('dialog');
+    d.innerHTML = `<h2 class="mid">${esc(title)}</h2><p>${esc(body)}</p><button class="btn ${danger ? 'o' : 'p'}" value="1">${esc(yes)}</button><button class="btn s" value="">${L('취소', 'Cancel')}</button>`;
+    d.addEventListener('click', e => { const b = e.target.closest('button'); if (b) d.close(b.value); });
+    d.addEventListener('close', () => { d.remove(); ok(!!d.returnValue); });
+    document.body.append(d); d.showModal();
+  });
+}
+function locate() {
+  if (DEMO) return Promise.resolve(DEMO.at);
+  return new Promise((ok, no) => {
+    if (!navigator.geolocation) return no(fail('GPS'));
+    let best = null, id, done = false;
+    const end = () => { if (done) return; done = true; navigator.geolocation.clearWatch(id); clearTimeout(tm); best ? ok(best) : no(fail('GPS')); };
+    const tm = setTimeout(end, 14000);
+    id = navigator.geolocation.watchPosition(p => {
+      const c = { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy };
+      if (!best || c.acc < best.acc) best = c;
+      if (best.acc <= 40) end(); else if (!best.t) { best.t = 1; setTimeout(end, 6000); }
+    }, e => { if (e.code === 1) { best = null; end(); } }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 13000 });
+  });
+}
+const dist = (a, b, c, d) => { const r = Math.PI / 180, x = Math.sin((c - a) * r / 2), y = Math.sin((d - b) * r / 2); return 12742000 * Math.asin(Math.sqrt(x * x + Math.cos(a * r) * Math.cos(c * r) * y * y)); };
+const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const app = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const canPush = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+
+async function act(btn, fn) {
+  if (busy) return;
+  busy = true; if (btn) btn.classList.add('busy');
+  try { await fn(); } catch (e) {
+    if (e.code === 'AUTH') { auth = null; me = null; store.set('auth', null); store.set('me', null); }
+    toast(e.code ? say(e) : (console.error(e), say(fail('SERVER'))));
+    if (['TAKEN', 'NONE', 'QFULL', 'FREE', 'TURN', 'SUNDAY', 'ALREADY', 'AUTH'].includes(e.code)) { try { take(await api('state')); } catch (x) { } if (!FORM[scr] || e.code !== 'AUTH') go('home', true); }
+  } finally { busy = false; if (btn) btn.classList.remove('busy'); }
+}
+
+/* ───────── 푸시 ───────── */
+const keyBytes = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - s.length % 4) % 4)), c => c.charCodeAt(0));
+const b64u = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+async function subscribe(test) {
+  const reg = await navigator.serviceWorker.ready, k = keyBytes(S.cfg.vapid);
+  let sub = await reg.pushManager.getSubscription();
+  if (sub && sub.options && sub.options.applicationServerKey && b64u(sub.options.applicationServerKey) !== S.cfg.vapid) { await sub.unsubscribe(); sub = null; }
+  sub = sub || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: k });
+  await api('push', { test: test ? 1 : 0, sub: { endpoint: sub.endpoint, p256dh: b64u(sub.getKey('p256dh')), auth: b64u(sub.getKey('auth')) } });
+  store.set('push', sub.endpoint + auth.id);
+}
+async function bell(btn) {
+  if (ios && !app) return go('install');
+  if (!canPush) return toast(L('이 브라우저는 앱 알림을 지원하지 않습니다. 이메일로 알려 드립니다.', 'This browser does not support notifications. We will email you instead.'));
+  const p = await Notification.requestPermission();
+  if (p !== 'granted') return toast(L('휴대폰 설정에서 이 앱의 알림을 허용해 주세요. 이메일은 그대로 갑니다.', 'Allow notifications for this app in your phone settings. You will still get emails.'));
+  await act(btn, async () => { await subscribe(true); toast(L('알림을 켰습니다.', 'Notifications are on.')); draw(); });
+}
+const pushOn = () => canPush && Notification.permission === 'granted' && !!store.get('push');
+// 홈 화면에서 열 때마다 구독이 살아 있는지 조용히 확인
+async function resub() { try { if (!DEMO && auth && S && S.cfg.vapid && canPush && Notification.permission === 'granted' && (!ios || app)) { const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription(); if (!sub || store.get('push') !== sub.endpoint + auth.id || !(me && me.push)) await subscribe(false); } } catch (e) { console.warn(e); } }
+
+/* ───────── 화면 조각 ───────── */
+const I = (d, s) => `<svg aria-hidden="true" width="${s || 24}" height="${s || 24}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
+const IC = { back: 'M15 5l-7 7 7 7', tel: 'M5 4h4l2 5-2.500 1.500a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A15 15 0 0 1 3 6a2 2 0 0 1 2-2', msg: 'M4 5h16v11H10l-5 4v-4H4z', bell: 'M6 16V11a6 6 0 0 1 12 0v5l1.500 2h-15zM10 21h4', user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 3.500-6 8-6s8 2 8 6', share: 'M12 15V3m0 0L8 7m4-4l4 4M6 11H5v10h14V11h-1', plus: 'M4 4h16v16H4zM12 8v8M8 12h8', dots: 'M12 5h.01M12 12h.01M12 19h.01' };
+const btn = (t, a, k, x) => `<button class="btn ${k || 'p'}" data-a="${a}" ${x || ''}>${t}</button>`;
+const top_ = () => `<header class="top"><div><h1>${L('EV 충전', 'EV Charging')}</h1><div class="sub">${L('나성순복음교회', 'LA Full Gospel Church')}</div></div><div class="r"><button class="sq" data-a="lang">${lang === 'en' ? '한국어' : 'EN'}</button><button class="sq" data-a="me" aria-label="${L('내 정보', 'My info')}">${I(IC.user, 22)}</button></div></header>`;
+const head = (t, chip, back) => `<header class="top"><div class="l">${back === false ? '' : `<button class="ib back" data-a="back" aria-label="${L('뒤로', 'Back')}">${I(IC.back)}</button>`}<h1>${t}</h1></div>${chip || ''}</header>`;
+const chip = (t, c) => `<span class="chip ${c}">${t}</span>`;
+const rows = a => `<div class="card">${a.map(([k, v]) => `<div class="row"><span>${k}</span><span>${v}</span></div>`).join('')}</div>`;
+const stage = (cls, src, alt) => `<div class="stage ${cls}"><img src="${src}" alt="${esc(alt)}"></div>`;
+const act_ = h => `<div class="act">${h}</div>`;
+const carCard = (m, edit) => `<div class="card mycar"><img src="${myPhoto(m) || pic('car', m.kind, m.color)}" alt=""><div class="t"><b>${esc(m.car)}</b><span>${cname(m.color)}</span></div>${edit ? `<button class="lk" data-a="car">${L('변경', 'Edit')}</button>` : ''}</div>`;
+const myPhoto = m => m.photo ? store.get('photo') : null;
+const queue = () => `<div class="ttl"><h2>${L('대기 순서', 'Waitlist')}</h2><span>${L(`${S.cfg.queueMax}명까지`, `Up to ${S.cfg.queueMax}`)}</span></div><div class="card">${Array.from({ length: Math.max(S.cfg.queueMax, S.q.length) }, (_, i) => { const x = S.q[i]; return x ? `<div class="q ${x.mine ? 'me' : ''}"><i>${i + 1}</i><b>${esc(x.name)}${x.mine ? L(' (나)', ' (you)') : ''}</b><span>${x.until ? L('체크인 차례', 'Checking in') : x.mine ? L('내 순서', 'Your spot') : L('대기 중', 'Waiting')}</span></div>` : `<div class="q no"><i>${i + 1}</i><b>${L('비어 있음', 'Open')}</b></div>`; }).join('')}</div>`;
+const bellCard = () => (DEMO || pushOn()) ? '' : `<div class="card bell"><div class="t"><b>${L('앱 알림 켜기', 'Turn on notifications')}</b>${L('지금은 이메일로만 알려 드립니다', 'You only get emails for now')}</div><button data-a="bell">${L('켜기', 'Turn on')}</button></div>`;
+// 누구나 보는 화면: 지금 체크인한 차 (사진이 있으면 사진으로)
+const curShot = (x, late) => x.photo && curPhoto.v === x.photo && curPhoto.d ? `<div class="stage car photo"><img src="${curPhoto.d}" alt="${L('체크인한 차 사진', 'Photo of the checked-in car')}"><span class="tag">${L('등록된 차 사진', 'Registered car')}</span></div>` : stage('plug', pic(late ? 'late' : 'plug', x.kind, x.color), L('체크인한 차', 'Checked-in car'));
+const idCard = x => `<div class="card idc"><span>${L('지금 체크인한 차', 'Checked-in car')}</span><div><b>${esc(x.car)}</b><i style="background:${(COLORS.find(c => c[0] === x.color) || COLORS[0])[3]}"></i>${cname(x.color)}</div></div><p class="note warn">${L('다른 차가 있다면 체크인하지 않은 차입니다.', 'If a different car is at the charger, it has not checked in.')}</p>`;
+const vacantNote = () => S.cur.end < now() ? `<p class="note">${L('차가 이미 없나요?', 'Is the spot already empty?')} <button class="lk" data-a="vacant">${L('자리가 비어 있어요', 'The spot is empty')}</button></p>` : '';
+
+const LIVE = {
+  home() {
+    if (S.cur && S.cur.mine) return LIVE.mine();
+    const w = S.q.find(x => x.mine);
+    if (w) return w.until ? LIVE.turn(w) : LIVE.waiting();
+    if (S.blocked) return top_() + stage('box', BASE + 'img/closed.webp', '') + `<div class="mt">${chip(L('사용 제한', 'Closed'), 'gy')}</div><h2 class="big">${L(`주일은 ${clock(S.blocked)}부터<br>충전할 수 있습니다`, `Opens at ${clock(S.blocked)} today`)}</h2><div class="card pad" style="font-size:18px;font-weight:500;line-height:1.6">${esc(L(S.cfg.sunMsg, S.cfg.sunMsgEn))}</div>` + act_(btn(L(`${clock(S.blocked)}에 체크인 열림`, `Check-in opens at ${clock(S.blocked)}`), '', 's', 'disabled'));
+    if (S.cur) return LIVE.inuse();
+    if (S.q.length) return top_() + stage('box', BASE + 'img/home.webp', '') + `<div class="mt">${chip(L('다음 분 차례', 'Reserved'), 'bl')}</div><h2 class="big">${L('다음 분을 기다리고 있습니다', 'Waiting for the next person')}</h2><p class="sm">${esc(L(`${S.q[0].name} 님이 ${clock(S.q[0].until)}까지 체크인할 수 있습니다`, `${S.q[0].name} has until ${clock(S.q[0].until)} to check in`))}</p>` + queue() + joinAct();
+    const d = here && S.cfg.lat != null ? Math.round(dist(S.cfg.lat, S.cfg.lng, here.lat, here.lng)) : null;
+    return top_() + stage('box', BASE + 'img/home.webp', L('비어 있는 충전기', 'Available charger')) + `<div class="mt">${chip(L('사용 가능', 'Available'), 'gr')}</div><h2 class="big">${L('지금 충전할 수 있습니다', 'Ready to charge')}</h2><p class="sm">${L(`다음 분을 위해 ${S.cfg.hours}시간 사용을 권장합니다`, `Please keep it to about ${S.cfg.hours} hours for the next person`)}</p><p class="note warn">${L('차가 꽂혀 있다면 체크인하지 않은 차입니다.', 'If a car is plugged in right now, it has not checked in.')}</p>`
+      + rows([[L('권장 시간', 'Suggested time'), L(`${S.cfg.hours}시간`, `${S.cfg.hours} hours`)], [L('내 위치', 'Your location'), d == null ? `<button class="lk" data-a="where">${L('확인하기', 'Check')}</button>` : d > 2000 ? L('교회에서 멀리 있음', 'Far from church') : L(`충전기에서 ${d}m`, `${d} m away`)]])
+      + (me ? carCard(me, true) : '') + act_(btn(L('체크인하기', 'Check in'), 'startIn') + (me ? '' : `<button class="lk" data-a="restore">${L('전에 등록했어요', 'I registered before')}</button>`));
+  },
+  inuse() {
+    const x = S.cur, late = x.end < now();
+    return top_() + curShot(x, late) + `<div class="mt">${late ? chip(L('권장 시간 지남', 'Over suggested time'), 'or') : chip(L('사용 중', 'In use'), 'bl')}</div><h2 class="big">${late ? L('곧 자리가 날 예정입니다', 'Should be free soon') : L(`${clock(x.end)}에 끝날 예정입니다`, `Expected to end at ${clock(x.end)}`)}</h2><p class="sm"><span data-left="${x.end}"></span></p>` + idCard(x) + queue() + vacantNote() + joinAct();
+  },
+  mine() {
+    const x = S.cur, late = x.end <= now(), left = x.end - now(), can = !S.q.length && left <= 18e5 && !S.blocked;
+    return head(L('내 충전', 'My charge'), late ? chip(L('권장 시간 지남', 'Time is up'), 'or') : chip(L('충전 중', 'Charging'), 'bl'), false) + (store.get('photo') && me && me.photo ? `<div class="stage car photo"><img src="${store.get('photo')}" alt=""></div>` : stage('plug', pic(late ? 'late' : 'plug', x.kind, x.color), L('충전 중인 내 차', 'Your car charging')))
+      + `<p class="sm mt" style="font-weight:500">${late ? L('권장 시간이 지난 지', 'Past suggested time') : L('남은 권장 시간', 'Suggested time left')}</p><div class="time" data-${late ? 'up' : 'down'}="${x.end}" role="timer"></div><div class="bar ${late ? 'late' : ''}"><i data-bar="${x.start},${x.end}"></i></div><div class="ends"><span>${L(clock(x.start) + ' 시작', 'Started ' + clock(x.start))}</span><span>${L(clock(x.end) + ' 권장 종료', 'Ends ' + clock(x.end))}</span></div>`
+      + (late ? `<h2 class="mid mt">${L('다음 분을 위해 차를 옮겨 주세요', 'Please move your car for the next person')}</h2><p class="sm">${S.q.length ? L(`${S.q.length}명이 기다리고 있습니다. `, `${S.q.length} waiting. `) : ''}${L(`옮길 때까지 ${S.cfg.repeatMin}분마다 알려 드립니다.`, `We will remind you every ${S.cfg.repeatMin} minutes until you check out.`)}</p>` : '')
+      + rows([[L('차량', 'Car'), `${esc(x.car)} · ${cname(x.color)}`], [L('대기', 'Waiting'), S.q.length ? L(`${S.q.length}명`, String(S.q.length)) : L('없음', 'None')], [L('다음 알림', 'Next alert'), clock(x.next)]]) + bellCard()
+      + act_((can ? btn(L(`${S.cfg.extendMin}분 연장`, `Extend ${S.cfg.extendMin} min`), 'extend', 's') : '') + btn(L('차 뺐어요, 체크아웃', 'I moved my car'), 'checkout', late ? 'o' : 'p'));
+  },
+  waiting() {
+    const i = S.q.findIndex(x => x.mine), x = S.cur, late = x && x.end < now(), tel = x && x.phone ? x.phone.replace(/[^\d+]/g, '') : '';
+    const hot = x && x.nudged && now() - x.nudged < 6e5;
+    return head(L('내 대기', 'My spot'), chip(L(`${i + 1}번째`, `No. ${i + 1}`), 'bl'), false) + (x ? `<div class="card own"><span class="sm">${L('지금 충전 중인 분', 'Charging now')}</span>${x.photo && curPhoto.v === x.photo && curPhoto.d ? `<img class="ph" src="${curPhoto.d}" alt="${L('차 사진', 'Car photo')}">` : `<img src="${pic('car', x.kind, x.color)}" alt="">`}<div class="n"><b>${esc(L(x.name + ' 님', x.name))}</b><span>${late ? L('권장 시간 지남', 'Time is up') : L(clock(x.end) + ' 종료 예정', 'Until ' + clock(x.end))}</span></div><p class="sm">${cname(x.color)} ${esc(x.car)}<br>${esc(x.phone || '')}</p><div class="tri"><a href="tel:${tel}">${I(IC.tel, 22)}${L('전화', 'Call')}</a><a href="sms:${tel}">${I(IC.msg, 22)}${L('문자', 'Text')}</a><button class="m" data-a="nudge" ${hot ? 'disabled' : ''}>${I(IC.bell, 22)}${hot ? L('알림 보냄', 'Sent') : L('차 빼 주세요', 'Please move')}</button></div></div>` : `<div class="card pad"><h2 class="mid">${L('앞 분의 체크인을 기다리고 있습니다', 'Waiting for the person ahead to check in')}</h2></div>`)
+      + queue() + (x ? vacantNote() : '') + `<p class="note">${L(`차례가 되면 알려 드립니다. ${S.cfg.turnMin}분 안에 체크인해 주세요.`, `We will tell you when it is your turn. You will have ${S.cfg.turnMin} minutes to check in.`)}</p>` + bellCard() + act_(btn(L('대기 취소', 'Leave waitlist'), 'leave', 's'));
+  },
+  turn(w) {
+    const C = 2 * Math.PI * 118;
+    return head(L('내 대기', 'My spot'), chip(L('내 차례', 'Your turn'), 'gr'), false) + `<h2 class="big c" style="margin-top:24px">${L('충전할 차례입니다', 'It is your turn')}</h2><p class="sm c">${L('충전기로 오셔서 체크인해 주세요', 'Come to the charger and check in')}</p><div class="ring"><svg aria-hidden="true" viewBox="0 0 270 270"><circle cx="135" cy="135" r="118" fill="#fff" stroke="#CFD9DF" stroke-width="14"/><circle data-ring="${w.until}" cx="135" cy="135" r="118" fill="none" stroke="#1450E0" stroke-width="14" stroke-linecap="round" stroke-dasharray="${C} ${C}" transform="rotate(-90 135 135)"/></svg><div><span>${L('남은 시간', 'Time left')}</span><b data-short="${w.until}" role="timer"></b></div></div><p class="sm c" style="margin-top:26px">${L('시간이 지나면 다음 분께 넘어갑니다', 'After that, the next person gets the spot')}</p>` + act_(btn(L('다음 분께 넘기기', 'Pass to the next person'), 'leave', 's') + btn(L('체크인하기', 'Check in'), 'startIn'));
+  }
+};
+const joinAct = () => act_(S.blocked ? '' : S.q.length >= S.cfg.queueMax ? btn(L('대기 자리가 찼습니다', 'Waitlist is full'), '', 's', 'disabled') : btn(L(`${S.q.length + 1}번으로 대기하기`, `Join as No. ${S.q.length + 1}`), 'startJoin') + (me ? '' : `<button class="lk" data-a="restore">${L('전에 등록했어요', 'I registered before')}</button>`));
+
+const fld = (id, label, v, x) => `<div class="f"><label for="${id}">${label}</label><input id="${id}" value="${esc(v)}" ${x || ''}></div>`;
+const FORM = {
+  car() {
+    const d = draft, mk = CARS[d.make] || null, other = d.make === '기타';
+    return head(L('내 차 등록', 'My car')) + (d.photo ? `<div class="stage car photo"><img src="${d.photo}" alt="${L('내 차 사진', 'My car')}"></div>` : stage('car', pic('car', d.kind, d.color), L('선택한 차', 'Selected car')))
+      + `<div class="ttl" style="margin-top:14px"><h2 style="font-size:21px">${esc(d.car || L('차를 골라 주세요', 'Choose your car'))}</h2><span>${cname(d.color)}</span></div>
+      <div class="two"><div class="f"><label for="mk">${L('제조사', 'Make')}</label><select id="mk"><option value="">${L('선택', 'Select')}</option>${Object.keys(CARS).map(k => `<option value="${k}" ${k === d.make ? 'selected' : ''}>${L(k, CARS[k].en)}</option>`).join('')}<option value="기타" ${other ? 'selected' : ''}>${L('기타', 'Other')}</option></select></div>
+      ${other ? `<div class="f"><label for="kd">${L('차종', 'Body type')}</label><select id="kd">${KINDS.map(k => `<option value="${k[0]}" ${k[0] === d.kind ? 'selected' : ''}>${L(k[1], k[2])}</option>`).join('')}</select></div>` : `<div class="f"><label for="md">${L('모델', 'Model')}</label><select id="md" ${mk ? '' : 'disabled'}><option value="">${L('선택', 'Select')}</option>${mk ? mk.m.map(m => `<option ${m[0] === d.model ? 'selected' : ''} value="${esc(m[0])}">${esc(L(m[0], m[2] || m[0]))}</option>`).join('') : ''}</select></div>`}</div>
+      ${other ? fld('cn', L('차 이름', 'Car name'), d.car, `maxlength="30" autocomplete="off" placeholder="${L('예: 폴스타 2', 'e.g. Polestar 2')}"`) : ''}
+      <div class="lab" style="margin-top:16px">${L('색상', 'Color')}</div><div class="sw">${COLORS.map(c => `<button data-a="color" data-v="${c[0]}" aria-label="${L(c[1], c[2])}" aria-pressed="${c[0] === d.color}" style="background:${c[3]}"></button>`).join('')}</div>
+      <p class="note">${d.photo ? L('충전하는 동안 이 사진이 누구에게나 보입니다. 번호판이 보이는 사진은 피해 주세요.', 'While you charge, anyone can see this photo. Please avoid showing your license plate.') : L('실제 사진을 넣으면 다른 분들이 체크인한 차인지 바로 알아볼 수 있습니다. 차 정보와 사진은 충전하는 동안 누구에게나 보입니다.', 'A real photo helps others see that your car is checked in. Anyone can see your car while you charge.')}</p><input type="file" id="ph" accept="image/*" hidden>` + act_(btn(d.photo ? L('사진 지우고 그림으로', 'Remove photo') : L('내 차 사진 넣기 (추천)', 'Add a photo of my car (recommended)'), d.photo ? 'nophoto' : 'photo', 's') + btn(me ? L('저장', 'Save') : L('다음', 'Next'), 'carNext'));
+  },
+  info() {
+    const d = draft, j = intent === 'join', edit = intent === 'edit';
+    return head(edit ? L('내 정보', 'My info') : j ? L('대기 등록', 'Join waitlist') : L('체크인', 'Check in')) + carCard(Object.assign({}, d, { photo: d.photo || '' }), true)
+      + fld('nm', L('이름', 'Name'), d.name, 'maxlength="30" autocomplete="name"') + fld('tel', L('전화번호', 'Phone'), d.phone, 'type="tel" maxlength="20" autocomplete="tel"') + fld('em', L('이메일', 'Email'), d.email, 'type="email" maxlength="80" autocomplete="email" autocapitalize="off"')
+      + (edit || j ? '' : rows([[L('시작', 'Start'), L('지금', 'Now')], [L('권장 종료', 'Suggested end'), `${clock(S.planEnd)} (${span(S.planEnd - now())})`]]) + (S.planEnd - now() < S.cfg.hours * 36e5 - 9e4 ? `<p class="note" style="color:#A83406;font-weight:600">${L('주일 사용 제한 때문에 이 시각 전에 차를 빼 주세요.', 'Please move your car by then. The charger closes for Sunday worship.')}</p>` : ''))
+      + `<p class="note">${L('차 정보와 사진은 충전하는 동안 누구나 볼 수 있습니다. 전화번호는 대기 등록한 분에게만 보이고, 이메일은 알림에만 쓰입니다.', 'Anyone can see your car while you charge. Only people on the waitlist can see your phone number.')}</p>`
+      + act_(edit ? btn(L('저장', 'Save'), 'saveInfo') + `<button class="lk" data-a="bell">${pushOn() ? L('앱 알림 다시 확인', 'Test notifications') : L('앱 알림 켜기', 'Turn on notifications')}</button><button class="lk" style="color:#A83406" data-a="forget">${L('내 정보 삭제', 'Delete my info')}</button>` : btn(j ? L('대기 등록', 'Join waitlist') : L('충전 시작', 'Start charging'), 'submit'));
+  },
+  restore() {
+    return head(L('다시 이어 쓰기', 'Welcome back')) + `<p class="sm mt">${L('등록할 때 쓴 이메일로 6자리 번호를 보내 드립니다.', 'We will email you a 6-digit code.')}</p>` + fld('em', L('이메일', 'Email'), (draft && draft.re) || '', 'type="email" autocomplete="email" autocapitalize="off"') + (draft && draft.sent ? fld('cd', L('6자리 번호', '6-digit code'), '', 'inputmode="numeric" autocomplete="one-time-code" maxlength="6"') : '') + act_(draft && draft.sent ? btn(L('확인', 'Confirm'), 'codeOk') : btn(L('번호 받기', 'Send code'), 'codeGo'));
+  },
+  install() {
+    const st = ios ? [L(`Safari 화면 아래의 공유 버튼 ${I(IC.share, 20)}을 누릅니다`, `Tap the share button ${I(IC.share, 20)} in Safari`), L(`「홈 화면에 추가」 ${I(IC.plus, 20)}를 누릅니다`, `Tap “Add to Home Screen” ${I(IC.plus, 20)}`), L('홈 화면의 EV 충전 아이콘으로 다시 엽니다', 'Open EV Charging from your Home Screen'), L('「전에 등록했어요」로 들어가 알림을 켭니다', 'Tap “I registered before”, then turn on notifications')]
+      : [L(`브라우저 메뉴 ${I(IC.dots, 20)}를 누릅니다`, `Open the browser menu ${I(IC.dots, 20)}`), L('「홈 화면에 추가」 또는 「앱 설치」를 누릅니다', 'Tap “Add to Home screen” or “Install app”'), L('홈 화면의 EV 충전 아이콘으로 엽니다', 'Open EV Charging from your home screen')];
+    return head(L('앱으로 설치하기', 'Install the app')) + `<div style="text-align:center;margin-top:22px"><img src="${BASE}icons/icon-192.png" width="104" height="104" alt="" style="border-radius:24px;box-shadow:0 14px 28px rgba(16,32,44,.24)"></div><h2 class="big c">${L('홈 화면에 추가하면<br>앱 알림을 받을 수 있습니다', 'Add it to your Home Screen to get notifications')}</h2><div class="card"><ol class="steps">${st.map(x => `<li><span>${x}</span></li>`).join('')}</ol></div>` + act_(installEvt ? btn(L('지금 설치', 'Install now'), 'install') : btn(L('확인', 'OK'), 'back'));
+  },
+  out() {
+    if (!outInfo) return `<div class="boot">${L('확인하고 있습니다…', 'Checking…')}</div>`;
+    if (outInfo.done || !outInfo.live) return head(L('체크아웃', 'Check out'), '', false) + stage('box', BASE + 'img/home.webp', '') + `<h2 class="big">${outInfo.done ? L('체크아웃되었습니다', 'You are checked out') : L('이미 끝난 충전입니다', 'This session has already ended')}</h2><p class="sm">${outInfo.done ? L('다음 분을 위해 차를 옮겨 주셔서 감사합니다.', 'Thank you for making room for the next person.') : ''}</p>` + act_(btn(L('처음으로', 'Home'), 'home', 's'));
+    return head(L('체크아웃', 'Check out'), '', false) + stage('plug', pic(outInfo.end < now() ? 'late' : 'plug', outInfo.kind, outInfo.color), '') + `<h2 class="big">${L('차를 옮기셨나요?', 'Did you move your car?')}</h2><p class="sm">${esc(L(outInfo.name + ' 님 · ', outInfo.name + ' · ') + outInfo.car)} · ${L(clock(outInfo.start) + ' 시작', 'Started ' + clock(outInfo.start))}</p>` + act_(btn(L('차 뺐어요, 체크아웃', 'Yes, I moved my car'), 'outGo', 'o') + btn(L('앱으로 가기', 'Open the app'), 'home', 's'));
+  }
+};
+
+/* ───────── 그리기 ───────── */
+function draw() {
+  const el = $('#app');
+  document.documentElement.lang = lang;
+  if (FORM[scr]) { el.innerHTML = FORM[scr](); }
+  else if (!S) { el.innerHTML = `<div class="boot"><img src="${BASE}icons/icon-192.png" alt=""><p>${neterr ? say(fail(window.EV_API || DEMO ? 'NET' : 'SETUP')) : L('불러오고 있습니다…', 'Loading…')}</p>${neterr ? `<button class="lk" data-a="retry">${L('다시 시도', 'Try again')}</button>` : ''}</div>`; }
+  else { el.innerHTML = LIVE.home(); sig = sign(); photoCur(); }
+  second();
+}
+const sign = () => JSON.stringify([S.cur, S.q, S.blocked, S.cfg, me, lang, S.cur && S.cur.end <= now(), S.cur && S.cur.mine && S.cur.end - now() <= 18e5, here]);
+function refresh() { if (FORM[scr]) return; if (sign() !== sig) { const y = scrollY; draw(); scrollTo(0, y); } }
+async function photoCur() {
+  const x = S.cur; if (!x || !x.photo || x.mine || curPhoto.v === x.photo) return;
+  curPhoto = { v: x.photo }; try { curPhoto.d = (await api('photo', { of: 'cur' })).data; sig = ''; refresh(); } catch (e) { }
+}
+function second() {
+  const t = now();
+  document.querySelectorAll('[data-down]').forEach(e => { const l = e.dataset.down - t; if (l <= 0) return setTimeout(() => { sig = ''; refresh(); poll(); }, 0); e.textContent = hms(l); });
+  document.querySelectorAll('[data-up]').forEach(e => e.textContent = hms(t - e.dataset.up));
+  document.querySelectorAll('[data-short]').forEach(e => { const l = e.dataset.short - t; e.textContent = ms2(l); if (l <= 0 && !e.dataset.z) { e.dataset.z = 1; poll(); } });
+  document.querySelectorAll('[data-ring]').forEach(e => { const C = 2 * Math.PI * 118; e.setAttribute('stroke-dasharray', Math.max(0, Math.min(1, (e.dataset.ring - t) / (S.cfg.turnMin * 6e4))) * C + ' ' + C); });
+  document.querySelectorAll('[data-bar]').forEach(e => { const [a, b] = e.dataset.bar.split(',').map(Number); e.style.width = Math.max(2, Math.min(100, (t - a) / (b - a) * 100)) + '%'; });
+  document.querySelectorAll('[data-left]').forEach(e => { const l = e.dataset.left - t; e.textContent = l > 0 ? L(span(l) + ' 남음', span(l) + ' left') : L(span(-l) + ' 지남', span(-l) + ' over'); });
+}
+function go(s, rep) {
+  if (FORM[s] && scr !== s) { rep ? history.replaceState({ s }, '') : history.pushState({ s }, ''); }
+  else if (s === 'home') history.replaceState({ s: 'home' }, '', location.pathname + location.search);
+  scr = s; draw(); scrollTo(0, 0);
+}
+addEventListener('popstate', e => { scr = (e.state && e.state.s) || 'home'; if (FORM[scr] && !draft && scr !== 'install') scr = 'home'; draw(); });
+
+const carKo = (k, x) => k.includes('/') ? x[0] : k + ' ' + x[0], carEn = (k, x) => k.includes('/') ? x[2] || x[0] : CARS[k].en + ' ' + (x[2] || x[0]);
+function mkDraft() {
+  const m = me || {}; let make = '', model = '';
+  for (const k in CARS) for (const x of CARS[k].m) if (m.car && (m.car === carKo(k, x) || m.car === carEn(k, x))) { make = k; model = x[0]; }
+  if (m.car && !make) make = '기타';
+  draft = { make, model, car: m.car || '', kind: m.kind || 'cuv', color: m.color || 'white', name: m.name || '', phone: m.phone || '', email: m.email || '', photo: m.photo ? store.get('photo') || '' : '', ph: undefined };
+}
+const read = () => { const g = (i, k) => { const e = $('#' + i); if (e) draft[k] = e.value.trim(); }; g('nm', 'name'); g('tel', 'phone'); g('em', scr === 'restore' ? 're' : 'email'); g('cn', 'car'); };
+const bad = (id, code) => { const e = $('#' + id); if (e) { e.setAttribute('aria-invalid', 'true'); e.focus(); } throw fail(code); };
+function chkCar() { if (!draft.car) { toast(say(fail('CAR'))); return false; } return true; }
+async function saveMe() {
+  read();
+  if (!draft.name) bad('nm', 'NAME'); if (draft.phone.replace(/\D/g, '').length < 10) bad('tel', 'PHONE'); if (!/^\S+@\S+\.\S{2,}$/.test(draft.email)) bad('em', 'EMAIL');
+  const b = { name: draft.name, phone: draft.phone, email: draft.email, car: draft.car, kind: draft.kind, color: draft.color, lang };
+  if (draft.ph !== undefined) b.photo = draft.ph;
+  const j = await api('save', b);
+  if (j.key) { auth = { id: j.me.id, key: j.key }; store.set('auth', auth); }
+  me = j.me; store.set('me', me); if (draft.ph !== undefined) { store.set('photo', draft.ph || null); draft.ph = undefined; }
+}
+function shrink(file) {
+  return new Promise((ok, no) => {
+    const u = URL.createObjectURL(file), im = new Image();
+    im.onload = () => {
+      URL.revokeObjectURL(u);
+      for (const [w, q] of [[1280, .84], [1200, .76], [1080, .7], [960, .64], [800, .56], [640, .5]]) {
+        const s = Math.min(1, w / im.naturalWidth), c = document.createElement('canvas'); c.width = Math.round(im.naturalWidth * s); c.height = Math.round(im.naturalHeight * s);
+        c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); const d = c.toDataURL('image/jpeg', q); if (d.length < 215000) return ok(d);
+      }
+      no(fail('PHOTO'));
+    };
+    im.onerror = () => { URL.revokeObjectURL(u); no(fail('PHOTO')); }; im.src = u;
+  });
+}
+async function where(b) { here = await locate(); }
+
+/* ───────── 누르기 ───────── */
+const DO = {
+  back() { if (scr === 'car' && !me && intent) { } history.length > 1 && history.state && history.state.s !== 'home' ? history.back() : go('home', true); },
+  home() { outTok = null; scr = 'home'; go('home', true); poll(); },
+  retry() { neterr = false; draw(); poll(); },
+  lang() { lang = lang === 'en' ? 'ko' : 'en'; store.set('lang', lang); draw(); if (me) { mkDraft(); api('save', { name: me.name, phone: me.phone, email: me.email, car: me.car, kind: me.kind, color: me.color, lang }).catch(() => { }); } },
+  me() { intent = 'edit'; mkDraft(); go(me ? 'info' : 'restore'); },
+  where(b) { act(b, async () => { await where(); draw(); }); },
+  startIn() { intent = 'checkin'; mkDraft(); go(me ? 'info' : 'car'); },
+  startJoin(b) { intent = 'join'; mkDraft(); if (!me) return go('car'); act(b, async () => { const p = await locate(); here = p; take(await api('join', p)); draw(); scrollTo(0, 0); toast(L('대기 등록했습니다.', 'You are on the waitlist.')); }); },
+  car() { read(); go('car'); },
+  color(b) { read(); draft.color = b.dataset.v; draw(); const e = document.querySelector(`[data-v="${b.dataset.v}"]`); if (e) e.focus({ preventScroll: true }); },
+  photo() { $('#ph').click(); },
+  nophoto() { read(); draft.photo = ''; draft.ph = ''; draw(); },
+  carNext(b) { read(); if (!chkCar()) return; if (me && intent === 'edit') return act(b, async () => { await saveMe(); toast(L('저장했습니다.', 'Saved.')); history.back(); }); if (me) return history.state && history.length > 1 ? history.back() : go('info'); go('info'); },
+  submit(b) {
+    act(b, async () => {
+      read(); if (!chkCar()) return;
+      await saveMe();
+      const p = await locate(); here = p;
+      take(await api(intent === 'join' ? 'join' : 'checkin', p));
+      go('home', true); toast(intent === 'join' ? L('대기 등록했습니다.', 'You are on the waitlist.') : L('체크인했습니다. 이제 플러그를 꽂아 주세요.', 'Checked in. You can plug in now.'));
+    });
+  },
+  saveInfo(b) { act(b, async () => { if (!chkCar()) return; await saveMe(); toast(L('저장했습니다.', 'Saved.')); go('home', true); }); },
+  async checkout(b) { if (await ask(L('차를 옮기셨나요?', 'Did you move your car?'), L('체크아웃하면 다음 분이 충전할 수 있습니다.', 'After you check out, the next person can charge.'), L('네, 체크아웃', 'Yes, check out'))) act(b, async () => { take(await api('checkout')); draw(); toast(L('체크아웃했습니다. 감사합니다.', 'Checked out. Thank you.')); }); },
+  extend(b) { act(b, async () => { take(await api('extend')); draw(); toast(L(`${clock(S.cur.end)}까지 연장했습니다.`, `Extended to ${clock(S.cur.end)}.`)); }); },
+  async leave(b) { if (await ask(L('대기를 취소할까요?', 'Leave the waitlist?'), L('다시 등록하면 맨 뒤 순서가 됩니다.', 'If you rejoin, you go to the end.'), L('대기 취소', 'Leave'))) act(b, async () => { take(await api('leave')); draw(); }); },
+  nudge(b) { act(b, async () => { take(await api('nudge')); draw(); toast(L('차주에게 앱과 이메일로 알렸습니다.', 'We sent the driver a notification and an email.')); }); },
+  async vacant(b) {
+    if (!me) { intent = 'join'; mkDraft(); toast(L('먼저 내 차를 등록해 주세요.', 'Please register your car first.')); return go('car'); }
+    if (await ask(L('자리가 비어 있나요?', 'Is the spot empty?'), L('충전기 앞에 차가 없을 때만 눌러 주세요. 앞 분은 체크아웃 처리됩니다.', 'Only tap this if no car is at the charger. The previous driver will be checked out.'), L('네, 비어 있어요', 'Yes, it is empty'))) act(null, async () => { const p = await locate(); take(await api('vacant', p)); draw(); });
+  },
+  bell(b) { bell(b); },
+  restore() { draft = { re: '' }; go('restore'); },
+  codeGo(b) { act(b, async () => { read(); if (!/^\S+@\S+\.\S{2,}$/.test(draft.re)) bad('em', 'EMAIL'); await api('code', { email: draft.re }); draft.sent = 1; draw(); toast(L('등록된 이메일이면 번호가 도착합니다. 스팸함도 확인해 주세요.', 'If that email is registered, a code is on its way. Check spam too.')); $('#cd').focus(); }); },
+  codeOk(b) { act(b, async () => { read(); const j = await api('restore', { email: draft.re, code: $('#cd').value }); auth = { id: j.me.id, key: j.key }; me = j.me; store.set('auth', auth); store.set('me', me); if (me.photo) try { store.set('photo', (await api('photo')).data); } catch (e) { } take(await api('state')); go('home', true); toast(L(me.name + ' 님, 다시 오셨네요.', 'Welcome back, ' + me.name + '.')); }); },
+  async forget(b) { if (await ask(L('내 정보를 삭제할까요?', 'Delete your info?'), L('이름, 연락처, 차 정보와 사진이 지워집니다. 지난 이용기록의 연락처는 보관 기간이 지나면 지워집니다.', 'Your name, contact, car and photo are removed. Contacts in past records are cleared after the retention period.'), L('삭제', 'Delete'), true)) act(b, async () => { await api('forget'); auth = me = null; ['auth', 'me', 'photo', 'push'].forEach(k => store.set(k, null)); take(await api('state')); go('home', true); }); },
+  async install() { if (installEvt) { installEvt.prompt(); await installEvt.userChoice; installEvt = null; DO.back(); } },
+  outGo(b) { act(b, async () => { const j = await api('outByLink', { tok: outTok }); outInfo = j.done ? { done: 1 } : { live: false }; draw(); }); }
+};
+document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled && DO[b.dataset.a]) DO[b.dataset.a](b); });
+document.addEventListener('change', e => {
+  const t = e.target; if (!draft) return;
+  if (t.id === 'mk') { read(); draft.make = t.value; draft.model = ''; draft.car = ''; draw(); }
+  if (t.id === 'md') { read(); const c = CARS[draft.make], x = c.m.find(m => m[0] === t.value); draft.model = t.value; draft.car = x ? L(carKo(draft.make, x), carEn(draft.make, x)) : ''; if (x) draft.kind = x[1]; draw(); }
+  if (t.id === 'kd') { read(); draft.kind = t.value; draw(); }
+  if (t.id === 'ph' && t.files[0]) act(null, async () => { read(); draft.photo = draft.ph = await shrink(t.files[0]); draw(); });
+});
+document.addEventListener('input', e => e.target.removeAttribute && e.target.removeAttribute('aria-invalid'));
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('input')) { const b = document.querySelector('.act .btn.p'); if (b) { e.preventDefault(); b.click(); } } });
+
+/* ───────── 시작 ───────── */
+function hash() {
+  const m = location.hash.match(/^#out=(\w{20,64})$/); if (!m) return false;
+  outTok = m[1]; outInfo = null; scr = 'out'; history.replaceState({ s: 'home' }, '', location.pathname); draw();
+  api('outInfo', { tok: outTok }).then(j => { outInfo = j; draw(); }).catch(e => { outInfo = { live: false }; toast(say(e)); draw(); }); return true;
+}
+addEventListener('hashchange', hash);
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { poll(); clearBadge(); } });
+function clearBadge() { try { navigator.clearAppBadge && navigator.clearAppBadge(); navigator.serviceWorker && navigator.serviceWorker.ready.then(r => r.getNotifications && r.getNotifications().then(n => n.forEach(x => x.close()))); } catch (e) { } }
+if ('serviceWorker' in navigator && !DEMO) { navigator.serviceWorker.register('sw.js').catch(() => { }); navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.ev) { scr = FORM[scr] && scr !== 'out' ? scr : 'home'; poll(); } }); clearBadge(); }
+if (!hash()) { history.replaceState({ s: 'home' }, ''); draw(); }
+setInterval(second, 1000);
+let beat = 0; setInterval(() => { beat++; const hot = S && ((S.cur && S.cur.mine) || S.q.some(x => x.mine)); if (beat % (hot || DEMO ? 3 : 6) === 0) poll(); if (S) refresh(); }, 5000);
+poll().then(resub);

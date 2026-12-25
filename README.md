@@ -51,6 +51,7 @@ Apps Script `doGet`에서는 iframe 안에 뜰 수 있게
 | `meeting2027` | 2027년을 위한 정기공동의회 — 출석 · 임직 투표 · 제직시무 서약서 | [출석](https://jyy20423-cloud.github.io/lafgc/meeting2027/) · [서약서](https://jyy20423-cloud.github.io/lafgc/meeting2027/?page=pledge) · [결과 화면](https://jyy20423-cloud.github.io/lafgc/meeting2027/?page=results) · [관리](https://jyy20423-cloud.github.io/lafgc/meeting2027/?page=admin) |
 | `minutes` | 각 국 제직기도회 회의록 — 작성 · 출석 · 서명 · 담임목사 확인/서명 · PDF (계속 쓰는 앱) | [각 국](https://jyy20423-cloud.github.io/lafgc/minutes/) · [담임목사](https://jyy20423-cloud.github.io/lafgc/minutes/?page=pastor) · [관리](https://jyy20423-cloud.github.io/lafgc/minutes/?page=admin) |
 | `onespirit` | 2026 청소년 연합수련회 ONE SPIRIT 2027 — 스텝 채팅 · 할 일 · 일정 (홈 화면 앱 · 푸시 알림) | [스텝 앱](https://jyy20423-cloud.github.io/lafgc/onespirit/) · [설치 안내](https://jyy20423-cloud.github.io/lafgc/onespirit/?page=install) |
+| `ev` | EV 충전 — 체크인 · 대기 · 차주 연락 · 3시간 권장 알림 (홈 화면 앱 · 푸시 알림, 계속 쓰는 앱) | [앱](https://jyy20423-cloud.github.io/lafgc/ev/) · [관리](https://jyy20423-cloud.github.io/lafgc/ev/admin/) · [안내판 PDF](https://jyy20423-cloud.github.io/lafgc/ev/sign.pdf) |
 
 `onespirit` 은 Apps Script 화면을 띄우는 폴더가 아니라, 화면이 저장소 안에 있고 Apps Script와 데이터만 주고받는 앱입니다. (푸시 알림을 받으려면 화면이 이 주소에 있어야 합니다) 서버 주소는 `onespirit/config.js` 한 줄입니다.
 
