@@ -164,9 +164,7 @@ const LIVE = {
     if (S.blocked) return top_() + stage('box', BASE + 'img/closed.webp', '') + `<div class="mt">${chip(L('사용 제한', 'Closed'), 'gy')}</div><h2 class="big">${L(`주일은 ${clock(S.blocked)}부터<br>충전할 수 있습니다`, `Opens at ${clock(S.blocked)} today`)}</h2><div class="card pad" style="font-size:18px;font-weight:500;line-height:1.6">${esc(L(S.cfg.sunMsg, S.cfg.sunMsgEn))}</div>` + act_(btn(L(`${clock(S.blocked)}에 체크인 열림`, `Check-in opens at ${clock(S.blocked)}`), '', 's', 'disabled'));
     if (S.cur) return LIVE.inuse();
     if (S.q.length) return top_() + stage('box', BASE + 'img/home.webp', '') + `<div class="mt">${chip(L('다음 분 차례', 'Reserved'), 'bl')}</div><h2 class="big">${L('다음 분을 기다리고 있습니다', 'Waiting for the next person')}</h2><p class="sm">${esc(L(`${S.q[0].name} 님이 ${clock(S.q[0].until)}까지 체크인할 수 있습니다`, `${S.q[0].name} has until ${clock(S.q[0].until)} to check in`))}</p>` + queue() + joinAct();
-    const d = here && S.cfg.lat != null ? Math.round(dist(S.cfg.lat, S.cfg.lng, here.lat, here.lng)) : null;
     return top_() + stage('box', BASE + 'img/home.webp', L('비어 있는 충전기', 'Available charger')) + `<div class="mt">${chip(L('사용 가능', 'Available'), 'gr')}</div><h2 class="big">${L('지금 충전할 수 있습니다', 'Ready to charge')}</h2><p class="sm">${L(`다음 분을 위해 ${S.cfg.hours}시간 사용을 권장합니다. 기다리는 분이 없으면 더 쓰셔도 됩니다.`, `Please keep it to about ${S.cfg.hours} hours, unless no one is waiting.`)}</p><p class="note warn">${L('차가 꽂혀 있다면 체크인하지 않은 차입니다. 서로의 편리한 사용을 위해 체크인해 주세요.', 'If a car is plugged in right now, it has not checked in. Please check in so charging is easy for everyone.')}</p>`
-      + rows([[L('권장 시간', 'Suggested time'), L(`${S.cfg.hours}시간`, `${S.cfg.hours} hours`)], [L('내 위치', 'Your location'), d == null ? `<button class="lk" data-a="where">${L('확인하기', 'Check')}</button>` : d > 2000 ? L('교회에서 멀리 있음', 'Far from church') : L(`충전기에서 ${d}m`, `${d} m away`)]])
       + (me ? carCard(me, true) : '') + act_(btn(L('체크인하기', 'Check in'), 'startIn') + (me ? '' : `<p class="note c" style="margin:0">${L('등록은 처음 한 번만 하면 됩니다. 다음부터는 바로 체크인합니다.', 'You only register once. Next time, just check in.')}</p>`) + addLink());
   },
   inuse() {
@@ -308,7 +306,6 @@ function shrink(file) {
     im.onerror = () => { URL.revokeObjectURL(u); no(fail('PHOTO')); }; im.src = u;
   });
 }
-async function where(b) { here = await locate(); }
 
 /* ───────── 누르기 ───────── */
 const DO = {
@@ -317,7 +314,6 @@ const DO = {
   retry() { neterr = false; draw(); poll(); },
   lang() { lang = lang === 'en' ? 'ko' : 'en'; store.set('lang', lang); draw(); if (me) { mkDraft(); api('save', { name: me.name, phone: me.phone, email: me.email, car: me.car, kind: me.kind, color: me.color, lang }).catch(() => { }); } },
   me() { intent = 'edit'; mkDraft(); go(me ? 'info' : 'phone'); },
-  where(b) { act(b, async () => { await where(); draw(); }); },
   startIn() { intent = 'checkin'; mkDraft(); go(me ? 'info' : 'phone'); },
   startJoin(b) { intent = 'join'; mkDraft(); if (!me) return go('phone'); const ap = askPush(); act(b, async () => { const p = await locate(); here = p; take(await api('join', p)); ap.then(resub); draw(); scrollTo(0, 0); toast(L('대기 등록했습니다.', 'You are on the waitlist.')); }); },
   car() { read(); go('car'); },
