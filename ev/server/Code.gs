@@ -35,7 +35,8 @@ var SET_ROWS = [
   ['sunTo', '주일 제한 끝', '13:30', '24시간 형식 (예: 13:30)'],
   ['sunMsg', '주일 안내 문구', '주일예배 영아부 아기들의 안전한 이동과 주차장 질서를 위해 전기차 충전기를 사용할 수 없습니다.', ''],
   ['sunMsgEn', '주일 안내 문구 (영어)', 'The EV charger is closed during Sunday worship to keep our Infant Department babies safe and the parking lot orderly.', ''],
-  ['keepDays', '연락처 보관 기간 (일)', 90, '이 기간이 지난 이용기록에서 전화번호와 이메일을 지웁니다']
+  ['keepDays', '연락처 보관 기간 (일)', 90, '이 기간이 지난 이용기록에서 전화번호와 이메일을 지웁니다'],
+  ['stillH', '오래 충전 확인 (시간)', 5, '체크인하고 이 시간이 지나면 「아직 충전 중이신가요?」를 한 번 보냅니다. 0이면 보내지 않습니다']
 ];
 
 /* ───────── 웹앱 입구 ───────── */
@@ -372,7 +373,7 @@ function state_(q) {
   if (st.cur) {
     var x = st.cur;
     cur = { start: x.start, end: x.end, name: x.name, car: x.car, kind: x.kind, color: x.color, tot: x.tot || 0, mine: x.uid === uid };
-    if (cur.mine) cur.next = nextAlert_(x, c, st);
+    if (cur.mine) { var na = nextAlert_(x, c, st), sa = stillAt_(x, c); cur.next = na && sa ? Math.min(na, sa) : na || sa; }
     if (member) {
       var o = userFast_(x.uid);
       // 전화번호는 권장 시간이 지난 뒤, 바로 다음 순서인 분에게만
@@ -391,6 +392,8 @@ function state_(q) {
   return r;
 }
 // 다음에 알릴 시각. 권장 시간이 지난 뒤에는 기다리는 분이 있거나 주일 제한 중일 때만 알림 (아니면 0)
+// 오래 충전 확인을 보낼 시각 (이미 보냈거나 끄면 0)
+function stillAt_(x, c) { return c.stillH > 0 && !x.still ? x.start + c.stillH * 60 * MIN : 0; }
 function nextAlert_(x, c, st) {
   if (!x.pre && c.preMin > 0 && Date.now() < x.end) return x.end - c.preMin * MIN;
   if (!st.q.length && !blockEnd_(Date.now(), c)) return 0;
@@ -512,7 +515,7 @@ function nudge_(q) {
 
 function due_(st) {
   var c = cfg_(), t = Date.now(), x = st.cur;
-  if (x) { var nx = nextAlert_(x, c, st); if (nx && nx <= t) return true; }
+  if (x) { var nx = nextAlert_(x, c, st); if (nx && nx <= t) return true; var sa = stillAt_(x, c); if (sa && sa <= t) return true; }
   if (st.q.length && ((st.q[0].until && st.q[0].until <= t) || blockEnd_(t, c) || (!x && !st.q[0].until))) return true;
   return false;
 }
@@ -546,7 +549,16 @@ function advance_() {
       }, x);
     }
     var nx = t >= x.end ? nextAlert_(x, c, st) : 0;
-    if (nx && nx <= t) {
+    var sa = stillAt_(x, c), late1 = nx && nx <= t;
+    if (sa && sa <= t) {   // 체크인하고 5시간: 한 번만. 같은 때의 반복 알림은 이것으로 대신함
+      x.still = 1; ch = true;
+      if (late1) { x.pre = 1; x.n = (x.n || 0) + 1; x.last = nx > t - MIN * 2 ? nx : t; }
+      var hrs = c.stillH, blk = blockEnd_(t, c), must = st.q.length || blk;
+      tell_(x.uid, function (en) {
+        return en ? ['Are you still charging?', 'It has been ' + hrs + ' hours since you checked in. If you are done, please move your car and check out.' + (blk ? ' ' + c.sunMsgEn : '') + (st.q.length ? wait_(st, true) : '') + (must ? '' : ' If you are still charging, you can stay.')]
+          : ['아직 충전 중이신가요?', '체크인하신 지 ' + hrs + '시간이 지났습니다. 충전이 끝났다면 차를 옮기고 체크아웃해 주세요.' + (blk ? ' ' + c.sunMsg : '') + (st.q.length ? wait_(st) : '') + (must ? '' : ' 아직 충전 중이시면 그대로 계셔도 됩니다.')];
+      }, x);
+    } else if (late1) {
       var sun = blockEnd_(t, c), late = Math.floor((t - x.end) / MIN);
       x.pre = 1; x.n = (x.n || 0) + 1; ch = true;
       // 30분 간격을 지키되, 타이머가 멈췄다 돌아와도 밀린 알림을 한꺼번에 보내지 않음
