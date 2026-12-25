@@ -1,6 +1,6 @@
 /* ONE SPIRIT 2027 스텝 앱 — 서비스 워커 (오프라인 화면 · 푸시 알림) */
-const VER = 'os-2026-12-25a';
-const SHELL = ['./', './index.html', './app.css?v=32', './app.js?v=39', './config.js?v=1', './manifest.webmanifest',
+const VER = 'os-2026-12-25b';
+const SHELL = ['./', './index.html', './app.css?v=33', './app.js?v=40', './config.js?v=1', './manifest.webmanifest',
   './icons/icon-180.png', './icons/icon-192.png', './icons/badge-96.png'];
 
 self.addEventListener('install', e => {
@@ -9,19 +9,29 @@ self.addEventListener('install', e => {
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VER && k !== 'os-book').map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
-// 앱 파일은 「인터넷 먼저, 안 되면 저장본」 — 고친 내용이 바로 보이고 끊겨도 열림
+// 화면(index.html)은 「인터넷 먼저」 — 단, 3초 안에 안 오면 저장본으로 바로 열기
+// 버전이 붙은 파일(app.js?v=…)과 아이콘 · 소리는 바뀌지 않으므로 저장본을 바로 씀 (빠르게 열림)
+const put = (r, res) => { if (res && res.ok) { const cp = res.clone(); caches.open(VER).then(c => c.put(r, cp)); } return res; };
 self.addEventListener('fetch', e => {
   const r = e.request;
   if (r.method !== 'GET') return;
   const u = new URL(r.url);
   if (u.origin !== location.origin) return;
-  e.respondWith(
-    // 저장본(HTTP 캐시)을 쓰지 말고 매번 새 파일인지 확인
-    fetch(r.mode === 'navigate' ? r.url : r, r.mode === 'navigate' ? { cache: 'no-cache', credentials: 'same-origin' } : { cache: 'no-cache' }).then(res => {
-      if (res.ok) { const cp = res.clone(); caches.open(VER).then(c => c.put(r, cp)); }
-      return res;
-    }).catch(() => caches.match(r, { ignoreSearch: r.mode === 'navigate' }).then(m => m || caches.match('./')))
-  );
+  if (r.mode === 'navigate') {
+    const net = fetch(r.url, { cache: 'no-cache', credentials: 'same-origin' }).then(res => put(r, res));
+    e.respondWith(new Promise(ok => {
+      let done = false; const fin = x => { if (!done && x) { done = true; ok(x); } };
+      const t = setTimeout(() => caches.match(r, { ignoreSearch: true }).then(m => m ? fin(m) : net.then(fin, () => caches.match('./').then(fin))), 3000);
+      net.then(res => { clearTimeout(t); fin(res); }, () => { clearTimeout(t); caches.match(r, { ignoreSearch: true }).then(m => fin(m || caches.match('./'))); });
+    }));
+    return;
+  }
+  const fixed = /[?&]v=/.test(u.search) || /\/(icons|sounds|vendor)\//.test(u.pathname);
+  if (fixed) {
+    e.respondWith(caches.match(r).then(m => m || fetch(r).then(res => put(r, res))));
+    return;
+  }
+  e.respondWith(fetch(r, { cache: 'no-cache' }).then(res => put(r, res)).catch(() => caches.match(r)));
 });
 
 self.addEventListener('push', e => {

@@ -96,7 +96,7 @@ textarea.inp{height:auto;min-height:96px;padding:13px 16px;resize:none;line-heig
 .wrap{max-width:760px;margin:0 auto}
 
 #tabs{position:absolute;left:0;right:0;bottom:0;height:calc(var(--tabH) + var(--sb));padding:0 var(--sr) var(--sb) var(--sl);display:flex;
-  background:color-mix(in srgb,var(--card) 88%,transparent);-webkit-backdrop-filter:saturate(1.8) blur(18px);backdrop-filter:saturate(1.8) blur(18px);border-top:1px solid var(--line);z-index:5}
+  background:var(--card);border-top:1px solid var(--line);z-index:5}
 #tabs button{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--mut);font-size:11px;font-weight:600;position:relative}
 #tabs button.on{color:var(--brand)}
 #tabs button .i{width:24px;height:24px}
@@ -138,7 +138,7 @@ textarea.inp{height:auto;min-height:96px;padding:13px 16px;resize:none;line-heig
 /* ───── 대화방 ───── */
 #room{position:fixed;inset:0;z-index:10;background:var(--bg);display:flex;flex-direction:column;transform:translateX(0);transition:transform .25s cubic-bezier(.2,.8,.2,1)}
 #room.enter{transform:translateX(100%)}
-.rh{flex:none;display:flex;align-items:center;gap:6px;padding:calc(var(--st) + 6px) calc(10px + var(--sr)) 8px calc(6px + var(--sl));background:color-mix(in srgb,var(--card) 92%,transparent);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border-bottom:1px solid var(--line);z-index:2}
+.rh{flex:none;display:flex;align-items:center;gap:6px;padding:calc(var(--st) + 6px) calc(10px + var(--sr)) 8px calc(6px + var(--sl));background:var(--card);border-bottom:1px solid var(--line);z-index:2}
 .rh .back{width:42px;height:42px;display:grid;place-items:center;color:var(--brand)}
 .rh .back .i{width:26px;height:26px}
 .rh .ttl{flex:1;min-width:0}
@@ -186,7 +186,7 @@ textarea.inp{height:auto;min-height:96px;padding:13px 16px;resize:none;line-heig
 .m.flash .bb{animation:fl 1.2s ease}
 @keyframes fl{0%,40%{box-shadow:0 0 0 4px var(--accent)}100%{box-shadow:0 0 0 0 transparent}}
 
-.cmp{flex:none;padding:8px calc(10px + var(--sr)) calc(8px + var(--sb)) calc(10px + var(--sl));background:color-mix(in srgb,var(--card) 94%,transparent);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border-top:1px solid var(--line)}
+.cmp{flex:none;padding:8px calc(10px + var(--sr)) calc(8px + var(--sb)) calc(10px + var(--sl));background:var(--card);border-top:1px solid var(--line)}
 .cmp .rpl{display:flex;align-items:center;gap:10px;padding:4px 6px 8px 8px;font-size:13.5px;color:var(--ink2)}
 .cmp .rpl div{flex:1;min-width:0;border-left:3px solid var(--brand);padding-left:9px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .cmp .rpl b{display:block;font-size:12.5px}

@@ -3,7 +3,7 @@
 (() => {
 'use strict';
 
-const VERSION = '2026.12.25a';
+const VERSION = '2026.12.25b';
 const FB = 'https://www.gstatic.com/firebasejs/10.14.1/';
 const LS = { auth: 'os.auth', lang: 'os.lang', read: 'os.read', cache: 'os.cache', ptok: 'os.ptok' };
 const WD = { ko: ['주일', '월', '화', '수', '목', '금', '토'], en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] };
@@ -318,14 +318,15 @@ function loadCache() {
 }
 
 /* ───────── 동기화 ───────── */
-let syncing = false, syncT = 0, fails = 0, again = false;
+let syncing = false, syncT = 0, fails = 0, again = false, idle = 0;
+function poke() { if (idle >= 4) { idle = 0; if (!syncing) plan(); } else idle = 0; }
 async function sync(full) {
   if (!S.auth) return;
   if (syncing) { again = true; return; }
   syncing = true; clearTimeout(syncT);
   try {
     const r = await api('sync', { since: full ? {} : S.vers, visible: document.visibilityState === 'visible', full: !!full });
-    apply(r);
+    idle = apply(r) ? 0 : idle + 1;
     S.soundReady = true;
     fails = 0; setOnline(true);
   } catch (e) {
@@ -339,7 +340,9 @@ async function sync(full) {
 function plan() {
   clearTimeout(syncT);
   if (!S.auth || document.visibilityState !== 'visible') return;
-  const d = fails ? Math.min(30000, 2500 * Math.pow(2, Math.min(fails, 4))) : (S.ch ? 1500 : 4000);
+  // 아무 변화가 없으면 조금씩 천천히 확인 (배터리 · 발열 줄이기). 누르거나 새 소식이 오면 다시 빠르게
+  const d = fails ? Math.min(30000, 2500 * Math.pow(2, Math.min(fails, 4)))
+    : S.ch ? (idle < 8 ? 1500 : idle < 30 ? 3000 : 5000) : (idle < 4 ? 4000 : idle < 15 ? 7000 : 10000);
   syncT = setTimeout(() => sync(), d);
 }
 function setOnline(on) {
@@ -365,6 +368,7 @@ function apply(r) {
     if (grpCh && (S.tab === 'groups' || S.tab === 'album' || S.tab === 'fast') && !metaCh) renderView(false);
     if (grpCh || taskCh || noteCh) updateBadges();
   }
+  return metaCh || taskCh || msgCh || noteCh || rdCh || grpCh;
 }
 function mergeMsgs(list) {
   const touched = new Set(), fresh = [];
@@ -1067,14 +1071,16 @@ function renderMsgs(forceBottom) {
   const real = S.msgs[S.ch] || [];
   const list = real.concat(S.pend.filter(p => p.c === S.ch));
   const byId = {}; real.forEach(m => { byId[m.id] = m; });
-  let h = '';
+  const parts = []; let h = '';
+  const cut = () => { if (h) { parts.push(h.trim()); h = ''; } };
   if (real.length >= 20 && S.older[S.ch] !== false) h += `<button class="more-old" data-old>${L('이전 메시지 보기', 'Load earlier messages')}</button>`;
   if (!list.length) h += `<div class="empty">${ic('chat')}<div>${L('첫 메시지를 남겨 보세요', 'Say hello to the team')}</div></div>`;
   let prev = null;
   list.forEach((m, i) => {
     const next = list[i + 1];
     const dk = dkey(new Date(m.t));
-    if (!prev || dkey(new Date(prev.t)) !== dk) { h += `<div class="day"><span>${fmtDay(m.t)}</span></div>`; prev = null; }
+    if (!prev || dkey(new Date(prev.t)) !== dk) { cut(); h += `<div class="day"><span>${fmtDay(m.t)}</span></div>`; prev = null; }
+    cut();
     const mine = m.u === me();
     const first = !prev || prev.u !== m.u || m.t - prev.t > 5 * 60000;
     const lastInRun = !next || next.u !== m.u || next.t - m.t > 60000 || dkey(new Date(next.t)) !== dk || fmtTime(next.t) !== fmtTime(m.t);
@@ -1097,18 +1103,33 @@ function renderMsgs(forceBottom) {
       <div class="row">${inner}${st}</div>${urn}</div></div>`;
     prev = m;
   });
-  l.innerHTML = h;
+  cut();
+  // 바뀐 메시지만 다시 그림 (전체를 새로 그리면 폰에서 버벅임)
+  const old = l._parts && l.children.length === l._parts.length ? l._parts : null, fresh = [];
+  if (!old) { l.innerHTML = parts.join(''); fresh.push(...l.children); }
+  else {
+    let a = 0; while (a < old.length && a < parts.length && old[a] === parts[a]) a++;
+    let z = 0; while (z < old.length - a && z < parts.length - a && old[old.length - 1 - z] === parts[parts.length - 1 - z]) z++;
+    if (a < old.length - z || a < parts.length - z) {
+      const kids = l.children, end = kids[old.length - z] || null;
+      for (let i = old.length - z - 1; i >= a; i--) kids[i].remove();
+      const tp = document.createElement('template'); tp.innerHTML = parts.slice(a, parts.length - z).join('');
+      fresh.push(...tp.content.children); l.insertBefore(tp.content, end);
+    }
+  }
+  l._parts = parts;
   if (atBottom) scrollBottom();
   else l.scrollTop = prevTop;
-  $$('img.pic', l).forEach(im => { im.onload = () => { if (atBottom) scrollBottom(); }; });
-  wireMsgs(l);
+  fresh.forEach(el => $$('img.pic', el).forEach(im => { im.onload = () => { if (nearBottom()) scrollBottom(); }; }));
+  wireMsgs(l, fresh);
   if (document.visibilityState === 'visible' && atBottom) markRead(S.ch);
 }
-function wireMsgs(l) {
+function wireMsgs(l, fresh) {
   const ob = $('[data-old]', l); if (ob) ob.onclick = () => loadOlder(ob);
-  $$('[data-ur]', l).forEach(b => b.onclick = e => { e.stopPropagation(); const m = (S.msgs[S.ch] || []).find(x => String(x.id) === b.dataset.ur); if (m) openUnread(m); });
+  const all = q => fresh.flatMap(el => (el.matches(q) ? [el] : []).concat($$(q, el)));
+  all('[data-ur]').forEach(b => b.onclick = e => { e.stopPropagation(); const m = (S.msgs[S.ch] || []).find(x => String(x.id) === b.dataset.ur); if (m) openUnread(m); });
   l.onscroll = () => { if (nearBottom()) markRead(S.ch); };
-  $$('.m', l).forEach(el => {
+  all('.m').forEach(el => {
     const bb = $('.bb', el); if (!bb) return;
     let t = 0, sx = 0, sy = 0, fired = false;
     bb.addEventListener('pointerdown', e => {
@@ -1718,9 +1739,14 @@ function vFast() {
           ${d < today ? '' : `<button class="btn ${mine ? 'sec' : 'pri'} sm" data-tg="${d}|${sl.k}|${mine ? 0 : 1}">${mine ? L('취소', 'Cancel') : L('신청', 'Join')}</button>`}</div>`; }).join('')}</div>`).join('')}
     <div style="height:60px"></div></div>`;
   v.scrollTop = same ? keep : 0;
+  // 누르자마자 화면에 반영하고, 서버 저장은 뒤에서 (실패하면 되돌림)
   const run = async (b, body, msg) => {
-    b.disabled = true; const t = b.innerHTML; b.innerHTML = '<span class="spin"></span>';
-    try { S.grp = (await api('fast_set', body)).grp; saveCache(); vFast(); if (msg) toast(msg); } catch (e) { toast(e.message, true); b.disabled = false; b.innerHTML = t; }
+    const who = body.who || me(), before = f.list.slice();
+    f.list = body.on ? (f.list.some(x => x.d === body.d && x.s === body.s && x.n === who) ? f.list : f.list.concat([{ d: body.d, s: body.s, n: who }]))
+      : f.list.filter(x => !(x.d === body.d && x.s === body.s && x.n === who));
+    vFast(); if (msg) toast(msg);
+    try { S.grp = (await api('fast_set', body)).grp; saveCache(); if (S.tab === 'fast') vFast(); }
+    catch (e) { f.list = before; if (S.tab === 'fast') vFast(); toast(e.message, true); }
   };
   $$('[data-tg]', v).forEach(b => b.onclick = () => { const [d, k, on] = b.dataset.tg.split('|'); const sl = f.slots.find(x => x.k === k); run(b, { d, s: k, on: on === '1' ? 1 : 0 }, on === '1' ? L(`${fmtMD(d)} ${sl.n} 금식을 신청했어요 🙏`, 'Signed up 🙏') : L('신청을 취소했어요', 'Cancelled')); });
   $$('[data-rm]', v).forEach(b => b.onclick = async () => { if (!(await ask(L(`${b.dataset.rm} 님 신청을 뺄까요?`, `Remove ${b.dataset.rm}?`), '', L('빼기', 'Remove'), true))) return; run(b, { d: b.dataset.d, s: b.dataset.s, on: 0, who: b.dataset.rm }); });
@@ -3083,6 +3109,7 @@ function setupSW() {
 }
 function onVis() {
   if (document.visibilityState === 'visible') {
+    idle = 0;
     sync();
     if (setupSW.reg) setupSW.reg.update().catch(() => {});
     checkBooks();
@@ -3095,6 +3122,8 @@ function onVis() {
 function start() {
   applyTheme();
   document.addEventListener('pointerdown', unlockSnd, true);
+  document.addEventListener('pointerdown', poke, true);
+  document.addEventListener('keydown', poke, true);
   document.addEventListener('keydown', unlockSnd, true);
   document.documentElement.lang = S.lang;
   setupSW();
