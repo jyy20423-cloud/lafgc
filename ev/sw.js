@@ -1,6 +1,6 @@
 /* EV 충전 — 서비스 워커 (빠르게 열기 · 푸시 알림) */
-const VER = 'ev-6';
-const SHELL = ['./', './app.css?v=6', './app.js?v=6', './cars.js?v=6', './config.js?v=6', './manifest.webmanifest', './icons/icon-192.png', './img/home.webp'];
+const VER = 'ev-7';
+const SHELL = ['./', './app.css?v=7', './app.js?v=7', './cars.js?v=7', './config.js?v=7', './manifest.webmanifest', './icons/icon-192.png', './img/home.webp'];
 self.addEventListener('install', e => e.waitUntil(caches.open(VER).then(c => c.addAll(SHELL)).catch(() => {}).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('ev-') && x !== VER).map(x => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
