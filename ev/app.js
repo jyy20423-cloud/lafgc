@@ -30,7 +30,7 @@ const cname = c => { const x = COLORS.find(y => y[0] === c) || COLORS[0]; return
 const pic = (type, k, c) => `${BASE}img/${type}-${k || 'cuv'}-${c || 'white'}.webp`;
 
 const ERR = {
-  BUSY: ['잠시 후 다시 눌러 주세요.', 'Please try again in a moment.'], AUTH: ['내 정보를 다시 등록해 주세요.', 'Please register again.'],
+  BUSY: ['서버가 잠시 바쁩니다. 1~2분 뒤에 다시 눌러 주세요.', 'The server is busy. Please try again in a minute or two.'], AUTH: ['내 정보를 다시 등록해 주세요.', 'Please register again.'],
   NAME: ['이름을 입력해 주세요.', 'Enter your name.'], PHONE: ['전화번호 10자리를 입력해 주세요.', 'Enter a 10-digit phone number.'], EMAIL: ['이메일 주소를 확인해 주세요.', 'Check your email address.'],
   PLATE: ['차 번호판 번호를 입력해 주세요.', 'Enter your license plate number.'], CAR: ['차량 모델을 입력해 주세요.', 'Enter your car model.'],
   NOLOC: ['충전기 위치가 아직 설정되지 않았습니다. 교회 사무실에 알려 주세요.', 'The charger location is not set yet. Please tell the church office.'],
@@ -49,12 +49,16 @@ const fail = (code, info) => Object.assign(new Error(code), { code, info });
 async function api(a, body) {
   const p = Object.assign({ a }, auth ? { id: auth.id, key: auth.key } : {}, body || {});
   let j;
+  for (let go = 0; ; go++) {
   if (DEMO) j = await DEMO.call(p);
   else {
     if (!window.EV_API) throw fail('SETUP');
     const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 30000);
     try { const r = await fetch(window.EV_API, { method: 'POST', body: JSON.stringify(p), redirect: 'follow', cache: 'no-store', signal: ctl.signal }); j = await r.json(); }
     catch (e) { throw fail('NET'); } finally { clearTimeout(tm); }
+  }
+  if (j.err !== 'BUSY' || go > 1) break;   // 서버가 바쁘면 알아서 다시 시도
+  await new Promise(r => setTimeout(r, 1500));
   }
   if (j.more) { if (DEMO) DEMO.call({ a: 'send' }); else fetch(window.EV_API, { method: 'POST', body: '{"a":"send"}', keepalive: true, cache: 'no-store' }).catch(() => { }); }
   if (!j.ok) throw fail(j.err, j.info);

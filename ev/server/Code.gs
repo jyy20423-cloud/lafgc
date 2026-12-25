@@ -49,7 +49,7 @@ function doGet(e) {
 function doPost(e) {
   var q;
   try { q = JSON.parse((e && e.postData && e.postData.contents) || '{}'); } catch (err) { return out_({ ok: false, err: 'BAD' }); }
-  MORE = false; DIRTY = [];
+  MORE = false; MEMO = null;
   try { var r = route_(q); if (MORE) r.more = 1; return out_(r); }
   catch (err) {
     if (err && err.code) return out_({ ok: false, err: err.code, info: err.info, more: MORE ? 1 : undefined });
@@ -62,9 +62,10 @@ function out_(o) { return ContentService.createTextOutput(JSON.stringify(o)).set
 function fail_(code, info) { var e = new Error(code); e.code = code; e.info = info; throw e; }
 
 function route_(q) {
+  if (!prop_('mig')) locked_(function () { });   // 처음 한 번: 시트의 회원을 가져옴
   switch (q.a) {
     case 'state': return state_(q);
-    case 'send': sendLater_(); return { ok: true };
+    case 'send': sendLater_(); toSheet_(); MORE = false; return { ok: true };
     case 'save': return locked_(function () { return saveGo_(q); }, true);
     case 'checkin': return locked_(function () { return checkin_(q); }, true);
     case 'checkout': return locked_(function () { return checkout_(q); }, true);
@@ -81,22 +82,22 @@ function route_(q) {
     case 'outInfo': return outInfo_(q);
     case 'outByLink': return locked_(function () { return outByLink_(q); }, true);
     case 'adminLogin': return adminLogin_(q);
-    case 'admin': return locked_(function () { return admin_(q); });
+    case 'admin': var ar = locked_(function () { return admin_(q); }); ar.log = logView_(); return ar;
   }
   fail_('BAD');
 }
 
 // 자물쇠를 잡고 일하고, 푸시 · 이메일은 자물쇠를 푼 뒤에 보냅니다 (다른 사람이 기다리지 않게)
-var OUTBOX = [], MORE = false, DIRTY = [];   // DIRTY: 바뀐 회원 (빠른 읽기용 사본 지우기)
+var OUTBOX = [], MORE = false;
 function locked_(fn, later) {
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(15000)) fail_('BUSY');
   var r, bad = null;
   try {
-    OUTBOX = []; advance_();
+    MEMO = null; OUTBOX = [];
+    if (!prop_('mig')) importUsers();
+    advance_();
     try { r = fn(); } catch (x) { bad = x; }   // 거절되어도 그 사이 생긴 알림(차례 등)은 꼭 보냄
-    SpreadsheetApp.flush();
-    if (DIRTY.length) { CacheService.getScriptCache().removeAll(DIRTY.map(function (i) { return 'u' + i; })); DIRTY = []; }
     if (later && OUTBOX.length) stash_();
   } finally { lock.releaseLock(); }
   flush_();
@@ -107,29 +108,82 @@ function locked_(fn, later) {
 function stash_() {
   var o = prop_('ob'), s = JSON.stringify((o ? JSON.parse(o) : []).concat(OUTBOX));
   if (s.length > 2900) return;   // 너무 길면 지금 바로 보냄
-  props_().setProperty('ob', s); OUTBOX = []; MORE = true;
+  setP_('ob', s); OUTBOX = []; MORE = true;
 }
 function sendLater_() {
+  MEMO = null;
   if (!prop_('ob')) return;
   var lock = LockService.getScriptLock(), o; if (!lock.tryLock(10000)) return;
-  try { o = prop_('ob'); if (o) props_().setProperty('ob', ''); } finally { lock.releaseLock(); }
+  try { MEMO = null; o = prop_('ob'); if (o) setP_('ob', ''); } finally { lock.releaseLock(); }
   if (o) { OUTBOX = JSON.parse(o); flush_(); }
 }
-// 시트에서 설정을 고치면 바로 반영
-function onEdit(e) { CacheService.getScriptCache().remove('cfg'); }
+// 시트에서 설정이나 회원을 고치면 바로 반영
+function onEdit(e) {
+  var n = e && e.range ? e.range.getSheet().getName() : SH.SET;
+  if (n === SH.SET) readCfg_();
+  if (n === SH.USER) {
+    var v = e.range.getSheet().getRange(e.range.getRow(), 1, e.range.getNumRows(), UH.length).getValues();
+    v.forEach(function (x) { var u = x[0] && userById_(String(x[0])); if (!u) return; var m = rowU_(x); ['name', 'phone', 'email', 'car', 'plate'].forEach(function (k) { u[k] = m[k]; }); setP_('U_' + u.id, pack_(u)); });
+  }
+}
 
 /* ───────── 저장소 ───────── */
 
 function props_() { return PropertiesService.getScriptProperties(); }
-function prop_(k) { return props_().getProperty(k); }
+// 회원 · 상태 · 설정은 모두 스크립트 속성에 있음. 구글 시트가 멈춰도 체크인이 되도록, 시트에는 나중에 옮겨 적기만 함
+var MEMO = null;
+function all_() { return MEMO || (MEMO = props_().getProperties()); }
+function prop_(k) { var v = all_()[k]; return v === undefined ? null : v; }
+function setP_(k, v) { props_().setProperty(k, v); if (MEMO) MEMO[k] = String(v); }
+function delP_(k) { props_().deleteProperty(k); if (MEMO) delete MEMO[k]; }
+// 시트에 옮겨 적을 일 하나를 적어 둠
+var QN = 0;
+function later_(op) { setP_('Q_' + Date.now() + '_' + ('00' + (++QN % 1000)).slice(-3) + '_' + Utilities.getUuid().slice(0, 4), JSON.stringify(op)); MORE = true; }
+// 적어 둔 일을 시트에 옮김. 체크인과 다른 자물쇠를 써서, 시트가 느려도 앱은 기다리지 않음
+function toSheet_() {
+  MEMO = null;
+  if (!Object.keys(all_()).some(function (k) { return k.indexOf('Q_') === 0; })) return true;
+  var lock = LockService.getUserLock(); if (!lock.tryLock(500)) return false;   // 다른 쪽에서 옮기는 중이거나 시트가 멈춤
+  try {
+    MEMO = null;
+    var ks = Object.keys(all_()).filter(function (k) { return k.indexOf('Q_') === 0; }).sort(), seen = {};
+    ks.forEach(function (k) {
+      var o = JSON.parse(all_()[k]);
+      if (o[0] === 'u') { if (!seen[o[1]]) { seen[o[1]] = 1; rowPut_(o[1]); } }
+      else if (o[0] === 's') { var sh = sheet_(SH.LOG); if (!rowOf_(sh, 10, o[1][9])) sh.getRange(sh.getLastRow() + 1, 1, 1, 10).setNumberFormat('@').setValues([o[1]]); }
+      else if (o[0] === 'e') { var lg = sheet_(SH.LOG), n = rowOf_(lg, 10, o[1]); if (n) { lg.getRange(n, 2).setValue(o[2]); lg.getRange(n, 7, 1, 3).setValues([o[3]]); } }
+      else if (o[0] === 'c') { var st = sheet_(SH.SET), m = rowOf_(st, 1, o[1]); if (m) st.getRange(m, 2).setValue(o[2]); }
+    });
+    SpreadsheetApp.flush();
+    ks.forEach(delP_);
+    return true;
+  } finally { lock.releaseLock(); }
+}
+function rowOf_(sh, col, val) {
+  var v = sh.getRange(1, col, Math.max(1, sh.getLastRow()), 1).getValues();
+  for (var i = v.length - 1; i >= 0; i--) if (String(v[i][0]).trim() === String(val)) return i + 1;
+  return 0;
+}
+function rowPut_(id) {
+  var sh = sheet_(SH.USER), n = rowOf_(sh, 1, id), u = userById_(id);
+  if (!u) { if (n > 1) sh.deleteRow(n); return; }
+  sh.getRange(n || sh.getLastRow() + 1, 1, 1, UH.length).setNumberFormat('@').setValues([[u.id, u.key, u.name, u.phone, u.email, u.car, u.kind, u.color, u.lang, JSON.stringify(u.push), u.last || '', '', String(u.tot || 0), String(u.cnt || 0), u.plate || '']]);
+  heads_(sh);
+}
+// 시트의 회원과 설정을 스크립트로 가져옴 (이미 있는 회원은 그대로 둠)
+function importUsers() {
+  var v = sheet_(SH.USER).getDataRange().getValues(), n = 0;
+  for (var i = 1; i < v.length; i++) if (v[i][0] && !prop_('U_' + v[i][0])) { setP_('U_' + v[i][0], pack_(rowU_(v[i]))); n++; }
+  readCfg_(); setP_('mig', '1');
+  console.log('가져온 회원 ' + n + '명, 모두 ' + users_().length + '명');
+}
 function ss_() { return SpreadsheetApp.getActiveSpreadsheet(); }
 function sheet_(n) { var s = ss_().getSheetByName(n); if (!s) fail_('SETUP'); return s; }
 function getSt_() { var s = prop_('st'); return s ? JSON.parse(s) : { cur: null, q: [], v: 0 }; }
-function putSt_(st) { st.v = (st.v || 0) + 1; props_().setProperty('st', JSON.stringify(st)); }
+function putSt_(st) { st.v = (st.v || 0) + 1; setP_('st', JSON.stringify(st)); }
 
-function cfg_() {
-  var c = CacheService.getScriptCache(), hit = c.get('cfg');
-  if (hit) return JSON.parse(hit);
+function cfg_() { var s = prop_('cfg'); return s ? JSON.parse(s) : readCfg_(); }
+function readCfg_() {
   var rows = sheet_(SH.SET).getDataRange().getValues(), byLabel = {}, o = {};
   rows.forEach(function (r) { byLabel[String(r[0]).trim()] = r[1]; });
   SET_ROWS.forEach(function (d) {
@@ -143,7 +197,7 @@ function cfg_() {
   if (!(o.hours > 0)) o.hours = 3;
   if (!(o.repeatMin >= 5)) o.repeatMin = 30;
   o.vapid = prop_('vapidPub');
-  c.put('cfg', JSON.stringify(o), o.vapid ? 600 : 5);
+  var j = JSON.stringify(o); if (prop_('cfg') !== j) setP_('cfg', j);
   return o;
 }
 // 시트가 "13:30"을 시각으로 바꿔 놓아도 읽을 수 있게
@@ -154,9 +208,7 @@ function hm_(v, d) {
 }
 function setCfg_(k, v) {
   var label = SET_ROWS.filter(function (d) { return d[0] === k; })[0][1];
-  var sh = sheet_(SH.SET), rows = sh.getDataRange().getValues();
-  for (var i = 0; i < rows.length; i++) if (String(rows[i][0]).trim() === label) sh.getRange(i + 1, 2).setValue(safe_(v));
-  CacheService.getScriptCache().remove('cfg');
+  var c = cfg_(); c[k] = v; setP_('cfg', JSON.stringify(c)); later_(['c', label, safe_(v)]);
 }
 // 시트 수식으로 읽히는 글자 막기
 function safe_(v) { return typeof v === 'string' ? v.replace(/^[=\s]+/, '') : v; }
@@ -200,22 +252,13 @@ var UH = ['ID', '열쇠', '이름', '전화번호', '이메일', '차량', '차�
 function hash_(s) {
   return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, s, Utilities.Charset.UTF_8).map(function (b) { return ('0' + (b & 255).toString(16)).slice(-2); }).join('');
 }
-function rowU_(r, i) {
-  return { row: i, id: String(r[0]), key: String(r[1]), name: String(r[2]), phone: String(r[3]), email: String(r[4]), car: String(r[5]), kind: String(r[6]), color: String(r[7]), lang: String(r[8]), push: r[9] ? JSON.parse(r[9]) : [], photo: String(r[11] || ''), tot: Number(r[12]) || 0, cnt: Number(r[13]) || 0, plate: String(r[14] || '') };
+function rowU_(r) {
+  return { id: String(r[0]), key: String(r[1]), name: String(r[2]), phone: String(r[3]), email: String(r[4]), car: String(r[5]), kind: String(r[6]), color: String(r[7]), lang: String(r[8]), push: r[9] ? JSON.parse(r[9]) : [], last: String(r[10] || ''), tot: Number(r[12]) || 0, cnt: Number(r[13]) || 0, plate: String(r[14] || '') };
 }
-function userById_(id) {
-  if (!id) return null;
-  var v = sheet_(SH.USER).getDataRange().getValues();
-  for (var i = 1; i < v.length; i++) if (String(v[i][0]) === id) return rowU_(v[i], i + 1);
-  return null;
-}
-// 화면을 볼 때 쓰는 빠른 읽기 (고칠 때는 반드시 userById_ 로 시트를 직접 읽음)
-function userFast_(id, fresh) {
-  var c = CacheService.getScriptCache(), hit = !fresh && c.get('u' + id);
-  if (hit) return JSON.parse(hit);
-  var u = userById_(id); if (u) c.put('u' + id, JSON.stringify(u), 600);
-  return u;
-}
+function userById_(id) { var s = id && prop_('U_' + id); return s ? JSON.parse(s) : null; }
+function users_() { var a = all_(); return Object.keys(a).filter(function (k) { return k.indexOf('U_') === 0; }).map(function (k) { return JSON.parse(a[k]); }).sort(function (x, y) { return x.last < y.last ? 1 : x.last > y.last ? -1 : 0; }); }   // 최근에 쓴 분부터
+function pack_(u) { return JSON.stringify({ id: u.id, key: u.key, name: u.name, phone: u.phone, email: u.email, car: u.car, kind: u.kind, color: u.color, lang: u.lang, push: u.push || [], last: u.last || '', tot: u.tot || 0, cnt: u.cnt || 0, plate: u.plate || '' }); }
+function putUser_(u) { setP_('U_' + u.id, pack_(u)); later_(['u', u.id]); }
 // 기기마다 열쇠 하나 (최근 6대). 'p'가 붙은 열쇠는 전화번호로 불러온 기기: 이메일은 가리고 연락처 변경 · 삭제는 이메일 확인 뒤에만
 function keyOk_(u, h) {
   if (!u) return false;
@@ -226,7 +269,7 @@ function keyOk_(u, h) {
 function addKey_(u, lim) {
   var key = Utilities.getUuid() + Utilities.getUuid();
   u.key = u.key.split(',').concat([(lim ? 'p' : '') + hash_(key)]).slice(-6).join(','); u.lim = lim ? 1 : 0;
-  sheet_(SH.USER).getRange(u.row, 2).setValue(u.key); DIRTY.push(u.id);
+  putUser_(u);
   return key;
 }
 // 나중에 늘어난 칸의 제목
@@ -241,15 +284,14 @@ function find_(q) {
   var c = CacheService.getScriptCache(), k = 'fd' + d, n = Number(c.get(k) || 0), a = Number(c.get('fdall') || 0);
   if (n >= 6 || a >= 60) fail_('WAIT');
   c.put(k, String(n + 1), 600); c.put('fdall', String(a + 1), 600);
-  var v = sheet_(SH.USER).getDataRange().getValues();
-  for (var i = v.length - 1; i > 0; i--) if (String(v[i][3]).replace(/\D/g, '').slice(-10) === d) { var u = rowU_(v[i], i + 1), key = addKey_(u, true); return { ok: true, found: 1, me: mine_(u), key: key }; }
+  var hit = users_().filter(function (u) { return u.phone.replace(/\D/g, '').slice(-10) === d; })[0];
+  if (hit) { var key = addKey_(hit, true); return { ok: true, found: 1, me: mine_(hit), key: key }; }
   return { ok: true, found: 0 };
 }
 function look_(q) {
   if (!q.id || !q.key) return null;
-  var id = String(q.id), h = hash_(String(q.key)), u = userFast_(id);
-  if (u && !keyOk_(u, h)) u = userFast_(id, true);
-  return keyOk_(u, h) ? u : null;
+  var u = userById_(String(q.id));
+  return keyOk_(u, hash_(String(q.key))) ? u : null;
 }
 function auth_(q, soft) {
   var u = q.id && q.key ? userById_(String(q.id)) : null;
@@ -269,21 +311,19 @@ function save_(q) {
   var plate = u && u.plate && /\*/.test(String(q.plate || '')) ? u.plate : plate_(q.plate);   // 가려진 채로 오면 그대로 둠
   if (plate.length < 2 || plate.length > 8) fail_('PLATE');
   var kind = KINDS.indexOf(q.kind) < 0 ? 'cuv' : q.kind, color = COLORS[q.color] ? q.color : 'white', lang = q.lang === 'en' ? 'en' : 'ko';
-  var sh = sheet_(SH.USER), key = null, photo = '';
+  var key = null;
   if (!u) {
-    if (sh.getLastRow() > 3000) fail_('FULL');
+    if (JSON.stringify(all_()).length > 420000) fail_('FULL');   // 약 500명
     key = Utilities.getUuid() + Utilities.getUuid();
-    u = { id: Utilities.getUuid().slice(0, 13), key: hash_(key), push: [], row: sh.getLastRow() + 1 };
+    u = { id: Utilities.getUuid().slice(0, 13), key: hash_(key), push: [], tot: 0, cnt: 0 };
   }
-  sh.getRange(u.row, 1, 1, UH.length).setNumberFormat('@').setValues([[u.id, u.key, safe_(name), safe_(phone), safe_(email), safe_(car), kind, color, lang, JSON.stringify(u.push), now_(), photo, String(u.tot || 0), String(u.cnt || 0), plate]]);
-  heads_(sh);
-  DIRTY.push(u.id); CacheService.getScriptCache().remove('u' + u.id);
+  u.name = safe_(name); u.phone = safe_(phone); u.email = safe_(email); u.car = safe_(car); u.kind = kind; u.color = color; u.lang = lang; u.plate = plate; u.last = now_();
+  putUser_(u);
   // 지금 충전 중이거나 대기 중이면 바뀐 정보를 바로 반영
   var st = getSt_(), hit = false;
   [st.cur].concat(st.q).forEach(function (x) { if (x && x.uid === u.id) { x.name = name; x.car = car; x.kind = kind; x.color = color; hit = true; } });
   if (hit) putSt_(st);
-  var me = mine_({ id: u.id, name: name, phone: phone, email: email, car: car, kind: kind, color: color, push: u.push, lim: u.lim, tot: u.tot, cnt: u.cnt, plate: plate });
-  return { ok: true, me: me, key: key };
+  return { ok: true, me: mine_(u), key: key };
 }
 function now_() { return Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm'); }
 
@@ -302,7 +342,7 @@ function forget_(q) {
   if (u.lim) fail_('VERIFY');
   if (st.cur && st.cur.uid === u.id) fail_('INUSE');
   if (inQ_(st, u.id)) { st.q = st.q.filter(function (x) { return x.uid !== u.id; }); promote_(st); putSt_(st); }
-  sheet_(SH.USER).deleteRow(u.row); DIRTY.push(u.id);
+  delP_('U_' + u.id); later_(['u', u.id]);
   return { ok: true };
 }
 
@@ -312,8 +352,7 @@ function code_(q) {
   var k = 'cd' + hash_(email).slice(0, 20), n = Number(c.get(k + 'n') || 0);
   if (n >= 3) fail_('WAIT');
   c.put(k + 'n', String(n + 1), 600);
-  var v = sheet_(SH.USER).getDataRange().getValues(), u = null;
-  for (var i = v.length - 1; i > 0; i--) if (String(v[i][4]).toLowerCase() === email) { u = rowU_(v[i], i + 1); break; }
+  var u = users_().filter(function (x) { return x.email.toLowerCase() === email; })[0];
   if (u) {
     var num = String(parseInt(hash_(Utilities.getUuid()).slice(0, 10), 16) % 1000000); while (num.length < 6) num = '0' + num;
     c.put(k, u.id + '|' + num + '|0', 600);
@@ -341,7 +380,7 @@ function pushSave_(q) {
   var list = u.push.filter(function (x) { return x.endpoint !== s.endpoint; });
   list.push({ endpoint: s.endpoint, p256dh: s.p256dh, auth: s.auth });
   list = list.slice(-3);
-  sheet_(SH.USER).getRange(u.row, 10).setValue(JSON.stringify(list)); DIRTY.push(u.id);
+  u.push = list; putUser_(u);
   if (q.test) OUTBOX.push({ kind: 'push', uid: u.id, subs: list.slice(-1), title: u.lang === 'en' ? 'Notifications are on' : '알림이 켜졌습니다', body: u.lang === 'en' ? 'We will tell you when your time is up or your turn comes.' : '권장 시간이 끝나거나 차례가 되면 알려 드립니다.' });
   return { ok: true };
 }
@@ -375,7 +414,7 @@ function state_(q) {
     cur = { start: x.start, end: x.end, name: x.name, car: x.car, kind: x.kind, color: x.color, tot: x.tot || 0, mine: x.uid === uid };
     if (cur.mine) { var na = nextAlert_(x, c, st), sa = stillAt_(x, c); cur.next = na && sa ? Math.min(na, sa) : na || sa; }
     if (member) {
-      var o = userFast_(x.uid);
+      var o = userById_(x.uid);
       // 전화번호는 권장 시간이 지난 뒤, 바로 다음 순서인 분에게만
       cur.call = t >= x.end && st.q[0].uid === uid;
       if (o && cur.call) cur.phone = o.phone;
@@ -417,20 +456,19 @@ function checkin_(q) {
   // 끝나는 시각이 너무 가까우면 미리 알림은 건너뜀
   s.pre = s.end - t <= c.preMin * MIN ? 1 : 0;
   st.cur = s;
-  s.row = logStart_(u, s);
+  logStart_(u, s);
   putSt_(st);
   touch_(u);
   return state_(q);
 }
-function touch_(u) { sheet_(SH.USER).getRange(u.row, 11).setValue(now_()); }
+function touch_(u) { u.last = now_(); putUser_(u); }
 
 function finish_(st, how) {
   var x = st.cur; if (!x) return;
   logEnd_(x, how);
   var u = userById_(x.uid);   // 누적 충전 시간 (체크인부터 체크아웃까지)
   if (u) {
-    var sh = sheet_(SH.USER); heads_(sh);
-    sh.getRange(u.row, 13, 1, 2).setValues([[String(u.tot + Math.max(0, Math.round((Date.now() - x.start) / MIN))), String(u.cnt + 1)]]); DIRTY.push(u.id);
+    u.tot = (u.tot || 0) + Math.max(0, Math.round((Date.now() - x.start) / MIN)); u.cnt = (u.cnt || 0) + 1; putUser_(u);
   }
   st.cur = null;
   promote_(st);
@@ -520,10 +558,14 @@ function due_(st) {
   return false;
 }
 function tick() {
+  MEMO = null;
+  if (due_(getSt_())) locked_(function () { }, true);
   sendLater_();
-  if (due_(getSt_())) locked_(function () { });
+  // 여기부터는 구글 시트를 씀: 느리거나 멈춰도 위의 일은 이미 끝난 뒤
+  if (!toSheet_()) return;
+  if (new Date().getMinutes() % 10 === 0) readCfg_();
   var day = local_(Date.now()).ymd;
-  if (prop_('purge') !== day) { props_().setProperty('purge', day); purge_(); }
+  if (prop_('purge') !== day) { setP_('purge', day); purge_(); }
 }
 // 시간이 되어 해야 할 일 (자물쇠 안에서만)
 function advance_() {
@@ -599,19 +641,11 @@ function outByLink_(q) {
 /* ───────── 이용기록 ───────── */
 
 function logStart_(u, s) {
-  var sh = sheet_(SH.LOG), row = sh.getLastRow() + 1;
-  sh.getRange(row, 1, 1, 10).setNumberFormat('@').setValues([[Utilities.formatDate(new Date(s.start), TZ, 'yyyy-MM-dd HH:mm'), '', safe_(u.name), safe_(u.phone), safe_(u.email), safe_(u.car + ' · ' + COLORS[u.color][0]), '', '', '', s.sid]]);
-  return row;
+  later_(['s', [Utilities.formatDate(new Date(s.start), TZ, 'yyyy-MM-dd HH:mm'), '', safe_(u.name), safe_(u.phone), safe_(u.email), safe_(u.car + ' · ' + COLORS[u.color][0]), '', '', '', s.sid]]);
 }
 function logEnd_(x, how) {
-  var sh = sheet_(SH.LOG), row = x.row, t = Date.now();
-  if (String(sh.getRange(row, 10).getValue()) !== x.sid) {   // 줄이 옮겨졌으면 찾기
-    var v = sh.getDataRange().getValues(); row = 0;
-    for (var i = v.length - 1; i > 0; i--) if (String(v[i][9]) === x.sid) { row = i + 1; break; }
-    if (!row) return;
-  }
-  sh.getRange(row, 2).setValue(Utilities.formatDate(new Date(t), TZ, 'yyyy-MM-dd HH:mm'));
-  sh.getRange(row, 7, 1, 3).setValues([[dur_(Math.round((t - x.start) / MIN)) || '0분', String(x.n || 0), how]]);
+  var t = Date.now();
+  later_(['e', x.sid, Utilities.formatDate(new Date(t), TZ, 'yyyy-MM-dd HH:mm'), [dur_(Math.round((t - x.start) / MIN)) || '0분', String(x.n || 0), how]]);
 }
 
 /* ───────── 알림 ───────── */
@@ -655,7 +689,7 @@ function relay_(o) {
 }
 // 발송 계정과 처음 한 번 연결 (열쇠는 이때 한 번만 받아 이 스크립트에 보관)
 function linkMail() {
-  if (!prop_('mailKey')) { var r = relay_({ a: 'claim' }); if (!r.ok) throw new Error('연결 안 됨: ' + r.err); props_().setProperty('mailKey', r.key); }
+  if (!prop_('mailKey')) { var r = relay_({ a: 'claim' }); if (!r.ok) throw new Error('연결 안 됨: ' + r.err); setP_('mailKey', r.key); }
   testMail();
 }
 function mailHtml_(m) {
@@ -691,6 +725,13 @@ function adminLogin_(q) {
   c.put('ad' + hash_(tok).slice(0, 30), '1', 21600);
   return { ok: true, tok: tok };
 }
+// 기록은 자물쇠 밖에서 읽음. 시트가 안 되면 기록만 비움
+function logView_() {
+  try {
+    if (!toSheet_()) return [];
+    return sheet_(SH.LOG).getDataRange().getValues().slice(1).slice(-30).reverse().map(function (r) { return { s: String(r[0]), e: String(r[1]), name: String(r[2]), car: String(r[5]), dur: String(r[6]), how: String(r[8]) }; });
+  } catch (e) { console.error('기록 읽기: ' + (e && e.message || e)); return []; }
+}
 function admin_(q) {
   var cc = CacheService.getScriptCache();
   if (!q.tok || !cc.get('ad' + hash_(String(q.tok)).slice(0, 30))) fail_('PW');
@@ -713,15 +754,13 @@ function admin_(q) {
   }
   var found = null;
   if (q.op === 'find') {   // 번호판(일부도 됨) 또는 이름으로 차주 찾기
-    var pk = plate_(q.k), nk = str_(q.k, 30).toLowerCase(), uv = sheet_(SH.USER).getDataRange().getValues(); found = [];
-    if (nk.length >= 2) for (var j = uv.length - 1; j > 0 && found.length < 20; j--) { var f = rowU_(uv[j], j + 1); if ((pk.length >= 2 && f.plate.indexOf(pk) >= 0) || f.name.toLowerCase().indexOf(nk) >= 0) found.push({ name: f.name, phone: f.phone, email: f.email, car: f.car, color: (COLORS[f.color] || [''])[0], plate: f.plate, last: String(uv[j][10]).slice(0, 10) }); }
+    var pk = plate_(q.k), nk = str_(q.k, 30).toLowerCase();
+    found = nk.length < 2 ? [] : users_().filter(function (f) { return (pk.length >= 2 && f.plate.indexOf(pk) >= 0) || f.name.toLowerCase().indexOf(nk) >= 0; }).slice(0, 20).map(function (f) { return { name: f.name, phone: f.phone, email: f.email, car: f.car, color: (COLORS[f.color] || [''])[0], plate: f.plate, last: f.last.slice(0, 10) }; });
   }
-  SpreadsheetApp.flush();
   st = getSt_();
   var c = cfg_(), cur = null;
   if (st.cur) { var o = userById_(st.cur.uid) || {}; cur = { name: st.cur.name, car: st.cur.car, kind: st.cur.kind, color: st.cur.color, start: st.cur.start, end: st.cur.end, tot: st.cur.tot || 0, plate: o.plate, phone: o.phone, email: o.email }; }
-  var lv = sheet_(SH.LOG).getDataRange().getValues().slice(1).slice(-30).reverse().map(function (r) { return { s: String(r[0]), e: String(r[1]), name: String(r[2]), car: String(r[5]), dur: String(r[6]), how: String(r[8]) }; });
-  return { ok: true, found: found, now: Date.now(), cur: cur, blocked: blockEnd_(Date.now(), c), q: st.q.map(function (x) { var o = userById_(x.uid) || {}; return { name: x.name, phone: o.phone, car: x.car, plate: o.plate, until: x.until || 0 }; }), log: lv, mail: MailApp.getRemainingDailyQuota(),
+  return { ok: true, found: found, now: Date.now(), cur: cur, blocked: blockEnd_(Date.now(), c), q: st.q.map(function (x) { var o = userById_(x.uid) || {}; return { name: x.name, phone: o.phone, car: x.car, plate: o.plate, until: x.until || 0 }; }), mail: MailApp.getRemainingDailyQuota(),
     cfg: { hours: c.hours, radius: c.radius, turnMin: c.turnMin, repeatMin: c.repeatMin, queueMax: c.queueMax, lat: c.lat, lng: c.lng, sunBlock: c.sunBlock === '예', sunFrom: c.sunFrom, sunTo: c.sunTo } };
 }
 
@@ -782,7 +821,7 @@ function setup() {
   if (!P.getProperty('vapid')) { var k = newKey_(); P.setProperty('vapidPub', b64u_(k.pub)); P.setProperty('vapid', hex_(k.d)); }
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'tick') ScriptApp.deleteTrigger(t); });
   ScriptApp.newTrigger('tick').timeBased().everyMinutes(1).create();
-  CacheService.getScriptCache().remove('cfg');
+  MEMO = null; importUsers();
   ss.setActiveSheet(a);
   try { SpreadsheetApp.getUi().alert('설치가 끝났습니다.\n\n다음: 배포 › 새 배포 › 웹 앱 (실행: 나, 액세스 권한: 모든 사용자)\n그다음 「주소」 시트 노란 칸에 배포 주소를 붙여 넣으세요.'); } catch (e) { }
 }
@@ -929,7 +968,7 @@ function sendPush_(m) {
   if (!dead.length) return;
   var lock = LockService.getScriptLock(); if (!lock.tryLock(5000)) return;
   try {
-    var u = userById_(m.uid);
-    if (u) sheet_(SH.USER).getRange(u.row, 10).setValue(JSON.stringify(u.push.filter(function (x) { return dead.indexOf(x.endpoint) < 0; })));
+    MEMO = null; var u = userById_(m.uid);
+    if (u) { u.push = u.push.filter(function (x) { return dead.indexOf(x.endpoint) < 0; }); putUser_(u); }
   } finally { lock.releaseLock(); }
 }
