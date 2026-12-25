@@ -8,7 +8,7 @@
 <title>EV 충전 관리</title>
 <link rel="icon" type="image/png" href="../icons/icon-32.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="../app.css?v=5">
+<link rel="stylesheet" href="../app.css?v=6">
 <style>
 #app{max-width:560px}
 .set .row input{width:104px;height:44px;border:1px solid var(--edge);border-radius:11px;text-align:right;padding:0 10px;font-size:17px;font-weight:600;background:#fff}
@@ -20,11 +20,11 @@
 <body>
 <main id="app"></main>
 <div id="toast" role="status" aria-live="polite"></div>
-<script src="../config.js?v=5"></script>
+<script src="../config.js?v=6"></script>
 <script>
 'use strict';
 const $ = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-let tok = null, D = null, off = 0; try { tok = sessionStorage.getItem('ev.adm'); } catch (e) { }
+let fk = '', tok = null, D = null, off = 0; try { tok = sessionStorage.getItem('ev.adm'); } catch (e) { }
 const M = { PW: '비밀번호가 맞지 않거나 로그인 시간이 지났습니다.', WAIT: '여러 번 틀렸습니다. 10분 뒤에 다시 해 주세요.', GPS: '위치를 확인할 수 없습니다. 위치 권한을 허용해 주세요.', RANGE: '입력한 값이 허용 범위를 벗어났습니다.', BUSY: '잠시 후 다시 눌러 주세요.', NET: '연결할 수 없습니다.', SETUP: '서버 주소가 아직 설정되지 않았습니다.' };
 let tt; const toast = m => { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 3500); };
 async function api(p) {
@@ -41,9 +41,12 @@ function draw() {
   $('#app').innerHTML = `<header class="top"><div><h1>EV 충전 관리</h1><div class="sub">LA 나성순복음교회</div></div><div class="r"><button class="sq" data-a="load">새로고침</button><button class="sq" data-a="logout">나가기</button></div></header>
   ${c.lat == null ? `<div class="card pad" style="background:#FDE7DC"><h2 class="mid" style="color:#A83406">충전기 위치를 먼저 저장해 주세요</h2><p class="sm" style="color:#6b2a10">충전기 바로 앞에 서서 아래 「현재 위치 저장」을 누르면 됩니다. 저장하기 전에는 아무도 체크인할 수 없습니다.</p></div>` : ''}
   <div class="ttl"><h2>지금</h2><span>${D.blocked ? '주일 사용 제한 중' : ''}</span></div>
-  <div class="card pad">${x ? `<div class="n" style="display:flex;justify-content:space-between;gap:10px"><b style="font-size:21px">${esc(x.name)}</b><span class="chip ${late ? 'or' : 'bl'}">${late ? '권장 시간 지남' : '충전 중'}</span></div><p class="sm">${esc(x.car)}<br>${clock(x.start)} 시작 · ${clock(x.end)} 권장 종료<br>누적 ${hm((x.tot || 0) + Math.max(0, Date.now() + off - x.start) / 6e4)}<br><a href="tel:${esc(String(x.phone || '').replace(/[^\d+]/g, ''))}">${esc(x.phone)}</a></p><div style="margin-top:14px">${btn('체크아웃 처리', 'out', 's k')}</div>` : '<p class="sm" style="margin:0">비어 있습니다</p>'}</div>
+  <div class="card pad">${x ? `<div class="n" style="display:flex;justify-content:space-between;gap:10px"><b style="font-size:21px">${esc(x.name)}</b><span class="chip ${late ? 'or' : 'bl'}">${late ? '권장 시간 지남' : '충전 중'}</span></div><p class="sm">${esc(x.car)}${x.plate ? ' · <b>' + esc(x.plate) + '</b>' : ''}<br>${clock(x.start)} 시작 · ${clock(x.end)} 권장 종료<br>누적 ${hm((x.tot || 0) + Math.max(0, Date.now() + off - x.start) / 6e4)}<br><a href="tel:${esc(String(x.phone || '').replace(/[^\d+]/g, ''))}">${esc(x.phone)}</a></p><div style="margin-top:14px">${btn('체크아웃 처리', 'out', 's k')}</div>` : '<p class="sm" style="margin:0">비어 있습니다</p>'}</div>
   <div class="ttl"><h2>대기</h2><span>${D.q.length}명</span></div>
-  <div class="card">${D.q.map((w, i) => `<div class="q"><i>${i + 1}</i><b>${esc(w.name)}<br><span><a href="tel:${esc(String(w.phone || '').replace(/[^\d+]/g, ''))}">${esc(w.phone)}</a></span></b><button class="lk" data-a="kick" data-i="${i}">빼기</button></div>`).join('') || '<div class="q no"><b>없음</b></div>'}</div>
+  <div class="card">${D.q.map((w, i) => `<div class="q"><i>${i + 1}</i><b>${esc(w.name)}<br><span><a href="tel:${esc(String(w.phone || '').replace(/[^\d+]/g, ''))}">${esc(w.phone)}</a>${w.plate ? ' · ' + esc(w.plate) : ''}</span></b><button class="lk" data-a="kick" data-i="${i}">빼기</button></div>`).join('') || '<div class="q no"><b>없음</b></div>'}</div>
+  <div class="ttl"><h2>차주 찾기</h2></div>
+  <div class="card pad"><div class="f" style="margin:0"><label for="fk">번호판 번호 (일부도 됩니다) 또는 이름</label><input id="fk" value="${esc(fk)}" autocomplete="off" autocapitalize="characters" placeholder="예: 8ABC123"></div><div style="margin-top:12px">${btn('찾기', 'find', 's')}</div>
+  ${D.found ? D.found.map(u => `<div class="q" style="align-items:flex-start;padding:12px 0"><b>${esc(u.name)}<br><span><a href="tel:${esc(u.phone.replace(/[^\d+]/g, ''))}">${esc(u.phone)}</a><br>${esc(u.email)}</span></b><span style="text-align:right">${esc(u.plate || '번호 없음')}<br>${esc(u.car)} · ${esc(u.color)}</span></div>`).join('') || '<p class="sm" style="margin:14px 0 0">등록된 차가 없습니다. 체크인하지 않은 차일 수 있습니다.</p>' : ''}</div>
   <div class="ttl"><h2>충전기 위치</h2><span>${c.lat == null ? '저장 안 됨' : `<a target="_blank" rel="noopener" href="https://www.google.com/maps?q=${c.lat},${c.lng}">지도에서 보기</a>`}</span></div>
   <div class="card pad"><p class="sm" style="margin:0 0 14px">충전기 바로 앞에서 누르세요.</p>${btn('현재 위치 저장', 'here', c.lat == null ? 'p' : 's')}</div>
   <div class="ttl"><h2>설정</h2></div>
@@ -55,6 +58,7 @@ function draw() {
 const op = async p => { D = await api(Object.assign({ a: 'admin', tok }, p || {})); off = D.now - Date.now(); draw(); };
 const DO = {
   async login() { const j = await api({ a: 'adminLogin', pw: $('#pw').value }); tok = j.tok; try { sessionStorage.setItem('ev.adm', tok); } catch (e) { } await op(); },
+  async find() { fk = $('#fk').value.trim(); if (fk.length < 2) return toast('두 글자 이상 입력해 주세요.'); await op({ op: 'find', k: fk }); $('#fk').scrollIntoView({ block: 'center' }); },
   load: () => op(), logout() { tok = null; try { sessionStorage.removeItem('ev.adm'); } catch (e) { } login(); },
   async out() { if (confirm(D.cur.name + ' 님을 체크아웃 처리할까요?')) await op({ op: 'out' }); },
   async kick(b) { const w = D.q[b.dataset.i]; if (confirm(w.name + ' 님을 대기에서 뺄까요?')) await op({ op: 'kick', i: +b.dataset.i, name: w.name }); },
@@ -66,7 +70,7 @@ const DO = {
   async set() { const v = {}; ['hours', 'repeatMin', 'queueMax', 'turnMin', 'radius', 'sunFrom', 'sunTo'].forEach(k => v[k] = $('#' + k).value); v.sunBlock = $('#sunBlock').checked; await op({ op: 'set', v }); toast('저장했습니다.'); }
 };
 document.addEventListener('click', async e => { const b = e.target.closest('[data-a]'); if (!b || b.classList.contains('busy')) return; b.classList.add('busy'); try { await DO[b.dataset.a](b); } catch (x) { toast(M[x] || '오류가 났습니다.'); if (x === 'PW' && D) DO.logout(); } finally { b.classList.remove('busy'); } });
-document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'pw') $('[data-a=login]').click(); });
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'pw') $('[data-a=login]').click(); if (e.key === 'Enter' && e.target.id === 'fk') $('[data-a=find]').click(); });
 login(); if (tok) op().catch(login);
 </script>
 </body>

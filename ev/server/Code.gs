@@ -195,13 +195,13 @@ function clock_(t, en) {
 
 /* ───────── 회원 ───────── */
 // A id · B 열쇠(해시) · C 이름 · D 전화 · E 이메일 · F 차 · G 차종 · H 색 · I 언어 · J 푸시 · K 마지막 사용 · L 사진
-var UH = ['ID', '열쇠', '이름', '전화번호', '이메일', '차량', '차종', '색상', '언어', '푸시', '마지막 사용', '사진', '누적 충전 (분)', '충전 횟수'];
+var UH = ['ID', '열쇠', '이름', '전화번호', '이메일', '차량', '차종', '색상', '언어', '푸시', '마지막 사용', '사진', '누적 충전 (분)', '충전 횟수', '번호판'];
 
 function hash_(s) {
   return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, s, Utilities.Charset.UTF_8).map(function (b) { return ('0' + (b & 255).toString(16)).slice(-2); }).join('');
 }
 function rowU_(r, i) {
-  return { row: i, id: String(r[0]), key: String(r[1]), name: String(r[2]), phone: String(r[3]), email: String(r[4]), car: String(r[5]), kind: String(r[6]), color: String(r[7]), lang: String(r[8]), push: r[9] ? JSON.parse(r[9]) : [], photo: String(r[11] || ''), tot: Number(r[12]) || 0, cnt: Number(r[13]) || 0 };
+  return { row: i, id: String(r[0]), key: String(r[1]), name: String(r[2]), phone: String(r[3]), email: String(r[4]), car: String(r[5]), kind: String(r[6]), color: String(r[7]), lang: String(r[8]), push: r[9] ? JSON.parse(r[9]) : [], photo: String(r[11] || ''), tot: Number(r[12]) || 0, cnt: Number(r[13]) || 0, plate: String(r[14] || '') };
 }
 function userById_(id) {
   if (!id) return null;
@@ -229,6 +229,10 @@ function addKey_(u, lim) {
   sheet_(SH.USER).getRange(u.row, 2).setValue(u.key); DIRTY.push(u.id);
   return key;
 }
+// 나중에 늘어난 칸의 제목
+function heads_(sh) { if (!sh.getRange(1, UH.length).getValue()) sh.getRange(1, 1, 1, UH.length).setValues([UH]); }
+// 번호판: 관리자와 본인만 봄. 글자와 숫자만 남김
+function plate_(v) { return str_(v, 16).toUpperCase().replace(/[^A-Z0-9가-힣]/g, ''); }
 function mask_(e) { return e.replace(/^(.)[^@]*/, '$1***'); }
 // 체크인하기 → 전화번호: 등록한 분이면 이름과 차를 불러옴. 충전기 근처에서만
 function find_(q) {
@@ -253,7 +257,7 @@ function auth_(q, soft) {
   if (soft) return null;
   fail_('AUTH');
 }
-function mine_(u) { return { id: u.id, name: u.name, phone: u.phone, email: u.lim ? mask_(u.email) : u.email, car: u.car, kind: u.kind, color: u.color, photo: u.photo, push: u.push.length, lim: u.lim ? 1 : 0, tot: u.tot || 0, cnt: u.cnt || 0 }; }
+function mine_(u) { return { id: u.id, name: u.name, phone: u.phone, email: u.lim ? mask_(u.email) : u.email, car: u.car, kind: u.kind, color: u.color, photo: u.photo, push: u.push.length, lim: u.lim ? 1 : 0, tot: u.tot || 0, cnt: u.cnt || 0, plate: u.lim && u.plate ? u.plate.charAt(0) + '***' : u.plate || '' }; }
 
 function save_(q) {
   var name = safe_(str_(q.name, 30)), phone = str_(q.phone, 24), email = str_(q.email, 80).toLowerCase(), car = safe_(str_(q.car, 40));
@@ -262,6 +266,8 @@ function save_(q) {
   if (phone.replace(/\D/g, '').length < 10 || /[^\d\s()+.\-]/.test(phone)) fail_('PHONE');
   if (!/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]{2,}$/.test(email)) fail_('EMAIL');
   if (!car) fail_('CAR');
+  var plate = u && u.plate && /\*/.test(String(q.plate || '')) ? u.plate : plate_(q.plate);   // 가려진 채로 오면 그대로 둠
+  if (plate.length < 2 || plate.length > 8) fail_('PLATE');
   var kind = KINDS.indexOf(q.kind) < 0 ? 'cuv' : q.kind, color = COLORS[q.color] ? q.color : 'white', lang = q.lang === 'en' ? 'en' : 'ko';
   var sh = sheet_(SH.USER), key = null, photo = u ? u.photo : '';
   if (!u) {
@@ -274,13 +280,14 @@ function save_(q) {
     if (!/^data:image\/(jpeg|webp);base64,[A-Za-z0-9+\/=]+$/.test(q.photo) || q.photo.length > 220000) fail_('PHOTO');
     photoPut_(u.id, q.photo); photo = String(Date.now());
   }
-  sh.getRange(u.row, 1, 1, UH.length).setNumberFormat('@').setValues([[u.id, u.key, safe_(name), safe_(phone), safe_(email), safe_(car), kind, color, lang, JSON.stringify(u.push), now_(), photo, String(u.tot || 0), String(u.cnt || 0)]]);
+  sh.getRange(u.row, 1, 1, UH.length).setNumberFormat('@').setValues([[u.id, u.key, safe_(name), safe_(phone), safe_(email), safe_(car), kind, color, lang, JSON.stringify(u.push), now_(), photo, String(u.tot || 0), String(u.cnt || 0), plate]]);
+  heads_(sh);
   DIRTY.push(u.id);
   // 지금 충전 중이거나 대기 중이면 바뀐 정보를 바로 반영
   var st = getSt_(), hit = false;
   [st.cur].concat(st.q).forEach(function (x) { if (x && x.uid === u.id) { x.name = name; x.car = car; x.kind = kind; x.color = color; x.photo = photo; hit = true; } });
   if (hit) putSt_(st);
-  var me = mine_({ id: u.id, name: name, phone: phone, email: email, car: car, kind: kind, color: color, photo: photo, push: u.push, lim: u.lim, tot: u.tot, cnt: u.cnt });
+  var me = mine_({ id: u.id, name: name, phone: phone, email: email, car: car, kind: kind, color: color, photo: photo, push: u.push, lim: u.lim, tot: u.tot, cnt: u.cnt, plate: plate });
   return { ok: true, me: me, key: key };
 }
 function now_() { return Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm'); }
@@ -442,7 +449,7 @@ function finish_(st, how) {
   logEnd_(x, how);
   var u = userById_(x.uid);   // 누적 충전 시간 (체크인부터 체크아웃까지)
   if (u) {
-    var sh = sheet_(SH.USER); if (!sh.getRange(1, 13).getValue()) sh.getRange(1, 13, 1, 2).setValues([UH.slice(12)]);
+    var sh = sheet_(SH.USER); heads_(sh);
     sh.getRange(u.row, 13, 1, 2).setValues([[String(u.tot + Math.max(0, Math.round((Date.now() - x.start) / MIN))), String(u.cnt + 1)]]); DIRTY.push(u.id);
   }
   st.cur = null;
@@ -642,9 +649,25 @@ function flush_() {
   });
 }
 function esc_(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+// 메일은 lift@lafgc.com 계정의 발송 스크립트(Mail.gs)로 보내고, 안 되면 이 계정으로 보냄
+var MAIL_URL = '';
 function sendMail_(m) {
-  if (MailApp.getRemainingDailyQuota() < 1) { console.error('오늘 보낼 수 있는 이메일을 모두 썼습니다'); return; }
-  MailApp.sendEmail({ to: m.to, subject: '[EV] ' + m.subj, body: m.head + '\n\n' + m.body + (m.info ? '\n\n' + m.info.map(function (r) { return r[0] + ': ' + r[1]; }).join('\n') : '') + (m.btn ? '\n\n' + m.btn[0] + ': ' + m.btn[1] : ''), htmlBody: mailHtml_(m), name: m.en ? 'LA Full Gospel Church EV Charging' : 'LA 나성순복음교회 EV 충전' });
+  var x = { to: m.to, subject: '[EV] ' + m.subj, body: m.head + '\n\n' + m.body + (m.info ? '\n\n' + m.info.map(function (r) { return r[0] + ': ' + r[1]; }).join('\n') : '') + (m.btn ? '\n\n' + m.btn[0] + ': ' + m.btn[1] : ''), htmlBody: mailHtml_(m), name: m.en ? 'LA Full Gospel Church EV Charging' : 'LA 나성순복음교회 EV 충전' };
+  var key = MAIL_URL && prop_('mailKey');
+  if (key) {
+    try { if (relay_({ key: key, to: x.to, subject: x.subject, body: x.body, html: x.htmlBody, name: x.name }).ok) return 'relay'; console.error('메일 발송 계정이 거절함'); }
+    catch (e) { console.error('메일 발송 계정 연결 안 됨: ' + (e && e.message || e)); }
+  }
+  if (MailApp.getRemainingDailyQuota() < 1) { console.error('오늘 보낼 수 있는 이메일을 모두 썼습니다'); return ''; }
+  MailApp.sendEmail(x); return 'self';
+}
+function relay_(o) {
+  return JSON.parse(UrlFetchApp.fetch(MAIL_URL, { method: 'post', contentType: 'application/json', payload: JSON.stringify(o), muteHttpExceptions: true }).getContentText());
+}
+// 발송 계정과 처음 한 번 연결 (열쇠는 이때 한 번만 받아 이 스크립트에 보관)
+function linkMail() {
+  if (!prop_('mailKey')) { var r = relay_({ a: 'claim' }); if (!r.ok) throw new Error('연결 안 됨: ' + r.err); props_().setProperty('mailKey', r.key); }
+  testMail();
 }
 function mailHtml_(m) {
   var F = "font-family:'IBM Plex Sans KR',Pretendard,-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Noto Sans KR','Malgun Gothic',sans-serif;", main = m.late ? '#B93A08' : '#1450E0';
@@ -699,12 +722,17 @@ function admin_(q) {
     if (q.v && q.v.sunBlock != null) setCfg_('sunBlock', q.v.sunBlock ? '예' : '아니오');
     ['sunFrom', 'sunTo'].forEach(function (k) { if (q.v && q.v[k] != null) { if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(q.v[k])) fail_('RANGE', { k: k }); setCfg_(k, q.v[k]); } });
   }
+  var found = null;
+  if (q.op === 'find') {   // 번호판(일부도 됨) 또는 이름으로 차주 찾기
+    var pk = plate_(q.k), nk = str_(q.k, 30).toLowerCase(), uv = sheet_(SH.USER).getDataRange().getValues(); found = [];
+    if (nk.length >= 2) for (var j = uv.length - 1; j > 0 && found.length < 20; j--) { var f = rowU_(uv[j], j + 1); if ((pk.length >= 2 && f.plate.indexOf(pk) >= 0) || f.name.toLowerCase().indexOf(nk) >= 0) found.push({ name: f.name, phone: f.phone, email: f.email, car: f.car, color: (COLORS[f.color] || [''])[0], plate: f.plate, last: String(uv[j][10]).slice(0, 10) }); }
+  }
   SpreadsheetApp.flush();
   st = getSt_();
   var c = cfg_(), cur = null;
-  if (st.cur) { var o = userById_(st.cur.uid) || {}; cur = { name: st.cur.name, car: st.cur.car, kind: st.cur.kind, color: st.cur.color, start: st.cur.start, end: st.cur.end, tot: st.cur.tot || 0, phone: o.phone, email: o.email }; }
+  if (st.cur) { var o = userById_(st.cur.uid) || {}; cur = { name: st.cur.name, car: st.cur.car, kind: st.cur.kind, color: st.cur.color, start: st.cur.start, end: st.cur.end, tot: st.cur.tot || 0, plate: o.plate, phone: o.phone, email: o.email }; }
   var lv = sheet_(SH.LOG).getDataRange().getValues().slice(1).slice(-30).reverse().map(function (r) { return { s: String(r[0]), e: String(r[1]), name: String(r[2]), car: String(r[5]), dur: String(r[6]), how: String(r[8]) }; });
-  return { ok: true, now: Date.now(), cur: cur, blocked: blockEnd_(Date.now(), c), q: st.q.map(function (x) { var o = userById_(x.uid) || {}; return { name: x.name, phone: o.phone, car: x.car, until: x.until || 0 }; }), log: lv, mail: MailApp.getRemainingDailyQuota(),
+  return { ok: true, found: found, now: Date.now(), cur: cur, blocked: blockEnd_(Date.now(), c), q: st.q.map(function (x) { var o = userById_(x.uid) || {}; return { name: x.name, phone: o.phone, car: x.car, plate: o.plate, until: x.until || 0 }; }), log: lv, mail: MailApp.getRemainingDailyQuota(),
     cfg: { hours: c.hours, radius: c.radius, turnMin: c.turnMin, repeatMin: c.repeatMin, queueMax: c.queueMax, lat: c.lat, lng: c.lng, sunBlock: c.sunBlock === '예', sunFrom: c.sunFrom, sunTo: c.sunTo } };
 }
 
@@ -714,7 +742,8 @@ function onOpen() {
   SpreadsheetApp.getUi().createMenu('EV 충전').addItem('처음 설치 / 고치기', 'setup').addItem('나에게 시험 메일 보내기', 'testMail').addToUi();
 }
 function testMail() {
-  sendMail_({ to: Session.getEffectiveUser().getEmail(), en: false, subj: '시험 메일', head: '권장 시간이 30분 지났습니다', body: '(시험 메일입니다) 다음 분을 위해 차를 옮겨 주세요. 2명이 기다리고 있습니다.', btn: ['차 뺐어요, 체크아웃', SITE], img: 'late-cuv-white', late: true, info: [['차량', '현대 아이오닉 5 · 흰색'], ['체크인', '오전 10:05'], ['권장 종료', '오후 1:05'], ['대기', '2명']] });
+  var via = sendMail_({ to: Session.getEffectiveUser().getEmail(), en: false, subj: '시험 메일', head: '권장 시간이 30분 지났습니다', body: '(시험 메일입니다) 다음 분을 위해 차를 옮겨 주세요. 2명이 기다리고 있습니다.', btn: ['차 뺐어요, 체크아웃', SITE], img: 'late-cuv-white', late: true, info: [['차량', '현대 아이오닉 5 · 흰색'], ['체크인', '오전 10:05'], ['권장 종료', '오후 1:05'], ['대기', '2명']] });
+  console.log(via === 'relay' ? '발송 계정으로 보냈습니다' : '이 계정으로 보냈습니다');
 }
 
 function setup() {

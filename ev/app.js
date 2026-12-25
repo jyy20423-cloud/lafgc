@@ -30,7 +30,7 @@ const pic = (type, k, c) => `${BASE}img/${type}-${k || 'cuv'}-${c || 'white'}.we
 const ERR = {
   BUSY: ['잠시 후 다시 눌러 주세요.', 'Please try again in a moment.'], AUTH: ['내 정보를 다시 등록해 주세요.', 'Please register again.'],
   NAME: ['이름을 입력해 주세요.', 'Enter your name.'], PHONE: ['전화번호 10자리를 입력해 주세요.', 'Enter a 10-digit phone number.'], EMAIL: ['이메일 주소를 확인해 주세요.', 'Check your email address.'],
-  CAR: ['차량 모델을 입력해 주세요.', 'Enter your car model.'], PHOTO: ['사진을 다시 골라 주세요.', 'Please choose another photo.'],
+  PLATE: ['차 번호판 번호를 입력해 주세요.', 'Enter your license plate number.'], CAR: ['차량 모델을 입력해 주세요.', 'Enter your car model.'], PHOTO: ['사진을 다시 골라 주세요.', 'Please choose another photo.'],
   NOLOC: ['충전기 위치가 아직 설정되지 않았습니다. 교회 사무실에 알려 주세요.', 'The charger location is not set yet. Please tell the church office.'],
   GPS: ['위치를 확인할 수 없습니다. 위치 권한을 허용해 주세요.', 'We could not get your location. Please allow location access.'],
   ACC: ['위치가 정확하지 않습니다. 충전기 앞 야외에서 다시 눌러 주세요.', 'Your location is not accurate enough. Try again outdoors by the charger.'],
@@ -210,6 +210,7 @@ const FORM = {
       ${other ? `<div class="f"><label for="kd">${L('차종', 'Body type')}</label><select id="kd">${KINDS.map(k => `<option value="${k[0]}" ${k[0] === d.kind ? 'selected' : ''}>${L(k[1], k[2])}</option>`).join('')}</select></div>` : `<div class="f"><label for="md">${L('모델', 'Model')}</label><select id="md" ${mk ? '' : 'disabled'}><option value="">${L('선택', 'Select')}</option>${mk ? mk.m.map(m => `<option ${m[0] === d.model ? 'selected' : ''} value="${esc(m[0])}">${esc(L(m[0], m[2] || m[0]))}</option>`).join('') : ''}</select></div>`}</div>
       ${other ? fld('cn', L('차 이름', 'Car name'), d.car, `maxlength="30" autocomplete="off" placeholder="${L('예: 폴스타 2', 'e.g. Polestar 2')}"`) : ''}
       <div class="lab" style="margin-top:16px">${L('색상', 'Color')}</div><div class="sw">${COLORS.map(c => `<button data-a="color" data-v="${c[0]}" aria-label="${L(c[1], c[2])}" aria-pressed="${c[0] === d.color}" style="background:${c[3]}"></button>`).join('')}</div>
+      ${fld('pl', L('차 번호판 번호', 'License plate'), d.plate || '', 'maxlength="10" autocomplete="off" autocapitalize="characters" spellcheck="false" style="text-transform:uppercase" placeholder="' + L('예: 8ABC123', 'e.g. 8ABC123') + '"')}<p class="note" style="margin-top:6px">${L('번호판 번호는 관리자만 봅니다. 다른 이용자에게는 보이지 않습니다.', 'Only the church admin can see your plate number.')}</p>
       <p class="note">${d.photo ? L('충전하는 동안 이 사진이 누구에게나 보입니다. 번호판이 보이는 사진은 피해 주세요.', 'While you charge, anyone can see this photo. Please avoid showing your license plate.') : L('실제 사진을 넣으면 다른 분들이 체크인한 차인지 바로 알아볼 수 있습니다. 이름과 차 정보, 사진은 충전하는 동안 누구에게나 보입니다.', 'A real photo helps others see that your car is checked in. Anyone can see your name and car while you charge.')}</p><input type="file" id="ph" accept="image/*" hidden>` + act_(btn(d.photo ? L('사진 지우고 그림으로', 'Remove photo') : L('내 차 사진 넣기 (추천)', 'Add a photo of my car (recommended)'), d.photo ? 'nophoto' : 'photo', 's') + btn(me ? L('저장', 'Save') : L('다음', 'Next'), 'carNext'));
   },
   info() {
@@ -276,16 +277,16 @@ function mkDraft() {
   const m = me || {}; let make = '', model = '';
   for (const k in CARS) for (const x of CARS[k].m) if (m.car && (m.car === carKo(k, x) || m.car === carEn(k, x))) { make = k; model = x[0]; }
   if (m.car && !make) make = '기타';
-  draft = { make, model, car: m.car || '', kind: m.kind || 'cuv', color: m.color || 'white', name: m.name || '', phone: m.phone || '', email: m.email || '', photo: m.photo ? store.get('photo') || '' : '', ph: undefined };
+  draft = { make, model, car: m.car || '', kind: m.kind || 'cuv', color: m.color || 'white', name: m.name || '', phone: m.phone || '', email: m.email || '', photo: m.photo ? store.get('photo') || '' : '', ph: undefined, plate: m.plate || '' };
 }
-const read = () => { const g = (i, k) => { const e = $('#' + i); if (e) draft[k] = e.value.trim(); }; g('nm', 'name'); g('tel', 'phone'); g('em', scr === 'restore' ? 're' : 'email'); g('cn', 'car'); };
+const read = () => { const g = (i, k) => { const e = $('#' + i); if (e) draft[k] = e.value.trim(); }; g('nm', 'name'); g('tel', 'phone'); g('em', scr === 'restore' ? 're' : 'email'); g('cn', 'car'); g('pl', 'plate'); };
 const bad = (id, code) => { const e = $('#' + id); if (e) { e.setAttribute('aria-invalid', 'true'); e.focus(); } throw fail(code); };
-function chkCar() { if (!draft.car) { toast(say(fail('CAR'))); return false; } return true; }
-const same = b => me && b.photo === undefined && ['name', 'phone', 'email', 'car', 'kind', 'color'].every(k => me[k] === b[k]) && store.get('slang') === lang;
+function chkCar() { if (!draft.car) { toast(say(fail('CAR'))); return false; } if ((draft.plate || '').replace(/[\s-]/g, '').length < 2) { if (scr !== 'car') go('car'); toast(say(fail('PLATE'))); const e = $('#pl'); if (e) { e.setAttribute('aria-invalid', 'true'); e.focus(); } return false; } return true; }
+const same = b => me && b.photo === undefined && ['name', 'phone', 'email', 'car', 'kind', 'color', 'plate'].every(k => me[k] === b[k]) && store.get('slang') === lang;
 async function saveMe() {
   read();
   if (!draft.name) bad('nm', 'NAME'); if (draft.phone.replace(/\D/g, '').length < 10) bad('tel', 'PHONE'); if (!/^\S+@\S+\.\S{2,}$/.test(draft.email)) bad('em', 'EMAIL');
-  const b = { name: draft.name, phone: draft.phone, email: draft.email, car: draft.car, kind: draft.kind, color: draft.color, lang };
+  const b = { name: draft.name, phone: draft.phone, email: draft.email, car: draft.car, kind: draft.kind, color: draft.color, plate: draft.plate, lang };
   if (draft.ph !== undefined) b.photo = draft.ph;
   if (same(b)) return;
   const j = await api('save', b); store.set('slang', lang);
@@ -312,7 +313,7 @@ const DO = {
   back() { if (scr === 'car' && !me && intent) { } history.length > 1 && history.state && history.state.s !== 'home' ? history.back() : go('home', true); },
   home() { outTok = null; scr = 'home'; go('home', true); poll(); },
   retry() { neterr = false; draw(); poll(); },
-  lang() { lang = lang === 'en' ? 'ko' : 'en'; store.set('lang', lang); draw(); if (me) { mkDraft(); api('save', { name: me.name, phone: me.phone, email: me.email, car: me.car, kind: me.kind, color: me.color, lang }).catch(() => { }); } },
+  lang() { lang = lang === 'en' ? 'ko' : 'en'; store.set('lang', lang); draw(); if (me) { mkDraft(); api('save', { name: me.name, phone: me.phone, email: me.email, car: me.car, kind: me.kind, color: me.color, plate: me.plate, lang }).catch(() => { }); } },
   me() { intent = 'edit'; mkDraft(); go(me ? 'info' : 'phone'); },
   startIn() { intent = 'checkin'; mkDraft(); go(me ? 'info' : 'phone'); },
   startJoin(b) { intent = 'join'; mkDraft(); if (!me) return go('phone'); const ap = askPush(); act(b, async () => { const p = await locate(); here = p; take(await api('join', p)); ap.then(resub); draw(); scrollTo(0, 0); toast(L('대기 등록했습니다.', 'You are on the waitlist.')); }); },
