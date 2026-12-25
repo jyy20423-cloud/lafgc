@@ -8,7 +8,7 @@
 <title>EV 충전 관리</title>
 <link rel="icon" type="image/png" href="../icons/icon-32.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="../app.css?v=2">
+<link rel="stylesheet" href="../app.css?v=3">
 <style>
 #app{max-width:560px}
 .set .row input{width:104px;height:44px;border:1px solid var(--edge);border-radius:11px;text-align:right;padding:0 10px;font-size:17px;font-weight:600;background:#fff}
@@ -20,7 +20,7 @@
 <body>
 <main id="app"></main>
 <div id="toast" role="status" aria-live="polite"></div>
-<script src="../config.js?v=2"></script>
+<script src="../config.js?v=3"></script>
 <script>
 'use strict';
 const $ = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -34,10 +34,10 @@ async function api(p) {
 }
 const clock = t => new Intl.DateTimeFormat('ko-KR', { timeZone: 'America/Los_Angeles', hour: 'numeric', minute: '2-digit' }).format(t);
 const btn = (t, a, k, x) => `<button class="btn ${k}" data-a="${a}" ${x || ''}>${t}</button>`;
-function login() { D = null; $('#app').innerHTML = `<header class="top"><div><h1>EV 충전 관리</h1><div class="sub">나성순복음교회</div></div></header><div class="f" style="flex:none;margin-top:26px"><label for="pw">관리자 비밀번호</label><input id="pw" type="password" inputmode="numeric" autocomplete="current-password"></div><p class="note">비밀번호는 구글 시트의 「설정」에 있습니다.</p><div class="act">${btn('들어가기', 'login', 'p')}</div>`; }
+function login() { D = null; $('#app').innerHTML = `<header class="top"><div><h1>EV 충전 관리</h1><div class="sub">LA 나성순복음교회</div></div></header><div class="f" style="flex:none;margin-top:26px"><label for="pw">관리자 비밀번호</label><input id="pw" type="password" inputmode="numeric" autocomplete="current-password"></div><p class="note">비밀번호는 구글 시트의 「설정」에 있습니다.</p><div class="act">${btn('들어가기', 'login', 'p')}</div>`; }
 function draw() {
   const c = D.cfg, x = D.cur, late = x && x.end < Date.now() + off;
-  $('#app').innerHTML = `<header class="top"><div><h1>EV 충전 관리</h1><div class="sub">나성순복음교회</div></div><div class="r"><button class="sq" data-a="load">새로고침</button><button class="sq" data-a="logout">나가기</button></div></header>
+  $('#app').innerHTML = `<header class="top"><div><h1>EV 충전 관리</h1><div class="sub">LA 나성순복음교회</div></div><div class="r"><button class="sq" data-a="load">새로고침</button><button class="sq" data-a="logout">나가기</button></div></header>
   ${c.lat == null ? `<div class="card pad" style="background:#FDE7DC"><h2 class="mid" style="color:#A83406">충전기 위치를 먼저 저장해 주세요</h2><p class="sm" style="color:#6b2a10">충전기 바로 앞에 서서 아래 「현재 위치 저장」을 누르면 됩니다. 저장하기 전에는 아무도 체크인할 수 없습니다.</p></div>` : ''}
   <div class="ttl"><h2>지금</h2><span>${D.blocked ? '주일 사용 제한 중' : ''}</span></div>
   <div class="card pad">${x ? `<div class="n" style="display:flex;justify-content:space-between;gap:10px"><b style="font-size:21px">${esc(x.name)}</b><span class="chip ${late ? 'or' : 'bl'}">${late ? '권장 시간 지남' : '충전 중'}</span></div><p class="sm">${esc(x.car)}<br>${clock(x.start)} 시작 · ${clock(x.end)} 권장 종료<br><a href="tel:${esc(String(x.phone || '').replace(/[^\d+]/g, ''))}">${esc(x.phone)}</a></p><div style="margin-top:14px">${btn('체크아웃 처리', 'out', 's k')}</div>` : '<p class="sm" style="margin:0">비어 있습니다</p>'}</div>

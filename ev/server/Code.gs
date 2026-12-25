@@ -1,5 +1,5 @@
 /**
- * EV 충전 (나성순복음교회) · Google Apps Script 서버
+ * EV 충전 (LA 나성순복음교회) · Google Apps Script 서버
  *
  * 구글 시트에 붙어서 동작합니다. 화면은 GitHub Pages(lafgc/ev)에 있고,
  * 이 스크립트는 기록 · 알림(앱 푸시 + 이메일) · 대기 순서를 맡습니다.
@@ -339,13 +339,11 @@ function state_(q) {
   if (q.id) r.me = u ? mine_(u) : null;
   return r;
 }
+// 다음에 알릴 시각. 권장 시간이 지난 뒤에는 기다리는 분이 있거나 주일 제한 중일 때만 알림 (아니면 0)
 function nextAlert_(x, c, st) {
   if (!x.pre && c.preMin > 0 && Date.now() < x.end) return x.end - c.preMin * MIN;
-  if (!x.n) return x.end;
-  // 권장 시간이 지난 뒤에는, 기다리는 분이 있거나 주일 제한 중일 때만 다시 알림
-  var hurry = (st || getSt_()).q.length || blockEnd_(Date.now(), c);
-  if (!hurry) return 0;
-  return x.calm ? x.last : x.last + c.repeatMin * MIN;
+  if (!st.q.length && !blockEnd_(Date.now(), c)) return 0;
+  return x.n ? x.last + c.repeatMin * MIN : x.end;
 }
 
 /* ───────── 충전 ───────── */
@@ -391,7 +389,7 @@ function extend_(q) {
   if (blockEnd_(t, c)) fail_('SUNDAY');
   var from = Math.max(x.end, t), e = endFor_(from, c.extendMin * MIN, c);
   if (e <= from) fail_('SUNDAY');
-  x.end = e; x.n = 0; x.calm = 0; x.pre = x.end - t <= c.preMin * MIN ? 1 : 0; x.ext = (x.ext || 0) + 1;
+  x.end = e; x.n = 0; x.pre = x.end - t <= c.preMin * MIN ? 1 : 0; x.ext = (x.ext || 0) + 1;
   putSt_(st);
   return state_(q);
 }
@@ -483,20 +481,20 @@ function advance_() {
   if (x) {
     if (!x.pre && c.preMin > 0 && t >= x.end - c.preMin * MIN && t < x.end) {
       x.pre = 1; ch = true;
+      var nb = nextBlock_(t, c), nbk = nb ? ' 단, 주일 사용 제한이 시작되는 ' + clock_(nb) + ' 전에는 꼭 차를 빼 주세요.' : '', nbe = nb ? ' Please move your car before ' + clock_(nb, true) + ', when the charger closes for Sunday worship.' : '';
       tell_(x.uid, function (en) {
-        return en ? [c.preMin + ' minutes left', 'Your recommended time ends at ' + clock_(x.end, true) + '.' + (st.q.length ? wait_(st, true) : ' If no one is waiting then, you can keep charging.')] : ['권장 시간이 ' + c.preMin + '분 남았습니다', clock_(x.end) + '에 권장 시간이 끝납니다.' + (st.q.length ? wait_(st) : ' 그때 기다리는 분이 없으면 계속 충전하셔도 됩니다.')];
+        return en ? [c.preMin + ' minutes left', 'Your recommended time ends at ' + clock_(x.end, true) + '.' + (st.q.length ? wait_(st, true) : ' If no one is waiting then, you can keep charging.') + nbe] : ['권장 시간이 ' + c.preMin + '분 남았습니다', clock_(x.end) + '에 권장 시간이 끝납니다.' + (st.q.length ? wait_(st) : ' 그때 기다리는 분이 없으면 계속 충전하셔도 됩니다.') + nbk];
       }, x);
     }
     var nx = t >= x.end ? nextAlert_(x, c, st) : 0;
     if (nx && nx <= t) {
-      var sun = blockEnd_(t, c), calm = !st.q.length && !sun, late = Math.floor((t - x.end) / MIN), nb = calm ? nextBlock_(t, c) : 0;
-      x.pre = 1; x.n = (x.n || 0) + 1; x.calm = calm ? 1 : 0; ch = true;
+      var sun = blockEnd_(t, c), late = Math.floor((t - x.end) / MIN);
+      x.pre = 1; x.n = (x.n || 0) + 1; ch = true;
       // 30분 간격을 지키되, 타이머가 멈췄다 돌아와도 밀린 알림을 한꺼번에 보내지 않음
       x.last = nx > t - MIN * 2 ? nx : t;
       tell_(x.uid, function (en) {
-        var head = late < 1 ? (en ? 'Your recommended time is up' : '권장 시간이 끝났습니다') : (en ? 'Your recommended time ended ' + dur_(late, true) + ' ago' : '권장 시간이 ' + dur_(late) + ' 지났습니다');
-        if (calm) return [head, en ? 'No one is waiting, so you can keep charging. We will tell you if someone joins the waitlist.' + (nb ? ' Please move your car before ' + clock_(nb, true) + ', when the charger closes for Sunday worship.' : '') : '지금은 기다리는 분이 없어 계속 충전하셔도 됩니다. 기다리는 분이 생기면 알려 드립니다.' + (nb ? ' 단, 주일 사용 제한이 시작되는 ' + clock_(nb) + ' 전에는 차를 빼 주세요.' : '')];
-        return [head, (sun ? (en ? c.sunMsgEn : c.sunMsg) + ' ' : '') + (en ? 'Please move your car for the next person.' : '다음 분을 위해 차를 옮겨 주세요.') + wait_(st, en)];
+        return [late < 1 ? (en ? 'Your recommended time is up' : '권장 시간이 끝났습니다') : (en ? 'Your recommended time ended ' + dur_(late, true) + ' ago' : '권장 시간이 ' + dur_(late) + ' 지났습니다'),
+          (sun ? (en ? c.sunMsgEn : c.sunMsg) + ' ' : '') + (en ? 'Please move your car for the next person.' : '다음 분을 위해 차를 옮겨 주세요.') + wait_(st, en)];
       }, x);
     }
   }
@@ -549,11 +547,17 @@ function logEnd_(x, how) {
 
 function tell_(uid, text, cur) {
   var u = userById_(uid); if (!u) return;
-  var en = u.lang === 'en', m = text(en);
+  var en = u.lang === 'en', m = text(en), info = null, img = 'home';
   if (u.push.length) OUTBOX.push({ kind: 'push', uid: uid, subs: u.push, title: m[0], body: m[1] });
-  mail_(u, m[0], m[0], m[1], cur ? [en ? 'I moved my car' : '차 뺐어요, 체크아웃', SITE + '#out=' + cur.tok] : [en ? 'Open the app' : '앱 열기', SITE]);
+  if (cur) {
+    var n = getSt_().q.length, late = Date.now() >= cur.end;
+    img = (late ? 'late-' : 'plug-') + cur.kind + '-' + cur.color;
+    info = en ? [['Car', cur.car + ' · ' + COLORS[cur.color][1]], ['Checked in', clock_(cur.start, true)], ['Recommended until', clock_(cur.end, true)], ['Waiting', n ? String(n) : 'No one']]
+      : [['차량', cur.car + ' · ' + COLORS[cur.color][0]], ['체크인', clock_(cur.start)], ['권장 종료', clock_(cur.end)], ['대기', n ? n + '명' : '없음']];
+  }
+  mail_(u, m[0], m[0], m[1], cur ? [en ? 'I moved my car' : '차 뺐어요, 체크아웃', SITE + '#out=' + cur.tok] : [en ? 'Open the app' : '앱 열기', SITE], { info: info, img: img, late: !!cur && Date.now() >= cur.end });
 }
-function mail_(u, subj, head, body, btn) { if (u.email) OUTBOX.push({ kind: 'mail', to: u.email, en: u.lang === 'en', subj: subj, head: head, body: body, btn: btn }); }
+function mail_(u, subj, head, body, btn, x) { x = x || {}; if (u.email) OUTBOX.push({ kind: 'mail', to: u.email, en: u.lang === 'en', subj: subj, head: head, body: body, btn: btn, info: x.info, img: x.img, late: x.late }); }
 
 function flush_() {
   var box = OUTBOX; OUTBOX = [];
@@ -565,12 +569,28 @@ function flush_() {
 function esc_(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 function sendMail_(m) {
   if (MailApp.getRemainingDailyQuota() < 1) { console.error('오늘 보낼 수 있는 이메일을 모두 썼습니다'); return; }
-  var font = "font-family:-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;word-break:keep-all;";
-  var html = '<div style="background:#eef2f5;padding:28px 16px;' + font + '"><div style="max-width:460px;margin:auto;background:#fff;border-radius:20px;padding:28px 24px;color:#10202c">' +
-    '<table role="presentation" cellpadding="0" cellspacing="0"><tr><td><img src="' + SITE + 'icons/icon-192.png" width="44" height="44" alt="" style="border-radius:11px;display:block"></td><td style="padding-left:12px;font-size:15px;color:#475966">' + (m.en ? 'EV Charging<br>LA Full Gospel Church' : 'EV 충전<br>나성순복음교회') + '</td></tr></table>' +
-    '<h1 style="font-size:23px;line-height:1.35;margin:22px 0 8px">' + esc_(m.head) + '</h1><p style="font-size:17px;line-height:1.6;margin:0 0 24px;color:#2b3c48">' + esc_(m.body) + '</p>' +
-    (m.btn ? '<a href="' + esc_(m.btn[1]) + '" style="display:block;background:#1450e0;color:#fff;text-decoration:none;text-align:center;font-weight:700;font-size:17px;border-radius:14px;padding:16px">' + esc_(m.btn[0]) + '</a>' : '') + '</div></div>';
-  MailApp.sendEmail({ to: m.to, subject: '[EV] ' + m.subj, body: m.head + '\n\n' + m.body + (m.btn ? '\n\n' + m.btn[0] + ': ' + m.btn[1] : ''), htmlBody: html, name: m.en ? 'LAFGC EV Charging' : '나성순복음교회 EV 충전' });
+  MailApp.sendEmail({ to: m.to, subject: '[EV] ' + m.subj, body: m.head + '\n\n' + m.body + (m.info ? '\n\n' + m.info.map(function (r) { return r[0] + ': ' + r[1]; }).join('\n') : '') + (m.btn ? '\n\n' + m.btn[0] + ': ' + m.btn[1] : ''), htmlBody: mailHtml_(m), name: m.en ? 'LA Full Gospel Church EV Charging' : 'LA 나성순복음교회 EV 충전' });
+}
+function mailHtml_(m) {
+  var F = "font-family:'IBM Plex Sans KR',Pretendard,-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Noto Sans KR','Malgun Gothic',sans-serif;", main = m.late ? '#B93A08' : '#1450E0';
+  var T = '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"', KA = 'word-break:keep-all;overflow-wrap:break-word;';
+  var rows = (m.info || []).map(function (r, i) {
+    var b = i ? 'border-top:1px solid #E1E7EB;' : '';
+    return '<tr><td style="' + F + b + 'padding:12px 0;font-size:16px;color:#475966;white-space:nowrap">' + esc_(r[0]) + '</td><td align="right" style="' + F + b + KA + 'padding:12px 0 12px 16px;font-size:16px;font-weight:700;color:#10202C">' + esc_(r[1]) + '</td></tr>';
+  }).join('');
+  return '<!DOCTYPE html><html lang="' + (m.en ? 'en' : 'ko') + '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light only"></head><body style="margin:0;padding:0;background:#E6ECF0">' +
+    '<div style="display:none;max-height:0;overflow:hidden">' + esc_(m.body) + '</div>' + T + ' bgcolor="#E6ECF0"><tr><td align="center" style="padding:24px 12px 32px">' +
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px">' +
+    '<tr><td style="padding:0 6px 16px">' + '<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td><img src="' + SITE + 'icons/icon-192.png" width="46" height="46" alt="" style="display:block;border-radius:11px"></td><td style="' + F + 'padding-left:12px"><div style="font-size:18px;line-height:1.3;font-weight:700;color:#10202C">' + (m.en ? 'EV Charging' : 'EV 충전') + '</div><div style="font-size:14px;line-height:1.4;color:#475966">' + (m.en ? 'LA Full Gospel Church' : 'LA 나성순복음교회') + '</div></td></tr></table></td></tr>' +
+    '<tr><td bgcolor="#FFFFFF" style="background:#FFFFFF;border-radius:22px;overflow:hidden">' +
+    (m.img ? '<img src="' + SITE + 'img/mail/' + m.img + '.jpg" width="520" alt="" style="display:block;width:100%;height:auto;border-radius:22px 22px 0 0">' : '') +
+    '<div style="height:6px;line-height:6px;font-size:0;background:' + main + '">&nbsp;</div>' +
+    '<div style="padding:26px 26px 28px">' +
+    '<h1 style="' + F + KA + 'margin:0;font-size:25px;line-height:1.35;font-weight:700;color:' + (m.late ? '#A83406' : '#10202C') + '">' + esc_(m.head) + '</h1>' +
+    '<p style="' + F + KA + 'margin:10px 0 0;font-size:17px;line-height:1.65;color:#2B3C48">' + esc_(m.body) + '</p>' +
+    (rows ? T + ' style="margin-top:18px;border-top:2px solid #10202C;border-bottom:1px solid #E1E7EB">' + rows + '</table>' : '') +
+    (m.btn ? T + ' style="margin-top:24px"><tr><td align="center" bgcolor="' + main + '" style="border-radius:14px;background:' + main + '"><a href="' + esc_(m.btn[1]) + '" style="' + F + 'display:block;padding:17px 12px;font-size:18px;font-weight:700;color:#FFFFFF;text-decoration:none">' + esc_(m.btn[0]) + '</a></td></tr></table>' : '') +
+    '</div></td></tr><tr><td align="center" style="' + F + KA + 'padding:18px 14px 0;font-size:14px;line-height:1.6;color:#475966">' + (m.en ? 'Thank you for making charging easy for everyone.' : '서로의 편리한 사용을 위해 함께해 주셔서 감사합니다.') + '</td></tr></table></td></tr></table></body></html>';
 }
 
 /* ───────── 관리자 ───────── */
@@ -619,7 +639,7 @@ function onOpen() {
   SpreadsheetApp.getUi().createMenu('EV 충전').addItem('처음 설치 / 고치기', 'setup').addItem('나에게 시험 메일 보내기', 'testMail').addToUi();
 }
 function testMail() {
-  sendMail_({ to: Session.getEffectiveUser().getEmail(), en: false, subj: '시험 메일', head: '메일이 잘 도착했습니다', body: '알림 메일은 이런 모양으로 갑니다.', btn: ['앱 열기', SITE] });
+  sendMail_({ to: Session.getEffectiveUser().getEmail(), en: false, subj: '시험 메일', head: '권장 시간이 30분 지났습니다', body: '(시험 메일입니다) 다음 분을 위해 차를 옮겨 주세요. 2명이 기다리고 있습니다.', btn: ['차 뺐어요, 체크아웃', SITE], img: 'late-cuv-white', late: true, info: [['차량', '현대 아이오닉 5 · 흰색'], ['체크인', '오전 10:05'], ['권장 종료', '오후 1:05'], ['대기', '2명']] });
 }
 
 function setup() {
