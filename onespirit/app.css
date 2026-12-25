@@ -929,3 +929,6 @@ html,body{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%;text-size-adjus
 .calbar span{flex:1;text-align:left}
 .calbar .i{width:18px;height:18px}
 .empty.sm{padding:28px 10px}
+/* 더보기 메뉴 줄 */
+.li .chev{margin-left:auto;color:var(--mut);display:grid;place-items:center}
+.li .chev .i{width:18px;height:18px;transform:scaleX(-1)}

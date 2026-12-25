@@ -3,7 +3,7 @@
 (() => {
 'use strict';
 
-const VERSION = '2026.12.19a';
+const VERSION = '2026.12.25a';
 const FB = 'https://www.gstatic.com/firebasejs/10.14.1/';
 const LS = { auth: 'os.auth', lang: 'os.lang', read: 'os.read', cache: 'os.cache', ptok: 'os.ptok' };
 const WD = { ko: ['주일', '월', '화', '수', '목', '금', '토'], en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] };
@@ -632,20 +632,21 @@ const TABS = [
   ['chat', 'chat', () => L('채팅', 'Chat')],
   ['tasks', 'tasks', () => L('할 일', 'Tasks')],
   ['schedule', 'cal', () => L('일정', 'Schedule')],
-  ['fast', 'pray', () => L('금식', 'Fast')],
+  ['fast', 'pray', () => L('릴레이 금식', 'Relay fast'), 'm'],
   ['groups', 'flag', () => L('조', 'Groups')],
   ['album', 'img', () => L('사진', 'Photos')],
   ['notes', 'note', () => L('회의록', 'Minutes')],
   ['book', 'book', () => L('안내책자', 'Guide')],
-  ['staff', 'users', () => L('스텝', 'Staff')],
+  ['staff', 'users', () => L('스텝', 'Staff'), 'm'],
   ['more', 'more', () => L('더보기', 'More')]
 ];
 function showShell() {
   $('#boot').classList.add('off');
   $('#login').hidden = true;
   $('#shell').hidden = false;
-  $('#tabs').innerHTML = TABS.map(([k, i, t]) => `<button data-tab="${k}" class="${S.tab === k ? 'on' : ''}">${ic(i)}<span>${t()}</span><span class="bd" hidden></span><span class="bd2" hidden></span></button>`).join('');
+  $('#tabs').innerHTML = TABS.filter(x => !x[3]).map(([k, i, t]) => `<button data-tab="${k}" class="${tabHL(S.tab) === k ? 'on' : ''}">${ic(i)}<span>${t()}</span><span class="bd" hidden></span><span class="bd2" hidden></span></button>`).join('');
   $$('#tabs button').forEach(b => b.onclick = () => {
+    if (b.dataset.tab === 'more' && tabHL(S.tab) === 'more' && S.tab !== 'more') { nav('#tab/more', true); return; }
     if (b.dataset.tab === S.tab && !S.ch) { $('#view').scrollTo({ top: 0, behavior: 'smooth' }); return; }
     nav('#tab/' + b.dataset.tab, true);
   });
@@ -657,12 +658,15 @@ function nav(hash, replace) {
   else if (location.hash === hash) route();
   else location.hash = hash;
 }
+// 더보기 안에 들어 있는 메뉴(금식 · 스텝)는 아래 탭에서 「더보기」가 켜져 보이게
+function tabHL(t) { const x = TABS.find(y => y[0] === t); return x && x[3] ? 'more' : t; }
+function toMore() { nav('#tab/more', true); }
 function setTab(t) {
   if (t === 'docs') t = 'notes';
   if (!TABS.some(x => x[0] === t)) t = 'chat';
   const changed = S.tab !== t;
   S.tab = t;
-  $$('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+  $$('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tabHL(t)));
   document.body.classList.toggle('split', t === 'chat' && WIDE());
   $('#roomEmpty').hidden = !(t === 'chat' && WIDE() && !S.ch);
   renderView(changed);
@@ -1699,7 +1703,7 @@ function fastCard() {
     <span class="fp"><b>${filled}</b>/${total}</span></button>`;
 }
 function vFast() {
-  header(L('릴레이 금식', 'Relay fast'), '');
+  header(L('릴레이 금식', 'Relay fast'), '', toMore);
   const v = $('#view'), f = fastInfo();
   if (!f) { v.innerHTML = `<div class="empty"><span class="spin"></span></div>`; if (!vFast.ask) { vFast.ask = 1; S.vers.g = 0; sync(); } return; }
   const total = f.days.length * f.slots.length, filled = new Set(f.list.map(x => x.d + x.s)).size, today = dkey(new Date());
@@ -2779,7 +2783,7 @@ function openNoteEdit(id) {
 
 /* ───────── 스텝 ───────── */
 function vStaff(fresh) {
-  header(L('스텝', 'Staff'), canPlan() ? `<button class="btn pri sm" data-addp>${ic('plus')} ${isAdmin() ? L('스텝 추가', 'Add') : L('교사 추가', 'Add teacher')}</button>` : '');
+  header(L('스텝', 'Staff'), canPlan() ? `<button class="btn pri sm" data-addp>${ic('plus')} ${isAdmin() ? L('스텝 추가', 'Add') : L('교사 추가', 'Add teacher')}</button>` : '', toMore);
   const ab = $('#hd [data-addp]'); if (ab) ab.onclick = () => openPerson(null);
   const v = $('#view');
   if (!S.meta) { v.innerHTML = `<div class="empty"><span class="spin"></span></div>`; return; }
@@ -2851,6 +2855,16 @@ function openPerson(name) {
 }
 
 /* ───────── 더보기 ───────── */
+function moreMenu() {
+  const f = S.grp && S.grp.fast, mine = f ? f.list.filter(x => x.n === me()).length : 0;
+  const total = f ? f.days.length * f.slots.length : 0, filled = f ? new Set(f.list.map(x => x.d + x.s)).size : 0;
+  const ppl = ((S.meta && S.meta.staff) || []).length;
+  const sub = {
+    fast: f ? (mine ? L(`내 금식 ${mine}번 · ${filled}/${total}칸 찼어요`, `You: ${mine} · ${filled}/${total} filled`) : L(`${filled}/${total}칸 찼어요 · 신청해 주세요`, `${filled}/${total} filled`)) : L('오전 · 오후로 나눠 신청', 'Sign up by half-day'),
+    staff: ppl ? L(`${ppl}명 · 연락처 · 역할`, `${ppl} people · contacts · roles`) : L('연락처 · 역할', 'Contacts · roles')
+  };
+  return TABS.filter(x => x[3]).map(([k, i, t]) => `<button class="li" data-go="${k}">${ic(i)}<div class="tx">${t()}<small>${sub[k] || ''}</small></div><span class="chev">${ic('back')}</span></button>`).join('');
+}
 function vMore() {
   header(L('더보기', 'More'));
   const v = $('#view');
@@ -2868,6 +2882,8 @@ function vMore() {
   const chs = S.meta.chs || [];
   v.innerHTML = `<div class="wrap">
     <div class="card me-card"><button class="av-btn" data-av aria-label="${L('프로필 사진 바꾸기', 'Change profile photo')}">${avatar(m.n)}<span class="av-cam">${ic('img')}</span></button><div><b>${esc(m.n)}</b><span>${esc([m.tm, m.r].filter(Boolean).join(' · '))}${m.a ? ' · ' + L('관리자', 'Coordinator') : ''}</span></div></div>
+    <div class="sec-t">${L('메뉴', 'Menu')}</div>
+    <div class="card">${moreMenu()}</div>
     <div class="sec-t">${L('알림', 'Notifications')}</div>
     <div class="card">
       <div class="li">${ic('bell')}<div class="tx">${L('푸시 알림', 'Push notifications')}<small>${stTxt}</small></div>
@@ -2902,6 +2918,7 @@ function vMore() {
     try { const r = await api('push_test'); toast(r.sent ? L('보냈어요 — 잠시 뒤 알림이 와요 (앱을 잠깐 나가 보세요)', 'Sent — check your notifications') : L('보낼 기기가 없어요. 알림을 다시 켜 주세요.', 'No device found. Turn notifications on again.'), !r.sent); if (!r.sent) { store.del(LS.ptok); vMore(); } }
     catch (e) { toast(e.message, true); } finally { tb.disabled = false; }
   };
+  $$('[data-go]', v).forEach(b => b.onclick = () => nav('#tab/' + b.dataset.go, true));
   $$('[data-mu]', v).forEach(i => i.onchange = () => toggleMute(i.dataset.mu, !i.checked));
   $$('#thm button', v).forEach(b => b.onclick = () => { setTheme(b.dataset.t); $$('#thm button', v).forEach(x => x.classList.toggle('on', x === b)); });
   $('#sndOn', v).onchange = e => { store.set('os.snd', e.target.checked); if (e.target.checked) ding('msg', true); };
