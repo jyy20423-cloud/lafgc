@@ -111,3 +111,9 @@ dialog p{margin:8px 0 18px;color:var(--mut)}dialog .btn+.btn{margin-top:10px}
 .idc{padding:14px 18px}.idc>span{font-size:14px;color:var(--mut)}.idc>div{display:flex;align-items:center;font-size:17px;font-weight:500;margin-top:2px}.idc b{flex:1;font-size:21px;line-height:1.35}
 .idc i{width:20px;height:20px;border-radius:10px;border:1px solid var(--edge);margin-right:8px;box-shadow:inset 0 -3px 4px rgba(0,0,0,.2)}
 .warn{color:#8A2E07;font-weight:500}
+.idc .c2{margin-top:6px;padding-top:9px;border-top:1px solid var(--line)}.idc .c2 b{font-size:17px;font-weight:600}
+body.stale::before{content:'';position:fixed;z-index:9;top:0;left:0;height:3px;width:40%;background:var(--blue);animation:ld 1s ease-in-out infinite}@keyframes ld{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
+.addc{display:flex;align-items:center;gap:12px;padding:14px 16px}.addc img{width:46px;height:46px;border-radius:11px;flex:none}.addc .t{flex:1;min-width:0}.addc b{display:block;font-size:17px}.addc span{display:block;font-size:15px;color:#475966;line-height:1.4}.addc .lk{flex:none}
+button,a{touch-action:manipulation}
+.idc .tot{justify-content:space-between}.idc .tot b{text-align:right}.idc .tot span{font-size:16px;color:#475966}
+.f input[disabled]{background:#EDF2F5;color:#3C4E5B;-webkit-text-fill-color:#3C4E5B;opacity:1}

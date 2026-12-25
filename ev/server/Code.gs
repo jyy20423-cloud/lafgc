@@ -48,9 +48,10 @@ function doGet(e) {
 function doPost(e) {
   var q;
   try { q = JSON.parse((e && e.postData && e.postData.contents) || '{}'); } catch (err) { return out_({ ok: false, err: 'BAD' }); }
-  try { return out_(route_(q)); }
+  MORE = false; DIRTY = [];
+  try { var r = route_(q); if (MORE) r.more = 1; return out_(r); }
   catch (err) {
-    if (err && err.code) return out_({ ok: false, err: err.code, info: err.info });
+    if (err && err.code) return out_({ ok: false, err: err.code, info: err.info, more: MORE ? 1 : undefined });
     console.error(err && err.stack || err);
     return out_({ ok: false, err: 'SERVER' });
   }
@@ -62,21 +63,23 @@ function fail_(code, info) { var e = new Error(code); e.code = code; e.info = in
 function route_(q) {
   switch (q.a) {
     case 'state': return state_(q);
+    case 'send': sendLater_(); return { ok: true };
     case 'save': return locked_(function () { return save_(q); });
-    case 'checkin': return locked_(function () { return checkin_(q); });
-    case 'checkout': return locked_(function () { return checkout_(q); });
-    case 'extend': return locked_(function () { return extend_(q); });
-    case 'join': return locked_(function () { return join_(q); });
-    case 'leave': return locked_(function () { return leave_(q); });
-    case 'vacant': return locked_(function () { return vacant_(q); });
-    case 'nudge': return locked_(function () { return nudge_(q); });
-    case 'push': return locked_(function () { return pushSave_(q); });
-    case 'code': return locked_(function () { return code_(q); });
+    case 'checkin': return locked_(function () { return checkin_(q); }, true);
+    case 'checkout': return locked_(function () { return checkout_(q); }, true);
+    case 'extend': return locked_(function () { return extend_(q); }, true);
+    case 'join': return locked_(function () { return join_(q); }, true);
+    case 'leave': return locked_(function () { return leave_(q); }, true);
+    case 'vacant': return locked_(function () { return vacant_(q); }, true);
+    case 'nudge': return locked_(function () { return nudge_(q); }, true);
+    case 'push': return locked_(function () { return pushSave_(q); }, true);
+    case 'find': return locked_(function () { return find_(q); }, true);
+    case 'code': return locked_(function () { return code_(q); }, true);
     case 'restore': return locked_(function () { return restore_(q); });
-    case 'forget': return locked_(function () { return forget_(q); });
+    case 'forget': return locked_(function () { return forget_(q); }, true);
     case 'photo': return photo_(q);
     case 'outInfo': return outInfo_(q);
-    case 'outByLink': return locked_(function () { return outByLink_(q); });
+    case 'outByLink': return locked_(function () { return outByLink_(q); }, true);
     case 'adminLogin': return adminLogin_(q);
     case 'admin': return locked_(function () { return admin_(q); });
   }
@@ -84,15 +87,36 @@ function route_(q) {
 }
 
 // 자물쇠를 잡고 일하고, 푸시 · 이메일은 자물쇠를 푼 뒤에 보냅니다 (다른 사람이 기다리지 않게)
-var OUTBOX = [];
-function locked_(fn) {
+var OUTBOX = [], MORE = false, DIRTY = [];   // DIRTY: 바뀐 회원 (빠른 읽기용 사본 지우기)
+function locked_(fn, later) {
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(15000)) fail_('BUSY');
-  var r;
-  try { OUTBOX = []; advance_(); r = fn(); SpreadsheetApp.flush(); } finally { lock.releaseLock(); }
+  var r, bad = null;
+  try {
+    OUTBOX = []; advance_();
+    try { r = fn(); } catch (x) { bad = x; }   // 거절되어도 그 사이 생긴 알림(차례 등)은 꼭 보냄
+    SpreadsheetApp.flush();
+    if (DIRTY.length) { CacheService.getScriptCache().removeAll(DIRTY.map(function (i) { return 'u' + i; })); DIRTY = []; }
+    if (later && OUTBOX.length) stash_();
+  } finally { lock.releaseLock(); }
   flush_();
+  if (bad) throw bad;
   return r;
 }
+// 누른 분이 기다리지 않게, 알림은 적어 두고 화면이 먼저 답을 받은 뒤 보냄 (앱이 바로 부르고, 못 부르면 1분 안에 tick 이 보냄)
+function stash_() {
+  var o = prop_('ob'), s = JSON.stringify((o ? JSON.parse(o) : []).concat(OUTBOX));
+  if (s.length > 2900) return;   // 너무 길면 지금 바로 보냄
+  props_().setProperty('ob', s); OUTBOX = []; MORE = true;
+}
+function sendLater_() {
+  if (!prop_('ob')) return;
+  var lock = LockService.getScriptLock(), o; if (!lock.tryLock(10000)) return;
+  try { o = prop_('ob'); if (o) props_().setProperty('ob', ''); } finally { lock.releaseLock(); }
+  if (o) { OUTBOX = JSON.parse(o); flush_(); }
+}
+// 시트에서 설정을 고치면 바로 반영
+function onEdit(e) { CacheService.getScriptCache().remove('cfg'); }
 
 /* ───────── 저장소 ───────── */
 
@@ -118,7 +142,8 @@ function cfg_() {
   });
   if (!(o.hours > 0)) o.hours = 3;
   if (!(o.repeatMin >= 5)) o.repeatMin = 30;
-  c.put('cfg', JSON.stringify(o), 60);
+  o.vapid = prop_('vapidPub');
+  c.put('cfg', JSON.stringify(o), o.vapid ? 600 : 5);
   return o;
 }
 // 시트가 "13:30"을 시각으로 바꿔 놓아도 읽을 수 있게
@@ -170,13 +195,13 @@ function clock_(t, en) {
 
 /* ───────── 회원 ───────── */
 // A id · B 열쇠(해시) · C 이름 · D 전화 · E 이메일 · F 차 · G 차종 · H 색 · I 언어 · J 푸시 · K 마지막 사용 · L 사진
-var UH = ['ID', '열쇠', '이름', '전화번호', '이메일', '차량', '차종', '색상', '언어', '푸시', '마지막 사용', '사진'];
+var UH = ['ID', '열쇠', '이름', '전화번호', '이메일', '차량', '차종', '색상', '언어', '푸시', '마지막 사용', '사진', '누적 충전 (분)', '충전 횟수'];
 
 function hash_(s) {
   return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, s, Utilities.Charset.UTF_8).map(function (b) { return ('0' + (b & 255).toString(16)).slice(-2); }).join('');
 }
 function rowU_(r, i) {
-  return { row: i, id: String(r[0]), key: String(r[1]), name: String(r[2]), phone: String(r[3]), email: String(r[4]), car: String(r[5]), kind: String(r[6]), color: String(r[7]), lang: String(r[8]), push: r[9] ? JSON.parse(r[9]) : [], photo: String(r[11] || '') };
+  return { row: i, id: String(r[0]), key: String(r[1]), name: String(r[2]), phone: String(r[3]), email: String(r[4]), car: String(r[5]), kind: String(r[6]), color: String(r[7]), lang: String(r[8]), push: r[9] ? JSON.parse(r[9]) : [], photo: String(r[11] || ''), tot: Number(r[12]) || 0, cnt: Number(r[13]) || 0 };
 }
 function userById_(id) {
   if (!id) return null;
@@ -184,22 +209,61 @@ function userById_(id) {
   for (var i = 1; i < v.length; i++) if (String(v[i][0]) === id) return rowU_(v[i], i + 1);
   return null;
 }
+// 화면을 볼 때 쓰는 빠른 읽기 (고칠 때는 반드시 userById_ 로 시트를 직접 읽음)
+function userFast_(id, fresh) {
+  var c = CacheService.getScriptCache(), hit = !fresh && c.get('u' + id);
+  if (hit) return JSON.parse(hit);
+  var u = userById_(id); if (u) c.put('u' + id, JSON.stringify(u), 600);
+  return u;
+}
+// 기기마다 열쇠 하나 (최근 6대). 'p'가 붙은 열쇠는 전화번호로 불러온 기기: 이메일은 가리고 연락처 변경 · 삭제는 이메일 확인 뒤에만
+function keyOk_(u, h) {
+  if (!u) return false;
+  var l = u.key.split(','); if (l.indexOf(h) >= 0) { u.lim = 0; return true; }
+  if (l.indexOf('p' + h) >= 0) { u.lim = 1; return true; }
+  return false;
+}
+function addKey_(u, lim) {
+  var key = Utilities.getUuid() + Utilities.getUuid();
+  u.key = u.key.split(',').concat([(lim ? 'p' : '') + hash_(key)]).slice(-6).join(','); u.lim = lim ? 1 : 0;
+  sheet_(SH.USER).getRange(u.row, 2).setValue(u.key); DIRTY.push(u.id);
+  return key;
+}
+function mask_(e) { return e.replace(/^(.)[^@]*/, '$1***'); }
+// 체크인하기 → 전화번호: 등록한 분이면 이름과 차를 불러옴. 충전기 근처에서만
+function find_(q) {
+  var d = str_(q.phone, 24).replace(/\D/g, ''); if (d.length < 10) fail_('PHONE'); d = d.slice(-10);
+  near_(q, cfg_());
+  var c = CacheService.getScriptCache(), k = 'fd' + d, n = Number(c.get(k) || 0), a = Number(c.get('fdall') || 0);
+  if (n >= 6 || a >= 60) fail_('WAIT');
+  c.put(k, String(n + 1), 600); c.put('fdall', String(a + 1), 600);
+  var v = sheet_(SH.USER).getDataRange().getValues();
+  for (var i = v.length - 1; i > 0; i--) if (String(v[i][3]).replace(/\D/g, '').slice(-10) === d) { var u = rowU_(v[i], i + 1), key = addKey_(u, true); return { ok: true, found: 1, me: mine_(u), key: key }; }
+  return { ok: true, found: 0 };
+}
+function look_(q) {
+  if (!q.id || !q.key) return null;
+  var id = String(q.id), h = hash_(String(q.key)), u = userFast_(id);
+  if (u && !keyOk_(u, h)) u = userFast_(id, true);
+  return keyOk_(u, h) ? u : null;
+}
 function auth_(q, soft) {
   var u = q.id && q.key ? userById_(String(q.id)) : null;
-  if (u && u.key === hash_(String(q.key))) return u;
+  if (u && keyOk_(u, hash_(String(q.key)))) return u;
   if (soft) return null;
   fail_('AUTH');
 }
-function mine_(u) { return { id: u.id, name: u.name, phone: u.phone, email: u.email, car: u.car, kind: u.kind, color: u.color, photo: u.photo, push: u.push.length }; }
+function mine_(u) { return { id: u.id, name: u.name, phone: u.phone, email: u.lim ? mask_(u.email) : u.email, car: u.car, kind: u.kind, color: u.color, photo: u.photo, push: u.push.length, lim: u.lim ? 1 : 0, tot: u.tot || 0, cnt: u.cnt || 0 }; }
 
 function save_(q) {
   var name = safe_(str_(q.name, 30)), phone = str_(q.phone, 24), email = str_(q.email, 80).toLowerCase(), car = safe_(str_(q.car, 40));
+  var u = auth_(q, true); if (u && u.lim) { phone = u.phone; email = u.email; }
   if (!name) fail_('NAME');
   if (phone.replace(/\D/g, '').length < 10 || /[^\d\s()+.\-]/.test(phone)) fail_('PHONE');
   if (!/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]{2,}$/.test(email)) fail_('EMAIL');
   if (!car) fail_('CAR');
   var kind = KINDS.indexOf(q.kind) < 0 ? 'cuv' : q.kind, color = COLORS[q.color] ? q.color : 'white', lang = q.lang === 'en' ? 'en' : 'ko';
-  var sh = sheet_(SH.USER), u = auth_(q, true), key = null, photo = u ? u.photo : '';
+  var sh = sheet_(SH.USER), key = null, photo = u ? u.photo : '';
   if (!u) {
     if (sh.getLastRow() > 3000) fail_('FULL');
     key = Utilities.getUuid() + Utilities.getUuid();
@@ -210,12 +274,13 @@ function save_(q) {
     if (!/^data:image\/(jpeg|webp);base64,[A-Za-z0-9+\/=]+$/.test(q.photo) || q.photo.length > 220000) fail_('PHOTO');
     photoPut_(u.id, q.photo); photo = String(Date.now());
   }
-  sh.getRange(u.row, 1, 1, UH.length).setNumberFormat('@').setValues([[u.id, u.key, safe_(name), safe_(phone), safe_(email), safe_(car), kind, color, lang, JSON.stringify(u.push), now_(), photo]]);
+  sh.getRange(u.row, 1, 1, UH.length).setNumberFormat('@').setValues([[u.id, u.key, safe_(name), safe_(phone), safe_(email), safe_(car), kind, color, lang, JSON.stringify(u.push), now_(), photo, String(u.tot || 0), String(u.cnt || 0)]]);
+  DIRTY.push(u.id);
   // 지금 충전 중이거나 대기 중이면 바뀐 정보를 바로 반영
   var st = getSt_(), hit = false;
   [st.cur].concat(st.q).forEach(function (x) { if (x && x.uid === u.id) { x.name = name; x.car = car; x.kind = kind; x.color = color; x.photo = photo; hit = true; } });
   if (hit) putSt_(st);
-  var me = mine_({ id: u.id, name: name, phone: phone, email: email, car: car, kind: kind, color: color, photo: photo, push: u.push });
+  var me = mine_({ id: u.id, name: name, phone: phone, email: email, car: car, kind: kind, color: color, photo: photo, push: u.push, lim: u.lim, tot: u.tot, cnt: u.cnt });
   return { ok: true, me: me, key: key };
 }
 function now_() { return Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm'); }
@@ -248,10 +313,11 @@ function photo_(q) {
 // 정보 삭제
 function forget_(q) {
   var u = auth_(q), st = getSt_();
+  if (u.lim) fail_('VERIFY');
   if (st.cur && st.cur.uid === u.id) fail_('INUSE');
   if (inQ_(st, u.id)) { st.q = st.q.filter(function (x) { return x.uid !== u.id; }); promote_(st); putSt_(st); }
   photoPut_(u.id, '');
-  sheet_(SH.USER).deleteRow(u.row);
+  sheet_(SH.USER).deleteRow(u.row); DIRTY.push(u.id);
   return { ok: true };
 }
 
@@ -279,8 +345,8 @@ function restore_(q) {
   if (p[1] !== String(q.code || '').trim()) { c.put(k, p[0] + '|' + p[1] + '|' + (Number(p[2]) + 1), 600); fail_('CODE'); }
   c.remove(k);
   var u = userById_(p[0]); if (!u) fail_('CODE');
-  var key = Utilities.getUuid() + Utilities.getUuid();
-  sheet_(SH.USER).getRange(u.row, 2).setValue(hash_(key));
+  u.key = u.key.split(',').filter(function (x) { return x && x.charAt(0) !== 'p'; }).join(',') || 'x';   // 이메일로 확인하면 전화번호로만 불러온 기기는 풀림
+  var key = addKey_(u, false);
   return { ok: true, me: mine_(u), key: key };
 }
 
@@ -290,7 +356,7 @@ function pushSave_(q) {
   var list = u.push.filter(function (x) { return x.endpoint !== s.endpoint; });
   list.push({ endpoint: s.endpoint, p256dh: s.p256dh, auth: s.auth });
   list = list.slice(-3);
-  sheet_(SH.USER).getRange(u.row, 10).setValue(JSON.stringify(list));
+  sheet_(SH.USER).getRange(u.row, 10).setValue(JSON.stringify(list)); DIRTY.push(u.id);
   if (q.test) OUTBOX.push({ kind: 'push', uid: u.id, subs: list.slice(-1), title: u.lang === 'en' ? 'Notifications are on' : '알림이 켜졌습니다', body: u.lang === 'en' ? 'We will tell you when your time is up or your turn comes.' : '권장 시간이 끝나거나 차례가 되면 알려 드립니다.' });
   return { ok: true };
 }
@@ -318,22 +384,23 @@ function inQ_(st, uid) { return st.q.some(function (x) { return x.uid === uid; }
 function state_(q) {
   var st = getSt_();
   if (due_(st)) { try { locked_(function () { }); } catch (e) { if (e.code !== 'BUSY') throw e; } st = getSt_(); }
-  var c = cfg_(), t = Date.now(), u = auth_(q, true), uid = u && u.id, member = uid && inQ_(st, uid), cur = null;
+  var c = cfg_(), t = Date.now(), u = look_(q), uid = u && u.id, member = uid && inQ_(st, uid), cur = null;
   if (st.cur) {
     var x = st.cur;
-    cur = { start: x.start, end: x.end, car: x.car, kind: x.kind, color: x.color, photo: x.photo || '', mine: x.uid === uid };
+    cur = { start: x.start, end: x.end, name: x.name, car: x.car, kind: x.kind, color: x.color, photo: x.photo || '', tot: x.tot || 0, mine: x.uid === uid };
     if (cur.mine) cur.next = nextAlert_(x, c, st);
     if (member) {
-      var o = userById_(x.uid);
-      cur.name = x.name;
-      if (o) cur.phone = o.phone;
+      var o = userFast_(x.uid);
+      // 전화번호는 권장 시간이 지난 뒤, 바로 다음 순서인 분에게만
+      cur.call = t >= x.end && st.q[0].uid === uid;
+      if (o && cur.call) cur.phone = o.phone;
       cur.nudged = x.nudge || 0;
     }
   }
   var r = {
     ok: true, now: t, cur: cur, blocked: blockEnd_(t, c),
     q: st.q.map(function (x) { return { name: x.name, mine: x.uid === uid, until: x.until || 0 }; }),
-    cfg: { hours: c.hours, queueMax: c.queueMax, radius: c.radius, turnMin: c.turnMin, extendMin: c.extendMin, repeatMin: c.repeatMin, lat: c.lat, lng: c.lng, sunMsg: c.sunMsg, sunMsgEn: c.sunMsgEn, sunTo: c.sunTo, vapid: prop_('vapidPub') },
+    cfg: { hours: c.hours, queueMax: c.queueMax, radius: c.radius, turnMin: c.turnMin, extendMin: c.extendMin, repeatMin: c.repeatMin, lat: c.lat, lng: c.lng, sunMsg: c.sunMsg, sunMsgEn: c.sunMsgEn, sunTo: c.sunTo, vapid: c.vapid },
     planEnd: endFor_(t, c.hours * 60 * MIN, c)
   };
   if (q.id) r.me = u ? mine_(u) : null;
@@ -359,6 +426,7 @@ function checkin_(q) {
   st.q = st.q.filter(function (x) { return x.uid !== u.id; });
   var s = person_(u);
   s.sid = Utilities.getUuid().slice(0, 13); s.start = t; s.end = endFor_(t, c.hours * 60 * MIN, c); s.n = 0; s.tok = Utilities.getUuid().replace(/-/g, '');
+  s.tot = u.tot;   // 오늘 전까지의 누적 (분)
   // 끝나는 시각이 너무 가까우면 미리 알림은 건너뜀
   s.pre = s.end - t <= c.preMin * MIN ? 1 : 0;
   st.cur = s;
@@ -372,6 +440,11 @@ function touch_(u) { sheet_(SH.USER).getRange(u.row, 11).setValue(now_()); }
 function finish_(st, how) {
   var x = st.cur; if (!x) return;
   logEnd_(x, how);
+  var u = userById_(x.uid);   // 누적 충전 시간 (체크인부터 체크아웃까지)
+  if (u) {
+    var sh = sheet_(SH.USER); if (!sh.getRange(1, 13).getValue()) sh.getRange(1, 13, 1, 2).setValues([UH.slice(12)]);
+    sh.getRange(u.row, 13, 1, 2).setValues([[String(u.tot + Math.max(0, Math.round((Date.now() - x.start) / MIN))), String(u.cnt + 1)]]); DIRTY.push(u.id);
+  }
   st.cur = null;
   promote_(st);
 }
@@ -441,7 +514,8 @@ function promote_(st) {
 function nudge_(q) {
   var u = auth_(q), c = cfg_(), st = getSt_(), x = st.cur, t = Date.now();
   if (!x) fail_('NONE');
-  if (!inQ_(st, u.id)) fail_('TURN');
+  if (!st.q.length || st.q[0].uid !== u.id) fail_('TURN');
+  if (t < x.end) fail_('EARLY');
   if (x.nudge && t - x.nudge < 10 * MIN) fail_('WAIT');
   x.nudge = t; putSt_(st);
   tell_(x.uid, function (en) {
@@ -459,6 +533,7 @@ function due_(st) {
   return false;
 }
 function tick() {
+  sendLater_();
   if (due_(getSt_())) locked_(function () { });
   var day = local_(Date.now()).ymd;
   if (prop_('purge') !== day) { props_().setProperty('purge', day); purge_(); }
@@ -627,7 +702,7 @@ function admin_(q) {
   SpreadsheetApp.flush();
   st = getSt_();
   var c = cfg_(), cur = null;
-  if (st.cur) { var o = userById_(st.cur.uid) || {}; cur = { name: st.cur.name, car: st.cur.car, kind: st.cur.kind, color: st.cur.color, start: st.cur.start, end: st.cur.end, phone: o.phone, email: o.email }; }
+  if (st.cur) { var o = userById_(st.cur.uid) || {}; cur = { name: st.cur.name, car: st.cur.car, kind: st.cur.kind, color: st.cur.color, start: st.cur.start, end: st.cur.end, tot: st.cur.tot || 0, phone: o.phone, email: o.email }; }
   var lv = sheet_(SH.LOG).getDataRange().getValues().slice(1).slice(-30).reverse().map(function (r) { return { s: String(r[0]), e: String(r[1]), name: String(r[2]), car: String(r[5]), dur: String(r[6]), how: String(r[8]) }; });
   return { ok: true, now: Date.now(), cur: cur, blocked: blockEnd_(Date.now(), c), q: st.q.map(function (x) { var o = userById_(x.uid) || {}; return { name: x.name, phone: o.phone, car: x.car, until: x.until || 0 }; }), log: lv, mail: MailApp.getRemainingDailyQuota(),
     cfg: { hours: c.hours, radius: c.radius, turnMin: c.turnMin, repeatMin: c.repeatMin, queueMax: c.queueMax, lat: c.lat, lng: c.lng, sunBlock: c.sunBlock === '예', sunFrom: c.sunFrom, sunTo: c.sunTo } };
