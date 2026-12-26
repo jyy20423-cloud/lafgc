@@ -746,7 +746,7 @@ function adminIn_(q) {
     u = { id: Utilities.getUuid().slice(0, 13), key: 'x', name: safe_(str_(v.name, 30)), phone: safe_(str_(v.phone, 24)), email: safe_(email), car: safe_(str_(v.car, 40)), kind: KINDS.indexOf(v.kind) < 0 ? 'cuv' : v.kind, color: COLORS[v.color] ? v.color : 'white', lang: 'ko', push: [], tot: 0, cnt: 0, plate: plate_(v.plate) };
     if (!u.name) fail_('NAME');
     if (d.length < 10 || /[^\d\s()+.\-]/.test(u.phone)) fail_('PHONE');
-    if (email && !/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]{2,}$/.test(email)) fail_('EMAIL');
+    if (!/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]{2,}$/.test(email)) fail_('EMAIL');
     if (!u.car) fail_('CAR');
     if (u.plate.length < 2 || u.plate.length > 8) fail_('PLATE');
     var old = users_().filter(function (x) { return x.phone.replace(/\D/g, '').slice(-10) === d; });

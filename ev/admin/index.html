@@ -9,7 +9,7 @@
 <title>EV 충전 관리</title>
 <link rel="icon" type="image/png" href="../icons/icon-32.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="../app.css?v=11">
+<link rel="stylesheet" href="../app.css?v=12">
 <style>
 #app{max-width:560px}
 .set .row input{width:104px;height:44px;border:1px solid var(--edge);border-radius:11px;text-align:right;padding:0 10px;font-size:17px;font-weight:600;background:#fff}
@@ -23,8 +23,8 @@
 <body>
 <main id="app"></main>
 <div id="toast" role="status" aria-live="polite"></div>
-<script src="../config.js?v=11"></script>
-<script src="../cars.js?v=11"></script>
+<script src="../config.js?v=12"></script>
+<script src="../cars.js?v=12"></script>
 <script>
 'use strict';
 const $ = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -50,7 +50,7 @@ function form() {
     + `<div class="f"><label for="n_sel">차</label><select id="n_sel"><option value="">선택</option>${Object.keys(CARS).map(k => `<optgroup label="${k}">${CARS[k].m.map(m => opt(k + '|' + m[0], m[0], nw.sel === k + '|' + m[0])).join('')}</optgroup>`).join('')}${opt('기타', '목록에 없음', other)}</select></div>`
     + (other ? `<div class="two">${inp('other', '차 이름', 'maxlength="30"')}<div class="f"><label for="n_kind">차종</label><select id="n_kind">${KINDS.map(k => opt(k[0], k[1], nw.kind === k[0])).join('')}</select></div></div>` : '')
     + `<div class="two"><div class="f"><label for="n_color">색상</label><select id="n_color">${COL.map(k => opt(k[0], k[1], nw.color === k[0])).join('')}</select></div>${inp('plate', '번호판 번호', 'maxlength="10" autocapitalize="characters" style="text-transform:uppercase"')}</div>`
-    + inp('email', '이메일 (모르면 비워 두세요)', 'type="email" maxlength="80" autocapitalize="off"') + `<p class="note">이메일이 없으면 그분은 시간 알림을 받지 못합니다.</p><div style="margin-top:14px">${btn('등록하고 체크인', 'inN', 'p')}</div><div style="text-align:center;margin-top:6px"><button class="lk" data-a="nwClose">닫기</button></div>`;
+    + inp('email', '이메일', 'type="email" maxlength="80" autocapitalize="off"') + `<p class="note">시간 알림을 이 이메일로 보냅니다.</p><div style="margin-top:14px">${btn('등록하고 체크인', 'inN', 'p')}</div><div style="text-align:center;margin-top:6px"><button class="lk" data-a="nwClose">닫기</button></div>`;
 }
 function readN() { if (nw) for (const k in nw) { const e = $('#n_' + k); if (e) nw[k] = e.value.trim(); } }
 function draw() {
@@ -92,7 +92,7 @@ const DO = {
   async inN() {
     readN(); let car = nw.other, kind = nw.kind;
     if (nw.sel !== '기타') { const [k, n] = nw.sel.split('|'), m = nw.sel && CARS[k].m.find(z => z[0] === n); car = m ? (k.includes('/') ? n : k + ' ' + n) : ''; kind = m ? m[1] : kind; }
-    const bad = !nw.name ? 'NAME' : nw.phone.replace(/\D/g, '').length < 10 ? 'PHONE' : !car ? 'CAR' : !nw.plate ? 'PLATE' : ''; if (bad) throw bad;
+    const bad = !nw.name ? 'NAME' : nw.phone.replace(/\D/g, '').length < 10 ? 'PHONE' : !car ? 'CAR' : !nw.plate ? 'PLATE' : !/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]{2,}$/.test(nw.email) ? 'EMAIL' : ''; if (bad) throw bad;
     if (await checkIn(nw.name, { v: { name: nw.name, phone: nw.phone, email: nw.email, car, kind, color: nw.color, plate: nw.plate } })) { nw = null; draw(); }
   },
   async kick(b) { const w = D.q[b.dataset.i]; if (confirm(w.name + ' 님을 대기에서 뺄까요?')) await op({ op: 'kick', i: +b.dataset.i, name: w.name }); },
