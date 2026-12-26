@@ -303,7 +303,7 @@ function mine_(u) { return { id: u.id, name: u.name, phone: u.phone, email: u.li
 
 function save_(q) {
   var name = safe_(str_(q.name, 30)), phone = str_(q.phone, 24), email = str_(q.email, 80).toLowerCase(), car = safe_(str_(q.car, 40));
-  var u = auth_(q, true); if (u && u.lim) { phone = u.phone; email = u.email; }
+  var u = auth_(q, true); if (u && u.lim) { phone = u.phone; email = u.email || email; }   // 관리자가 이메일 없이 등록한 분은 본인이 넣을 수 있음
   if (!name) fail_('NAME');
   if (phone.replace(/\D/g, '').length < 10 || /[^\d\s()+.\-]/.test(phone)) fail_('PHONE');
   if (!/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]{2,}$/.test(email)) fail_('EMAIL');
@@ -449,6 +449,10 @@ function checkin_(q) {
   if (st.cur) fail_(st.cur.uid === u.id ? 'ALREADY' : 'TAKEN');
   if (st.q.length && st.q[0].uid !== u.id) fail_('TURN');
   near_(q, c);
+  start_(st, u, c, t);
+  return state_(q);
+}
+function start_(st, u, c, t) {
   st.q = st.q.filter(function (x) { return x.uid !== u.id; });
   var s = person_(u);
   s.sid = Utilities.getUuid().slice(0, 13); s.start = t; s.end = endFor_(t, c.hours * 60 * MIN, c); s.n = 0; s.tok = Utilities.getUuid().replace(/-/g, '');
@@ -459,11 +463,10 @@ function checkin_(q) {
   logStart_(u, s);
   putSt_(st);
   touch_(u);
-  return state_(q);
 }
 function touch_(u) { u.last = now_(); putUser_(u); }
 
-function finish_(st, how) {
+function finish_(st, how, hold) {   // hold: 바로 다른 분이 들어오므로 차례를 알리지 않음
   var x = st.cur; if (!x) return;
   logEnd_(x, how);
   var u = userById_(x.uid);   // 누적 충전 시간 (체크인부터 체크아웃까지)
@@ -471,7 +474,7 @@ function finish_(st, how) {
     u.tot = (u.tot || 0) + Math.max(0, Math.round((Date.now() - x.start) / MIN)); u.cnt = (u.cnt || 0) + 1; putUser_(u);
   }
   st.cur = null;
-  promote_(st);
+  if (!hold) promote_(st);
 }
 function checkout_(q) {
   var u = auth_(q), st = getSt_();
@@ -732,6 +735,38 @@ function logView_() {
     return sheet_(SH.LOG).getDataRange().getValues().slice(1).slice(-30).reverse().map(function (r) { return { s: String(r[0]), e: String(r[1]), name: String(r[2]), car: String(r[5]), dur: String(r[6]), how: String(r[8]) }; });
   } catch (e) { console.error('기록 읽기: ' + (e && e.message || e)); return []; }
 }
+// 관리자가 대신 체크인: 대기 중인 분(i, name) · 등록된 분(id) · 새로운 분(v)
+function adminIn_(q) {
+  var st = getSt_(), c = cfg_(), t = Date.now(), u = null;
+  if (blockEnd_(t, c)) fail_('SUNDAY');
+  // 화면을 연 뒤 충전 중인 분이 바뀌었으면 멈춤. 충전 중인 분이 있으면 그분을 체크아웃하기로 확인한 경우에만 진행
+  if ((st.cur ? st.cur.start : 0) !== Number(q.cur || 0)) fail_('CHANGED');
+  if (q.v) {
+    var v = q.v, d = str_(v.phone, 24).replace(/\D/g, '').slice(-10), email = str_(v.email, 80).toLowerCase();
+    u = { id: Utilities.getUuid().slice(0, 13), key: 'x', name: safe_(str_(v.name, 30)), phone: safe_(str_(v.phone, 24)), email: safe_(email), car: safe_(str_(v.car, 40)), kind: KINDS.indexOf(v.kind) < 0 ? 'cuv' : v.kind, color: COLORS[v.color] ? v.color : 'white', lang: 'ko', push: [], tot: 0, cnt: 0, plate: plate_(v.plate) };
+    if (!u.name) fail_('NAME');
+    if (d.length < 10 || /[^\d\s()+.\-]/.test(u.phone)) fail_('PHONE');
+    if (email && !/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]{2,}$/.test(email)) fail_('EMAIL');
+    if (!u.car) fail_('CAR');
+    if (u.plate.length < 2 || u.plate.length > 8) fail_('PLATE');
+    var old = users_().filter(function (x) { return x.phone.replace(/\D/g, '').slice(-10) === d; });
+    if (old.length) return old.slice(0, 5);   // 이미 등록된 번호: 덮어쓰지 않고 그분을 보여 줌
+    if (JSON.stringify(all_()).length > 420000) fail_('FULL');
+  } else if (q.id) u = userById_(String(q.id));
+  else { var w = st.q[Number(q.i)]; if (w && w.name === q.name) u = userById_(w.uid); }
+  if (!u) fail_('CHANGED');
+  if (st.cur) {
+    if (st.cur.uid === u.id) fail_('ALREADY');
+    tell_(st.cur.uid, function (en) { return en ? ['You were checked out', 'The church office checked you out.'] : ['체크아웃 처리되었습니다', '관리자가 체크아웃으로 처리했습니다.']; });
+    finish_(st, '관리자 종료', true);
+  }
+  start_(st, u, c, t);
+  st.q.forEach(function (x) { x.until = 0; }); putSt_(st);   // 차례였던 분은 순서를 그대로 지킴
+  tell_(u.id, function (en) {
+    return en ? ['You are checked in', 'The church office checked you in. Please check out when you move your car.'] : ['체크인되었습니다', '관리자가 대신 체크인했습니다. 차를 옮기실 때 체크아웃해 주세요.'];
+  }, st.cur);
+  return null;
+}
 function admin_(q) {
   var cc = CacheService.getScriptCache();
   if (!q.tok || !cc.get('ad' + hash_(String(q.tok)).slice(0, 30))) fail_('PW');
@@ -752,15 +787,17 @@ function admin_(q) {
     if (q.v && q.v.sunBlock != null) setCfg_('sunBlock', q.v.sunBlock ? '예' : '아니오');
     ['sunFrom', 'sunTo'].forEach(function (k) { if (q.v && q.v[k] != null) { if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(q.v[k])) fail_('RANGE', { k: k }); setCfg_(k, q.v[k]); } });
   }
-  var found = null;
-  if (q.op === 'find') {   // 번호판(일부도 됨) 또는 이름으로 차주 찾기
-    var pk = plate_(q.k), nk = str_(q.k, 30).toLowerCase();
-    found = nk.length < 2 ? [] : users_().filter(function (f) { return (pk.length >= 2 && f.plate.indexOf(pk) >= 0) || f.name.toLowerCase().indexOf(nk) >= 0; }).slice(0, 20).map(function (f) { return { name: f.name, phone: f.phone, email: f.email, car: f.car, color: (COLORS[f.color] || [''])[0], plate: f.plate, last: f.last.slice(0, 10) }; });
+  var found = null, exist = 0;
+  if (q.op === 'in') { found = adminIn_(q); exist = found ? 1 : 0; }
+  if (q.op === 'find') {   // 번호판(일부도 됨) · 이름 · 전화번호로 차주 찾기
+    var pk = plate_(q.k), nk = str_(q.k, 30).toLowerCase(), dk = /[^\d\s()+.\-]/.test(nk) ? '' : nk.replace(/\D/g, '');
+    found = nk.length < 2 ? [] : users_().filter(function (f) { return (pk.length >= 2 && f.plate.indexOf(pk) >= 0) || f.name.toLowerCase().indexOf(nk) >= 0 || (dk.length >= 4 && f.phone.replace(/\D/g, '').indexOf(dk) >= 0); }).slice(0, 20);
   }
+  if (found) found = found.map(function (f) { return { id: f.id, name: f.name, phone: f.phone, email: f.email, car: f.car, color: (COLORS[f.color] || [''])[0], plate: f.plate, last: f.last.slice(0, 10) }; });
   st = getSt_();
   var c = cfg_(), cur = null;
   if (st.cur) { var o = userById_(st.cur.uid) || {}; cur = { name: st.cur.name, car: st.cur.car, kind: st.cur.kind, color: st.cur.color, start: st.cur.start, end: st.cur.end, tot: st.cur.tot || 0, plate: o.plate, phone: o.phone, email: o.email }; }
-  return { ok: true, found: found, now: Date.now(), cur: cur, blocked: blockEnd_(Date.now(), c), q: st.q.map(function (x) { var o = userById_(x.uid) || {}; return { name: x.name, phone: o.phone, car: x.car, plate: o.plate, until: x.until || 0 }; }), mail: MailApp.getRemainingDailyQuota(),
+  return { ok: true, found: found, exist: exist, now: Date.now(), cur: cur, blocked: blockEnd_(Date.now(), c), q: st.q.map(function (x) { var o = userById_(x.uid) || {}; return { name: x.name, phone: o.phone, car: x.car, plate: o.plate, until: x.until || 0 }; }), mail: MailApp.getRemainingDailyQuota(),
     cfg: { hours: c.hours, radius: c.radius, turnMin: c.turnMin, repeatMin: c.repeatMin, queueMax: c.queueMax, lat: c.lat, lng: c.lng, sunBlock: c.sunBlock === '예', sunFrom: c.sunFrom, sunTo: c.sunTo } };
 }
 

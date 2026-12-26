@@ -236,7 +236,7 @@ const FORM = {
   info() {
     const d = draft, j = intent === 'join', edit = intent === 'edit';
     return head(edit ? L('내 정보', 'My info') : j ? L('대기 등록', 'Join waitlist') : L('체크인', 'Check in')) + carCard(d, true)
-      + fld('nm', L('이름', 'Name'), d.name, 'maxlength="30" autocomplete="name"') + fld('tel', L('전화번호', 'Phone'), d.phone, 'type="tel" maxlength="20" autocomplete="tel"' + (me && me.lim ? ' disabled' : '')) + fld('em', L('이메일', 'Email'), d.email, 'type="email" maxlength="80" autocomplete="email" autocapitalize="off"' + (me && me.lim ? ' disabled' : ''))
+      + fld('nm', L('이름', 'Name'), d.name, 'maxlength="30" autocomplete="name"') + fld('tel', L('전화번호', 'Phone'), d.phone, 'type="tel" maxlength="20" autocomplete="tel"' + (me && me.lim ? ' disabled' : '')) + fld('em', L('이메일', 'Email'), d.email, 'type="email" maxlength="80" autocomplete="email" autocapitalize="off"' + (me && me.lim && me.email ? ' disabled' : ''))
       + (edit && me ? rows([[L('누적 충전 시간', 'Total charging time'), `${span((me.tot || 0) * 6e4)}${me.cnt ? L(` (${me.cnt}회)`, ` (${me.cnt} times)`) : ''}`]]) : '')
       + (edit || j ? '' : rows([[L('시작', 'Start'), L('지금', 'Now')], [L('권장 종료', 'Suggested end'), `${clock(S.planEnd)} (${span(S.planEnd - now())})`]]) + (S.planEnd - now() < S.cfg.hours * 36e5 - 9e4 ? `<p class="note" style="color:#A83406;font-weight:600">${L('주일 사용 제한 때문에 이 시각 전에 차를 빼 주세요.', 'Please move your car by then. The charger closes for Sunday worship.')}</p>` : ''))
       + `<p class="note">${L(`${S ? S.cfg.hours : 3}시간이 지나도 차가 있으면, 다음 대기자가 연락할 수 있도록 전화번호가 보일 수 있습니다. 이메일은 알림에만 쓰입니다.`, `If your car is still here after ${S ? S.cfg.hours : 3} hours, the next person in line may see your phone number so they can reach you.`)}</p>`
