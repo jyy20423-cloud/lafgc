@@ -208,7 +208,7 @@ const LIVE = {
   },
   turn(w) {
     const C = 2 * Math.PI * 118;
-    return head(L('내 대기', 'My spot'), chip(L('내 차례', 'Your turn'), 'gr'), false) + `<h2 class="big c" style="margin-top:24px">${L('충전할 차례입니다', 'It is your turn')}</h2><p class="sm c">${L('충전기로 오셔서 체크인해 주세요', 'Come to the charger and check in')}</p><div class="ring"><svg aria-hidden="true" viewBox="0 0 270 270"><circle cx="135" cy="135" r="118" fill="#fff" stroke="#CFD9DF" stroke-width="14"/><circle data-ring="${w.until}" cx="135" cy="135" r="118" fill="none" stroke="#1450E0" stroke-width="14" stroke-linecap="round" stroke-dasharray="${C} ${C}" transform="rotate(-90 135 135)"/></svg><div><span>${L('남은 시간', 'Time left')}</span><b data-short="${w.until}" role="timer"></b></div></div><p class="sm c" style="margin-top:26px">${L('시간이 지나면 다음 분께 넘어갑니다', 'After that, the next person gets the spot')}</p>` + act_(btn(L('다음 분께 넘기기', 'Pass to the next person'), 'leave', 's') + btn(L('체크인하기', 'Check in'), 'startIn'));
+    return head(L('내 대기', 'My spot'), chip(L('내 차례', 'Your turn'), 'gr'), false) + `<h2 class="big c" style="margin-top:24px">${L('충전할 차례입니다', 'It is your turn')}</h2><p class="sm c">${L('충전기로 오셔서 체크인해 주세요', 'Come to the charger and check in')}</p><div class="ring"><svg aria-hidden="true" viewBox="0 0 270 270"><circle cx="135" cy="135" r="118" fill="#fff" stroke="#CFD9DF" stroke-width="14"/><circle data-ring="${w.until}" cx="135" cy="135" r="118" fill="none" stroke="#1450E0" stroke-width="14" stroke-linecap="round" stroke-dasharray="${C} ${C}" transform="rotate(-90 135 135)"/></svg><div><span>${L('남은 시간', 'Time left')}</span><b data-short="${w.until}" role="timer"></b></div></div><p class="sm c" style="margin-top:26px">${L('시간이 지나면 다음 분께 넘어갑니다', 'After that, the next person gets the spot')}</p>` + act_(btn(L('다음 분께 넘기기', 'Pass to the next person'), 'leave', 's') + btn(L('체크인하기', 'Check in'), 'turnIn'));
   }
 };
 const addable = () => !DEMO && !app && /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
@@ -322,6 +322,8 @@ const DO = {
   lang() { lang = lang === 'en' ? 'ko' : 'en'; store.set('lang', lang); draw(); if (me) { mkDraft(); api('save', { name: me.name, phone: me.phone, email: me.email, car: me.car, kind: me.kind, color: me.color, plate: me.plate, lang }).catch(() => { }); } },
   me() { intent = 'edit'; mkDraft(); go(me ? 'info' : 'phone'); },
   startIn() { intent = 'checkin'; mkDraft(); locate().catch(() => { }); go(me ? 'info' : 'phone'); },
+  // 차례가 된 분: 한 번만 눌러 바로 체크인
+  turnIn(b) { if (!me) return DO.startIn(); const ap = askPush(); act(b, async () => { const p = await locate(); here = p; take(await api('checkin', p)); ap.then(resub); draw(); scrollTo(0, 0); toast(L('체크인했습니다. 이제 플러그를 꽂아 주세요.', 'Checked in. You can plug in now.')); }); },
   startJoin(b) { intent = 'join'; mkDraft(); if (!me) { locate().catch(() => { }); return go('phone'); } const ap = askPush(); act(b, async () => { const p = await locate(); here = p; take(await api('join', p)); ap.then(resub); draw(); scrollTo(0, 0); toast(L('대기 등록했습니다.', 'You are on the waitlist.')); }); },
   car() { read(); go('car'); },
   color(b) { read(); draft.color = b.dataset.v; draw(); const e = document.querySelector(`[data-v="${b.dataset.v}"]`); if (e) e.focus({ preventScroll: true }); },
