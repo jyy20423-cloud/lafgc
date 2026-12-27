@@ -932,3 +932,36 @@ html,body{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%;text-size-adjus
 /* 더보기 메뉴 줄 */
 .li .chev{margin-left:auto;color:var(--mut);display:grid;place-items:center}
 .li .chev .i{width:18px;height:18px;transform:scaleX(-1)}
+/* 채팅 PDF */
+.bb.pdfb{padding:6px;min-width:220px;max-width:280px}
+.pdfc{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:8px;border-radius:12px;background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.m.me .pdfc{background:#fff;color:#1B1D2A}
+.pdfi{flex:none;width:42px;height:50px;border-radius:8px;background:#E5484D;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px}
+.pdfi .i{width:20px;height:20px}
+.pdfi b{font-size:10px;font-weight:800;letter-spacing:.04em}
+.pdft{min-width:0;display:flex;flex-direction:column;gap:3px}
+.pdft b{font-size:14.5px;font-weight:700;line-height:1.3;word-break:break-all;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.pdft small{font-size:12px;color:#6B7190}
+.bb.pdfb .tx{padding:6px 6px 2px}
+/* 채팅 체크리스트 */
+.bb.ckbb{min-width:220px;max-width:300px}
+.ckl{display:flex;flex-direction:column;gap:2px}
+.ckx{font-weight:700;margin:1px 0 4px;word-break:keep-all}
+.ckx.sp{height:4px;margin:0}
+.ckr{display:flex;align-items:flex-start;gap:8px;padding:3px 0}
+.ckb{flex:none;width:24px;height:24px;border-radius:7px;border:2px solid currentColor;opacity:.55;display:grid;place-items:center;color:inherit;background:transparent;margin-top:-1px}
+.ckb .i{width:15px;height:15px;opacity:0}
+.ckr.on .ckb{opacity:1;background:#22A06B;border-color:#22A06B;color:#fff}
+.ckr.on .ckb .i{opacity:1}
+.ckt{flex:1;min-width:0;line-height:1.4;word-break:keep-all;overflow-wrap:anywhere}
+.ckr.on .ckt{text-decoration:line-through;opacity:.6}
+.ckt small{display:inline-block;margin-left:6px;font-size:11.5px;text-decoration:none;opacity:.9;font-weight:600}
+.ckp{display:flex;align-items:center;gap:8px;margin-top:6px}
+.ckp i{display:block;height:5px;border-radius:9px;background:#22A06B;min-width:2px;transition:width .2s}
+.ckp{position:relative}
+.ckp::before{content:"";position:absolute;left:0;right:38px;height:5px;border-radius:9px;background:currentColor;opacity:.15}
+.ckp i{position:relative;max-width:calc(100% - 38px)}
+.ckp span{margin-left:auto;font-size:12px;font-weight:700;opacity:.75}
+.fl2{display:flex;flex-direction:column;gap:6px;font-size:13.5px;font-weight:700;color:var(--ink2);margin-bottom:12px}
+.fl2 input,.fl2 textarea{font:inherit;font-weight:500;font-size:16px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+.fl2 textarea{resize:vertical;line-height:1.5}

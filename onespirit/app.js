@@ -3,7 +3,7 @@
 (() => {
 'use strict';
 
-const VERSION = '2026.12.27a';
+const VERSION = '2026.12.27b';
 const FB = 'https://www.gstatic.com/firebasejs/10.14.1/';
 const LS = { auth: 'os.auth', lang: 'os.lang', read: 'os.read', cache: 'os.cache', ptok: 'os.ptok' };
 const WD = { ko: ['주일', '월', '화', '수', '목', '금', '토'], en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] };
@@ -228,6 +228,76 @@ function fmtText(x) {
 function imgUrl(id, w) {
   if (String(id).startsWith('data:')) return id;
   return `https://lh3.googleusercontent.com/d/${encodeURIComponent(id)}=w${w || 800}`;
+}
+/* 채팅 PDF: 사진 칸에 「pdf:파일ID|크기|이름」 */
+const isPdf = i => /^pdf:/.test(i || '');
+function pdfInfo(i) { const p = String(i).slice(4).split('|'); return { id: p[0], size: Number(p[1]) || 0, n: p.slice(2).join('|') || 'PDF' }; }
+const fmtSize = b => b >= 1048576 ? (b / 1048576).toFixed(1) + 'MB' : Math.max(1, Math.round(b / 1024)) + 'KB';
+/* 채팅 체크리스트: 「[ ] 할 일」 · 체크한 줄은 「[x|이름] 할 일」 */
+const CHK_RE = /^(\s*)\[( |x|X|v|V|✓)(?:\|([^\]]*))?\]\s?(.*)$/;
+const hasChk = x => !!x && x.split('\n').some(l => CHK_RE.test(l));
+const chkPlain = x => String(x || '').replace(/\[(?: |x|X|v|V|✓)(?:\|[^\]]*)?\]\s?/g, m => /^\[ /.test(m) ? '☐ ' : '☑ ');
+function msgPreview(m) { return m.x ? chkPlain(m.x).replace(/\s+/g, ' ') : isPdf(m.i) ? '📄 ' + pdfInfo(m.i).n : m.i ? '📷 ' + L('사진', 'Photo') : ''; }
+function chkHtml(m) {
+  const lines = m.x.split('\n'); let n = 0, done = 0;
+  const body = lines.map((l, k) => {
+    const mm = l.match(CHK_RE);
+    if (!mm) return l.trim() ? `<div class="ckx">${fmtText(l)}</div>` : '<div class="ckx sp"></div>';
+    n++; const on = mm[2] !== ' '; if (on) done++;
+    return `<div class="ckr${on ? ' on' : ''}"><button class="ckb" data-ck="${k}" data-mid="${m.id}" aria-pressed="${on}" aria-label="${L('체크', 'Check')}">${ic('check')}</button><span class="ckt">${fmtText(mm[4])}${on && mm[3] ? `<small>${esc(mm[3])}</small>` : ''}</span></div>`;
+  }).join('');
+  return `<div class="ckl">${body}<div class="ckp"><i style="width:${n ? Math.round(done / n * 100) : 0}%"></i><span>${done}/${n}</span></div></div>`;
+}
+async function toggleChk(id, k) {
+  const m = findMsg(id); if (!m || m.state || m.d) return;
+  const lines = m.x.split('\n'), mm = lines[k] && lines[k].match(CHK_RE); if (!mm) return;
+  const on = mm[2] === ' ', old = m.x;
+  lines[k] = mm[1] + (on ? `[x|${me()}] ` : '[ ] ') + mm[4];
+  m.x = lines.join('\n'); renderMsgs();
+  try { const r = await api('chk', { id: m.id, k, on: on ? 1 : 0 }); mergeMsgs([r.msg]); saveCache(); renderMsgs(); }
+  catch (e) { m.x = old; renderMsgs(); toast(e.message, true); }
+}
+async function openChatPdf(m, download) {
+  const info = pdfInfo(m.i);
+  if (String(m.id).startsWith('p')) return;
+  const box = docViewer(info.n), load = $('.bk-load', box), msg = $('.bk-msg', box), bar = $('.bk-bar i', box);
+  const alive = () => box.isConnected;
+  try {
+    const r = await fetchDoc('msg_file', { id: m.id }, 'm' + m.id, p => { msg.textContent = L(`받는 중… ${Math.round(p * 100)}%`, `Downloading… ${Math.round(p * 100)}%`); bar.style.width = Math.round(p * 100) + '%'; });
+    if (!alive()) return;
+    if (download) {
+      box.remove(); if (history.state && history.state.dv) history.back();
+      const url = URL.createObjectURL(new Blob([r.buf], { type: 'application/pdf' }));
+      const a = document.createElement('a'); a.href = url; a.download = info.n; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60000); return;
+    }
+    await showPdf(box, r.buf, alive, {});
+  } catch (e) { if (alive()) load.innerHTML = `<div class="bk-msg">${esc(e.message || String(e))}</div>`; }
+}
+function openChecklist() {
+  const body = `<label class="fl2">${L('제목 (없어도 돼요)', 'Title (optional)')}<input id="ckT" maxlength="80" placeholder="${L('예: 수련회 준비물', 'e.g. Packing list')}"></label>
+    <label class="fl2">${L('항목 — 한 줄에 하나씩', 'Items — one per line')}<textarea id="ckI" rows="6" placeholder="${L('물\n간식\n명찰', 'Water\nSnacks\nName tags')}"></textarea></label>`;
+  const pn = openSheet({ title: L('체크리스트 보내기', 'Send a checklist'), body, foot: `<button class="btn pri wide" data-ok disabled>${ic('send')} ${L('보내기', 'Send')}</button>` });
+  const ti = $('#ckT', pn), it = $('#ckI', pn), ok = $('[data-ok]', pn);
+  const items = () => it.value.split('\n').map(x => x.replace(/^\s*(?:[-*•☐☑]|\[[ xX]?\])\s*/, '').trim()).filter(Boolean);
+  it.oninput = () => { ok.disabled = !items().length; };
+  setTimeout(() => it.focus(), 300);
+  ok.onclick = () => {
+    const list = items(); if (!list.length) return;
+    const t = ti.value.trim();
+    closeSheet(); sendMsg((t ? t + '\n' : '') + list.map(x => '[ ] ' + x).join('\n'), '', S.reply || 0);
+  };
+}
+function pickPdf() {
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'application/pdf,.pdf';
+  inp.onchange = async () => {
+    const f = inp.files[0]; if (!f) return;
+    if (!/pdf$/i.test(f.type) && !/\.pdf$/i.test(f.name)) { toast(L('PDF 파일만 올릴 수 있어요', 'PDF files only'), true); return; }
+    if (f.size > 15 * 1048576) { toast(L('15MB 이하 PDF만 올릴 수 있어요', 'Max 15MB'), true); return; }
+    const data = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(f); });
+    sendMsg('', '', S.reply || 0, { n: f.name, data, size: f.size });
+  };
+  inp.click();
 }
 function imgTag(id, cls, w) {
   const fb = `https://drive.google.com/thumbnail?id=${encodeURIComponent(id)}&sz=w${w || 800}`;
@@ -507,7 +577,7 @@ function openUnread(m) {
   if (!list.length) return;
   openSheet({
     title: L(`안 읽은 사람 ${list.length}명`, `${list.length} haven't read`),
-    body: `<p class="mem-t">${esc((m.x || (m.i ? '📷 ' + L('사진', 'Photo') : '')).slice(0, 80))}</p><div class="mem">${list.map(n => `<div class="mem-r">${avatar(n)}<div class="tx"><b>${esc(n)}</b></div><span class="rd">${L('안 읽음', 'Unread')}</span></div>`).join('')}</div>`
+    body: `<p class="mem-t">${esc(msgPreview(m).slice(0, 80))}</p><div class="mem">${list.map(n => `<div class="mem-r">${avatar(n)}<div class="tx"><b>${esc(n)}</b></div><span class="rd">${L('안 읽음', 'Unread')}</span></div>`).join('')}</div>`
   });
 }
 function myOpenTasks() {
@@ -930,7 +1000,7 @@ function vChat() {
     const last = a[a.length - 1];
     const u = unread(c.id), mu = muted(c.id) && !c.ann;
     const e = splitEmoji(c.n);
-    const prev = last ? `${last.u === me() ? L('나', 'Me') : esc(last.u)}: ${last.x ? esc(last.x.replace(/\s+/g, ' ')) : '📷 ' + L('사진', 'Photo')}` : esc(c.de || L('아직 메시지가 없어요', 'No messages yet'));
+    const prev = last ? `${last.u === me() ? L('나', 'Me') : esc(last.u)}: ${esc(msgPreview(last))}` : esc(c.de || L('아직 메시지가 없어요', 'No messages yet'));
     return `<button class="chr${S.ch === c.id ? ' on' : ''}" data-ch="${esc(c.id)}">
       ${e.e ? `<div class="av em">${e.e}</div>` : avatar(e.n)}
       <div class="mid"><div class="t"><span class="n">${esc(e.n)}</span>${mu ? ic('belloff') : ''}</div><div class="p">${prev}</div></div>
@@ -1015,8 +1085,8 @@ function renderComposer() {
   const c = chObj(S.ch), box = $('#cmp'); if (!c || !box) return;
   if (!c.w) { box.innerHTML = `<div class="ro">${c.ann ? L('공지는 관리자만 쓸 수 있어요', 'Only coordinators can post here') : L('이 방에는 쓸 수 없어요', 'Read only')}</div>`; return; }
   const rp = S.reply && (S.msgs[S.ch] || []).find(m => m.id === S.reply);
-  box.innerHTML = `${rp ? `<div class="rpl"><div><b>${esc(rp.u)}${L('에게 답장', '')}</b>${esc(rp.x || '📷')}</div><button data-rx aria-label="${L('취소', 'Cancel')}">${ic('x')}</button></div>` : ''}
-    <div class="bar"><button class="ib" data-pic aria-label="${L('사진', 'Photo')}">${ic('img')}</button>
+  box.innerHTML = `${rp ? `<div class="rpl"><div><b>${esc(rp.u)}${L('에게 답장', '')}</b>${esc(msgPreview(rp))}</div><button data-rx aria-label="${L('취소', 'Cancel')}">${ic('x')}</button></div>` : ''}
+    <div class="bar"><button class="ib" data-add aria-label="${L('더 보내기', 'More')}">${ic('plus')}</button><button class="ib" data-pic aria-label="${L('사진', 'Photo')}">${ic('img')}</button>
     <textarea id="ta" rows="1" placeholder="${L('메시지', 'Message')}" enterkeyhint="${MOBILE ? 'enter' : 'send'}"></textarea>
     <button class="send" id="sendBtn" disabled aria-label="${L('보내기', 'Send')}">${ic('send')}</button></div>
     <input type="file" id="file" accept="image/*" hidden>`;
@@ -1035,6 +1105,10 @@ function renderComposer() {
   sb.onmousedown = e => e.preventDefault();
   sb.onclick = sendText;
   $('[data-pic]', box).onclick = () => $('#file').click();
+  $('[data-add]', box).onclick = () => {
+    const pn = openSheet({ body: `<div class="acts"><button data-a="pic">${ic('img')} ${L('사진', 'Photo')}</button><button data-a="pdf">${ic('pdf')} ${L('PDF 파일', 'PDF file')}</button><button data-a="chk">${ic('check')} ${L('체크리스트', 'Checklist')}</button></div>` });
+    $$('[data-a]', pn).forEach(b => b.onclick = () => { const a = b.dataset.a; closeSheet(); if (a === 'pic') $('#file').click(); if (a === 'pdf') pickPdf(); if (a === 'chk') setTimeout(openChecklist, 260); });
+  };
   $('#file').onchange = async e => {
     const f = e.target.files[0]; e.target.value = '';
     if (!f) return;
@@ -1091,8 +1165,10 @@ function renderMsgs(forceBottom) {
     if (m.d) inner = `<div class="bb">${L('삭제된 메시지입니다', 'Message deleted')}</div>`;
     else {
       const q = m.r && byId[m.r];
-      const rq = m.r ? `<span class="rq" data-goto="${m.r}"><b>${esc(q ? q.u : '')}</b>${q ? (q.d ? L('삭제된 메시지', 'Deleted') : esc(q.x || '📷 ' + L('사진', 'Photo'))) : L('이전 메시지', 'Earlier message')}</span>` : '';
-      if (m.i) inner = `<div class="bb img${m.x || rq ? ' hasx' : ''}">${rq ? `<div style="padding:6px 8px 0">${rq}</div>` : ''}${imgTag(m.i, 'pic', 800)}${m.x ? `<div class="tx">${mine ? fmtText(m.x) : trHtml(m.x)}</div>` : ''}</div>`;
+      const rq = m.r ? `<span class="rq" data-goto="${m.r}"><b>${esc(q ? q.u : '')}</b>${q ? (q.d ? L('삭제된 메시지', 'Deleted') : esc(msgPreview(q))) : L('이전 메시지', 'Earlier message')}</span>` : '';
+      if (isPdf(m.i)) { const pi = pdfInfo(m.i); inner = `<div class="bb pdfb">${rq}<button class="pdfc" data-pdf="${m.id}"><span class="pdfi">${ic('pdf')}<b>PDF</b></span><span class="pdft"><b>${esc(pi.n)}</b><small>${pi.size ? fmtSize(pi.size) + ' · ' : ''}${m.state === 'send' ? L('보내는 중…', 'Sending…') : L('눌러서 보기', 'Tap to view')}</small></span></button>${m.x ? `<div class="tx">${fmtText(m.x)}</div>` : ''}</div>`; }
+      else if (m.x && hasChk(m.x) && !m.i) inner = `<div class="bb ckbb">${rq}${chkHtml(m)}</div>`;
+      else if (m.i) inner = `<div class="bb img${m.x || rq ? ' hasx' : ''}">${rq ? `<div style="padding:6px 8px 0">${rq}</div>` : ''}${imgTag(m.i, 'pic', 800)}${m.x ? `<div class="tx">${mine ? fmtText(m.x) : trHtml(m.x)}</div>` : ''}</div>`;
       else inner = `<div class="bb">${rq}${mine ? fmtText(m.x) : trHtml(m.x)}</div>`;
     }
     const ur = m.state ? 0 : unreadBy(S.ch, m);
@@ -1129,6 +1205,8 @@ function renderMsgs(forceBottom) {
 function wireMsgs(l, fresh) {
   const ob = $('[data-old]', l); if (ob) ob.onclick = () => loadOlder(ob);
   const all = q => fresh.flatMap(el => (el.matches(q) ? [el] : []).concat($$(q, el)));
+  all('[data-ck]').forEach(b => b.onclick = e => { e.stopPropagation(); toggleChk(b.dataset.mid, Number(b.dataset.ck)); });
+  all('[data-pdf]').forEach(b => b.onclick = e => { e.stopPropagation(); const m = findMsg(b.dataset.pdf); if (m) openChatPdf(m); });
   all('[data-ur]').forEach(b => b.onclick = e => { e.stopPropagation(); const m = (S.msgs[S.ch] || []).find(x => String(x.id) === b.dataset.ur); if (m) openUnread(m); });
   l.onscroll = () => { if (nearBottom()) markRead(S.ch); };
   all('.m').forEach(el => {
@@ -1179,7 +1257,7 @@ function msgMenu(id) {
   const c = chObj(m.c);
   if (m.state === 'fail') {
     const pn = openSheet({ body: `<div class="acts"><button data-a="retry">${ic('refresh')} ${L('다시 보내기', 'Retry')}</button><button data-a="drop" class="red">${ic('trash')} ${L('지우기', 'Discard')}</button></div>` });
-    $('[data-a=retry]', pn).onclick = () => { closeSheet(); S.pend = S.pend.filter(p => p !== m); sendMsg(m.x, m.i && m.i.startsWith('data:') ? m.i : '', m.r); };
+    $('[data-a=retry]', pn).onclick = () => { closeSheet(); S.pend = S.pend.filter(p => p !== m); sendMsg(m.x, m.i && m.i.startsWith('data:') ? m.i : '', m.r, m.file); };
     $('[data-a=drop]', pn).onclick = () => { closeSheet(); S.pend = S.pend.filter(p => p !== m); renderMsgs(); };
     return;
   }
@@ -1189,7 +1267,8 @@ function msgMenu(id) {
   else {
   if (c && c.w) acts.push(['reply', 'reply', L('답장', 'Reply')]);
   if (m.x) acts.push(['copy', 'copy', L('복사', 'Copy')]);
-  if (m.i) acts.push(['view', 'img', L('사진 크게 보기', 'View photo')]);
+  if (isPdf(m.i)) acts.push(['view', 'pdf', L('PDF 보기', 'View PDF')], ['save', 'down', L('PDF 받기', 'Download PDF')]);
+  else if (m.i) acts.push(['view', 'img', L('사진 크게 보기', 'View photo')]);
   if (m.u === me() || isAdmin()) acts.push(['del', 'trash', L('삭제', 'Delete'), 'red']);
   if (isAdmin()) acts.push(['hide', 'trash', L('흔적 없이 지우기', 'Remove completely'), 'red']);
   }
@@ -1200,8 +1279,9 @@ function msgMenu(id) {
     const a = b.dataset.a;
     closeSheet();
     if (a === 'reply') { S.reply = m.id; renderComposer(); setTimeout(() => $('#ta') && $('#ta').focus(), 280); }
-    if (a === 'copy') { try { await navigator.clipboard.writeText(m.x); toast(L('복사했어요', 'Copied')); } catch (e) { toast(L('복사하지 못했어요', 'Could not copy'), true); } }
-    if (a === 'view') viewer(m.i);
+    if (a === 'copy') { try { await navigator.clipboard.writeText(chkPlain(m.x)); toast(L('복사했어요', 'Copied')); } catch (e) { toast(L('복사하지 못했어요', 'Could not copy'), true); } }
+    if (a === 'view') { if (isPdf(m.i)) openChatPdf(m); else viewer(m.i); }
+    if (a === 'save') openChatPdf(m, true);
     if (a === 'del') {
       await new Promise(r => setTimeout(r, 280));
       if (!(await ask(L('메시지를 삭제할까요?', 'Delete this message?'), L('모든 스텝의 화면에서 지워집니다.', 'It will be removed for everyone.'), L('삭제', 'Delete'), true))) return;
@@ -1223,14 +1303,14 @@ function sendText() {
   ta.focus();
   sendMsg(x, '', S.reply);
 }
-async function sendMsg(x, img, reply) {
+async function sendMsg(x, img, reply, file) {
   const c = S.ch;
-  const p = { id: 'p' + (++S.seq), c, u: me(), x: x || '', i: img || '', r: reply || 0, t: Date.now(), state: 'send' };
+  const p = { id: 'p' + (++S.seq), c, u: me(), x: x || '', i: file ? `pdf:|${file.size}|${file.n}` : img || '', r: reply || 0, t: Date.now(), state: 'send', file };
   S.pend.push(p);
   if (S.reply) { S.reply = null; renderComposer(); }
   renderMsgs(true);
   try {
-    const r = await api('send', { ch: c, text: x, img: img || undefined, reply: reply || undefined }, { timeout: img ? 60000 : 30000 });
+    const r = await api('send', { ch: c, text: x, img: img || undefined, file: file ? { n: file.n, data: file.data } : undefined, reply: reply || undefined }, { timeout: file ? 180000 : img ? 60000 : 30000 });
     S.pend = S.pend.filter(q => q !== p);
     mergeMsgs([r.msg]);
     S.read[c] = Math.max(S.read[c] || 0, r.msg.id); store.set(LS.read, S.read);
