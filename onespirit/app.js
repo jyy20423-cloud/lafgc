@@ -3,7 +3,7 @@
 (() => {
 'use strict';
 
-const VERSION = '2026.12.25b';
+const VERSION = '2026.12.27a';
 const FB = 'https://www.gstatic.com/firebasejs/10.14.1/';
 const LS = { auth: 'os.auth', lang: 'os.lang', read: 'os.read', cache: 'os.cache', ptok: 'os.ptok' };
 const WD = { ko: ['주일', '월', '화', '수', '목', '금', '토'], en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] };
@@ -375,6 +375,8 @@ function mergeMsgs(list) {
   list.forEach(m => {
     const a = S.msgs[m.c] || (S.msgs[m.c] = []);
     const i = a.findIndex(x => x.id === m.id);
+    // 흔적 없이 지운 메시지(d=2)는 목록에서 아예 뺌
+    if (m.d === 2) { if (i >= 0) { a.splice(i, 1); touched.add(m.c); } return; }
     if (i >= 0) { if (a[i].v === m.v) return; a[i] = m; } else { a.push(m); if (m.u !== me() && !m.d && S.read[m.c] != null && m.id > (S.read[m.c] || 0)) fresh.push(m); }
     touched.add(m.c);
     if (m.u === me()) {
@@ -1181,12 +1183,16 @@ function msgMenu(id) {
     $('[data-a=drop]', pn).onclick = () => { closeSheet(); S.pend = S.pend.filter(p => p !== m); renderMsgs(); };
     return;
   }
-  if (m.d || m.state) return;
+  if (m.state || (m.d && !isAdmin())) return;
   const acts = [];
+  if (m.d) acts.push(['hide', 'trash', L('흔적 없이 지우기', 'Remove completely'), 'red']);
+  else {
   if (c && c.w) acts.push(['reply', 'reply', L('답장', 'Reply')]);
   if (m.x) acts.push(['copy', 'copy', L('복사', 'Copy')]);
   if (m.i) acts.push(['view', 'img', L('사진 크게 보기', 'View photo')]);
   if (m.u === me() || isAdmin()) acts.push(['del', 'trash', L('삭제', 'Delete'), 'red']);
+  if (isAdmin()) acts.push(['hide', 'trash', L('흔적 없이 지우기', 'Remove completely'), 'red']);
+  }
   const pn = openSheet({
     body: `<div style="padding:6px 4px 10px;color:var(--mut);font-size:13.5px">${esc(m.u)} · ${fmtDay(m.t)} ${fmtTime(m.t)}</div><div class="acts">${acts.map(a => `<button data-a="${a[0]}" class="${a[3] || ''}">${ic(a[1])} ${a[2]}</button>`).join('')}</div>`
   });
@@ -1200,6 +1206,11 @@ function msgMenu(id) {
       await new Promise(r => setTimeout(r, 280));
       if (!(await ask(L('메시지를 삭제할까요?', 'Delete this message?'), L('모든 스텝의 화면에서 지워집니다.', 'It will be removed for everyone.'), L('삭제', 'Delete'), true))) return;
       try { await api('del', { id: m.id }); m.d = 1; m.x = ''; m.i = ''; renderMsgs(); sync(); } catch (e) { toast(e.message, true); }
+    }
+    if (a === 'hide') {
+      await new Promise(r => setTimeout(r, 280));
+      if (!(await ask(L('흔적 없이 지울까요?', 'Remove completely?'), L('「삭제된 메시지」 표시도 남지 않고 모든 스텝의 화면에서 사라집니다.', 'It disappears for everyone, with no “deleted” note.'), L('지우기', 'Remove'), true))) return;
+      try { await api('del', { id: m.id, hide: 1 }); const a2 = S.msgs[m.c] || []; const k = a2.indexOf(m); if (k >= 0) a2.splice(k, 1); saveCache(); renderMsgs(); renderView(false); sync(); toast(L('지웠어요', 'Removed')); } catch (e) { toast(e.message, true); }
     }
   });
 }
