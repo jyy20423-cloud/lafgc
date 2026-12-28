@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>ONE SPIRIT 2027 · 조별 점수</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+/* 조별 점수판 — Yodeck TV 화면용 (16:9 기준, 화면 크기에 맞춰 늘어남)
+   수련회 책자 디자인: 검정 · 흰색 · 노랑, 넓은 자간의 영문 대문자 라벨, 굵은 흰 줄
+   순위대로 한 줄씩: 순위 · 조 · 최근 미션 사진 · 막대 · 점수. 점수가 바뀌면 그 줄이 잠깐 노랗게 빛남 */
+:root{
+  --u:min(1vw,1.778vh);
+  --k:#000; --w:#fff; --y:#F0DF43; --g:#8E8E8E; --dim:#2A2A2A;
+  --f:"Pretendard Variable",Pretendard,-apple-system,"Apple SD Gothic Neo",sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--k);color:var(--w);overflow:hidden;cursor:none;font-family:var(--f);word-break:keep-all;-webkit-font-smoothing:antialiased}
+.cap-t{font-weight:700;letter-spacing:.24em;text-transform:uppercase}
+.page{position:fixed;inset:0;display:flex;flex-direction:column;padding:calc(var(--u)*2.4) calc(var(--u)*4) calc(var(--u)*2.6)}
+.top{display:flex;align-items:flex-start;justify-content:space-between}
+.top img{height:calc(var(--u)*4.8);width:auto}
+.meta{text-align:right}
+.meta .cap-t{font-size:calc(var(--u)*1.05);color:#C9C9C9}
+.clock{font-weight:800;font-size:calc(var(--u)*2.6);font-variant-numeric:tabular-nums;margin-top:calc(var(--u)*.5)}
+.clock small{font-weight:700;font-size:calc(var(--u)*1.3);margin-right:calc(var(--u)*.5);color:var(--y)}
+.hd{margin-top:calc(var(--u)*.6);display:flex;align-items:flex-end;justify-content:space-between;padding-bottom:calc(var(--u)*1.4);border-bottom:calc(var(--u)*.45) solid var(--w)}
+.hd .cap-t{font-size:calc(var(--u)*1.15);color:var(--g)}
+.hd h1{font-weight:900;font-size:calc(var(--u)*4.4);letter-spacing:-.035em;line-height:1;margin-top:calc(var(--u)*.8)}
+.hd .upd{font-weight:600;font-size:calc(var(--u)*1.35);color:var(--g);text-align:right}
+.hd .upd b{color:var(--w);font-weight:700}
+.rows{justify-content:center;flex:1;min-height:0;display:flex;flex-direction:column;padding:calc(var(--u)*.6) 0}
+.row{position:relative;flex:1 1 0;min-height:0;max-height:calc(var(--u)*11);display:grid;grid-template-rows:minmax(0,1fr);grid-template-columns:auto calc(var(--u)*21) auto 1fr calc(var(--u)*13);align-items:center;gap:calc(var(--u)*2);
+  padding:calc(var(--u)*.8) 0;border-bottom:1px solid #262626;transition:background-color 1.2s ease}
+.row:last-child{border-bottom:0}
+.row.flash{background-color:rgba(240,223,67,.16);transition:none}
+.rk{height:min(calc(var(--u)*7.4),100%);aspect-ratio:1;background:var(--dim);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:calc(var(--u)*3.8);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.row.first .rk{background:var(--y);color:var(--k)}
+.gp b{display:block;font-weight:900;font-size:calc(var(--u)*3.6);letter-spacing:-.03em;line-height:1.05}
+.gp span{display:block;font-weight:600;font-size:calc(var(--u)*1.6);color:var(--g);margin-top:calc(var(--u)*.4);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.th{height:min(calc(var(--u)*7.4),100%);aspect-ratio:1;background:#141414 center/cover no-repeat}
+.th.none{display:flex;align-items:center;justify-content:center;color:#3C3C3C;font-weight:800;font-size:calc(var(--u)*1.1);letter-spacing:.2em}
+.tr{position:relative;height:calc(var(--u)*3.4);background:#151515}
+.tr i{position:absolute;left:0;top:0;bottom:0;width:0;background:#DADADA;transition:width 1.6s cubic-bezier(.2,.8,.2,1)}
+.row.first .tr i{background:var(--y)}
+.tr em{position:absolute;left:calc(var(--u)*1.2);top:50%;transform:translateY(-50%);font-style:normal;font-weight:700;font-size:calc(var(--u)*1.25);color:var(--k);white-space:nowrap;mix-blend-mode:normal}
+.tr em.out{color:var(--g)}
+.pt{text-align:right;font-weight:900;font-size:calc(var(--u)*5.4);letter-spacing:-.04em;font-variant-numeric:tabular-nums;line-height:1}
+.pt small{font-weight:700;font-size:calc(var(--u)*1.6);color:var(--g);margin-left:calc(var(--u)*.4);letter-spacing:0}
+.row.first .pt{color:var(--y)}
+.foot{display:flex;justify-content:space-between;align-items:center;padding-top:calc(var(--u)*1.2);border-top:1px solid #262626}
+.foot .cap-t{font-size:calc(var(--u)*1);color:#5E5E5E}
+.msg{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.msg h2{font-weight:800;font-size:calc(var(--u)*3)}
+.msg p{font-weight:600;font-size:calc(var(--u)*1.6);color:var(--g);margin-top:calc(var(--u)*1)}
+@media (prefers-reduced-motion:reduce){.tr i,.row{transition:none}}
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="top"><img src="img/logo.png" alt="ONE SPIRIT 2027"><div class="meta"><div class="cap-t">2026 Joint Youth Retreat</div><div class="clock" id="clock"></div></div></div>
+  <div class="hd"><div><div class="cap-t">Scoreboard · Photo Mission</div><h1>조별 점수</h1></div><div class="upd" id="upd"></div></div>
+  <div class="rows" id="rows"><div class="msg"><h2>점수를 불러오고 있어요</h2></div></div>
+  <div class="foot"><div class="cap-t">One Spirit, One Generation · Ephesians 4:4</div><div class="cap-t">LA Full Gospel Church</div></div>
+</div>
+<script src="config.js?v=1"></script>
+<script>
+(() => {
+  /* 주소 옵션: k=키(필수) · every=새로 고침 간격 초(기본 15) */
+  const P = new URLSearchParams(location.search);
+  const KEY = P.get('k') || '', EVERY = Math.max(10, Number(P.get('every')) || 15);
+  const rowsEl = document.getElementById('rows'), upd = document.getElementById('upd');
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const thumb = id => `https://lh3.googleusercontent.com/d/${encodeURIComponent(id)}=w400`;
+  let last = null, lastSig = '';
+
+  function render(board, mission) {
+    // 조마다: 미션 개수(사진 올린 미션 종류) · 사진 수 · 가장 최근 사진
+    const info = {};
+    (mission || []).forEach(m => {
+      const k = String(m.g), o = info[k] || (info[k] = { ms: new Set(), n: 0, ph: '', t: 0 });
+      o.ms.add(String(m.m)); o.n++;
+      if ((m.t || 0) >= o.t) { o.t = m.t || 0; o.ph = m.ph; }
+    });
+    const rows = board.slice().sort((a, b) => b.p - a.p || (parseInt(a.g, 10) || 0) - (parseInt(b.g, 10) || 0));
+    const max = Math.max(1, ...rows.map(r => r.p)), best = rows.length ? rows[0].p : 0;
+    let rank = 0, prevP = null;
+    const html = rows.map((r, i) => {
+      if (r.p !== prevP) { rank = i + 1; prevP = r.p; }
+      const o = info[String(r.g)], w = Math.round(r.p / max * 100);
+      const note = o ? `미션 ${o.ms.size}개 · 사진 ${o.n}장` : '아직 올린 사진이 없어요';
+      return `<div class="row${best > 0 && r.p === best ? ' first' : ''}" data-g="${esc(r.g)}">
+        <div class="rk">${rank}</div>
+        <div class="gp"><b>${esc(r.g)}조</b>${r.gn ? `<span>${esc(r.gn)}</span>` : ''}</div>
+        ${o && o.ph ? `<div class="th" style="background-image:url('${thumb(o.ph)}')"></div>` : '<div class="th none">—</div>'}
+        <div class="tr"><i data-w="${w}"></i><em class="${w < 38 ? 'out' : ''}" style="${w < 38 ? `left:calc(${w}% + var(--u)*1.2)` : ''}">${esc(note)}</em></div>
+        <div class="pt">${r.p}<small>점</small></div>
+      </div>`;
+    }).join('');
+    // 순위가 바뀌면 다시 그림, 점수만 바뀌어도 다시 그림 — 바뀐 조는 잠깐 노랗게
+    const prev = last || {};
+    rowsEl.innerHTML = rows.length ? html : `<div class="msg"><h2>조 정보가 아직 없어요</h2><p>스텝 앱 스프레드시트의 「조」 시트를 채우면 여기에 나와요.</p></div>`;
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      rowsEl.querySelectorAll('.tr i').forEach(el => { el.style.width = el.dataset.w + '%'; });
+      rowsEl.querySelectorAll('.row').forEach(el => {
+        const g = el.dataset.g, cur = (rows.find(r => String(r.g) === g) || {}).p;
+        if (last && prev[g] !== undefined && prev[g] !== cur) { el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 400); }
+      });
+    }));
+    last = {}; rows.forEach(r => { last[String(r.g)] = r.p; });
+    const d = new Date();
+    upd.innerHTML = `<b>${d.getHours() % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}</b> 기준 · ${EVERY}초마다 새로 고침`;
+  }
+
+  async function load() {
+    try {
+      const r = await fetch(window.OS_API, { method: 'POST', body: JSON.stringify({ a: 'show', k: KEY }), redirect: 'follow', cache: 'no-store' });
+      const j = await r.json();
+      if (!j.ok) { if (j.code === 'key') note('주소의 키가 맞지 않아요', '스텝 앱 스프레드시트의 「주소」 시트에서 점수판 주소를 다시 복사해 주세요.'); return; }
+      const sig = JSON.stringify([j.board, (j.mission || []).length]);
+      if (sig !== lastSig || !last) { lastSig = sig; render(j.board || [], j.mission || []); }
+      else { const d = new Date(); upd.innerHTML = `<b>${d.getHours() % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}</b> 기준 · ${EVERY}초마다 새로 고침`; }
+    } catch (e) { /* 다음 차례에 다시 */ }
+  }
+  function note(t, d) { rowsEl.innerHTML = `<div class="msg"><h2>${esc(t)}</h2><p>${esc(d)}</p></div>`; }
+
+  const clock = document.getElementById('clock');
+  const tick = () => { const d = new Date(), h = d.getHours(); clock.innerHTML = `<small>${h < 12 ? 'AM' : 'PM'}</small>${(h % 12) || 12}:${String(d.getMinutes()).padStart(2, '0')}`; };
+  tick(); setInterval(tick, 10000);
+
+  if (!window.OS_API) { note('서버 주소가 없어요', 'config.js 파일을 확인해 주세요.'); return; }
+  if (!KEY) { note('주소에 키가 없어요', '주소 끝에 ?k=… 가 붙은 점수판 주소를 써 주세요.'); return; }
+  load();
+  setInterval(load, EVERY * 1000);
+  setTimeout(() => location.reload(), 6 * 3600e3);
+})();
+</script>
+</body>
+</html>
