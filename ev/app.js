@@ -39,6 +39,7 @@ const ERR = {
   SUNDAY: ['주일 사용 제한 시간입니다.', 'The charger is closed for Sunday worship.'], TAKEN: ['방금 다른 분이 체크인했습니다.', 'Someone just checked in.'], ALREADY: ['이미 충전 중입니다.', 'You are already charging.'],
   VERIFY: ['이메일로 확인한 뒤에 할 수 있습니다.', 'Please confirm by email first.'],
   TURN: ['먼저 기다리신 분의 차례입니다.', 'Someone ahead of you is up first.'], QUEUE: ['기다리는 분이 있어 연장할 수 없습니다.', 'Someone is waiting, so you cannot extend.'], EARLY: ['아직 권장 시간이 지나지 않았습니다.', 'The recommended time is not over yet.'],
+  NOTMINE: ['이 번호로 충전 중인 차가 없습니다. 번호를 확인해 주세요.', 'No car is charging under this number. Please check it.'],
   QFULL: ['대기 자리가 모두 찼습니다.', 'The waitlist is full.'], FREE: ['충전기가 비었습니다. 바로 체크인해 주세요.', 'The charger is free. You can check in now.'], WAIT: ['조금 뒤에 다시 시도해 주세요. (10분)', 'Please try again in 10 minutes.'],
   CODE: ['번호가 맞지 않거나 시간이 지났습니다.', 'That code is wrong or has expired.'], INUSE: ['체크아웃한 뒤에 삭제할 수 있습니다.', 'Check out first, then delete.'], NONE: ['이미 끝난 충전입니다.', 'This session has already ended.'],
   SETUP: ['서버 준비가 끝나지 않았습니다.', 'The server is not ready yet.'], NET: ['연결할 수 없습니다. 인터넷을 확인해 주세요.', 'Could not connect. Check your internet.'], SERVER: ['오류가 났습니다. 다시 시도해 주세요.', 'Something went wrong. Please try again.']
@@ -181,7 +182,7 @@ const LIVE = {
     if (S.cur && S.cur.mine) return LIVE.mine();
     const w = S.q.find(x => x.mine);
     if (w) return w.until ? LIVE.turn(w) : LIVE.waiting();
-    if (S.blocked) return top_() + stage('box', BASE + 'img/closed.webp', '') + `<div class="mt">${chip(L('사용 제한', 'Closed'), 'gy')}</div><h2 class="big">${L(`주일은 ${clock(S.blocked)}부터<br>충전할 수 있습니다`, `Opens at ${clock(S.blocked)} today`)}</h2><div class="card pad" style="font-size:18px;font-weight:500;line-height:1.6">${esc(L(S.cfg.sunMsg, S.cfg.sunMsgEn))}</div>` + act_(btn(L(`${clock(S.blocked)}에 체크인 열림`, `Check-in opens at ${clock(S.blocked)}`), '', 's', 'disabled'));
+    if (S.blocked) return top_() + stage('box', BASE + 'img/closed.webp', '') + `<div class="mt">${chip(L('사용 제한', 'Closed'), 'gy')}</div><h2 class="big">${L(`주일은 ${clock(S.blocked)}부터<br>충전할 수 있습니다`, `Opens at ${clock(S.blocked)} today`)}</h2><div class="card pad" style="font-size:18px;font-weight:500;line-height:1.6">${esc(L(S.cfg.sunMsg, S.cfg.sunMsgEn))}</div>` + mineLink() + act_(btn(L(`${clock(S.blocked)}에 체크인 열림`, `Check-in opens at ${clock(S.blocked)}`), '', 's', 'disabled'));
     if (S.cur) return LIVE.inuse();
     if (S.q.length) return top_() + stage('box', BASE + 'img/home.webp', '') + `<div class="mt">${chip(L('다음 분 차례', 'Reserved'), 'bl')}</div><h2 class="big">${L('다음 분을 기다리고 있습니다', 'Waiting for the next person')}</h2><p class="sm">${esc(L(`${S.q[0].name} 님이 ${clock(S.q[0].until)}까지 체크인할 수 있습니다`, `${S.q[0].name} has until ${clock(S.q[0].until)} to check in`))}</p>` + queue() + joinAct();
     return top_() + stage('box', BASE + 'img/home.webp', L('비어 있는 충전기', 'Available charger')) + `<div class="mt">${chip(L('사용 가능', 'Available'), 'gr')}</div><h2 class="big">${L('지금 충전할 수 있습니다', 'Ready to charge')}</h2><p class="sm">${L(`다음 분을 위해 ${S.cfg.hours}시간 사용을 권장합니다. 기다리는 분이 없으면 더 쓰셔도 됩니다.`, `Please keep it to about ${S.cfg.hours} hours, unless no one is waiting.`)}</p><p class="note warn">${L('차가 꽂혀 있다면 체크인하지 않은 차입니다. 본인이 사용하실 때에는 서로의 편리한 사용을 위해 체크인해 주세요.', 'If a car is plugged in right now, it has not checked in. When you use the charger, please check in so charging is easy for everyone.')}</p>`
@@ -189,7 +190,7 @@ const LIVE = {
   },
   inuse() {
     const x = S.cur, late = x.end < now();
-    return top_() + curShot(x, late) + `<div class="mt">${late ? chip(L('권장 시간 지남', 'Over suggested time'), 'or') : chip(L('사용 중', 'In use'), 'bl')}</div><h2 class="big">${late ? L('곧 자리가 날 예정입니다', 'Should be free soon') : L(`${clock(x.end)}에 끝날 예정입니다`, `Expected to end at ${clock(x.end)}`)}</h2><p class="sm"><span data-left="${x.end}"></span></p>` + idCard(x) + queue() + vacantNote() + joinAct();
+    return top_() + curShot(x, late) + `<div class="mt">${late ? chip(L('권장 시간 지남', 'Over suggested time'), 'or') : chip(L('사용 중', 'In use'), 'bl')}</div><h2 class="big">${late ? L('곧 자리가 날 예정입니다', 'Should be free soon') : L(`${clock(x.end)}에 끝날 예정입니다`, `Expected to end at ${clock(x.end)}`)}</h2><p class="sm"><span data-left="${x.end}"></span></p>` + idCard(x) + mineLink() + queue() + vacantNote() + joinAct();
   },
   mine() {
     const x = S.cur, over = x.end <= now(), hurry = S.q.length || S.blocked, late = over && hurry, free = over && !hurry;
@@ -214,11 +215,15 @@ const LIVE = {
 const addable = () => !DEMO && !app && /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
 const addLink = () => addable() ? `<button class="lk" data-a="install0">${L('홈 화면에 앱 추가하기', 'Add the app to your home screen')}</button>` : '';
 const addCard = () => (addable() ? `<div class="card addc"><img src="${BASE}icons/icon-192.png" alt=""><div class="t"><b>${L('홈 화면에 앱 추가', 'Add to Home Screen')}</b><span>${ios ? L('추가하면 앱 알림이 옵니다', 'Needed for app notifications') : L('한 번에 열고 알림도 받습니다', 'One tap to open, with alerts')}</span></div><button class="lk" data-a="install0">${L('추가하기', 'Add')}</button></div>` : '') + (!DEMO && canPush && (!ios || app) && Notification.permission === 'denied' ? `<p class="note">${L('휴대폰에서 이 앱의 알림이 막혀 있어 이메일로만 알려 드립니다.', 'Notifications are blocked on this phone, so we will email you instead.')}</p>` : '');
+// 이 휴대폰이 기억하지 못하는 분도 (다른 브라우저, 새로 설치한 앱) 어디서나 체크아웃할 수 있게
+const mineLink = () => S.cur && !me ? `<p class="note">${L('충전 중인 분이 본인인가요?', 'Is this your car?')} <button class="lk" data-a="outMine">${L('체크아웃하기', 'Check out')}</button></p>` : '';
 const joinAct = () => act_(S.blocked ? '' : S.q.length >= S.cfg.queueMax ? btn(L('대기 자리가 찼습니다', 'Waitlist is full'), '', 's', 'disabled') : btn(L(`${S.q.length + 1}번으로 대기하기`, `Join as No. ${S.q.length + 1}`), 'startJoin') + (me ? '' : `<p class="note c" style="margin:0">${L('등록은 처음 한 번만 하면 됩니다. 다음부터는 바로 체크인합니다.', 'You only register once. Next time, just check in.')}</p>`));
 
 const fld = (id, label, v, x) => `<div class="f"><label for="${id}">${label}</label><input id="${id}" value="${esc(v)}" ${x || ''}></div>`;
 const FORM = {
   phone() {
+    if (intent === 'out') return head(L('체크아웃', 'Check out')) + `<h2 class="big">${L('전화번호를 입력해 주세요', 'Enter your phone number')}</h2><p class="sm">${L('체크인할 때 쓴 번호를 넣어 주세요. 충전기에서 멀리 있어도 됩니다.', 'Use the number you checked in with. You can check out from anywhere.')}</p>`
+      + fld('tel', L('전화번호', 'Phone'), draft.phone, 'type="tel" inputmode="tel" maxlength="20" autocomplete="tel" style="font-size:22px;height:60px"') + act_(btn(L('다음', 'Next'), 'find'));
     return head(intent === 'join' ? L('대기 등록', 'Join waitlist') : intent === 'edit' ? L('내 정보', 'My info') : L('체크인', 'Check in')) + `<h2 class="big">${L('전화번호를 입력해 주세요', 'Enter your phone number')}</h2><p class="sm">${L('등록한 번호면 이름과 차를 바로 불러옵니다. 처음이면 한 번만 등록하면 됩니다.', 'If you have registered, we will load your name and car. If not, you only register once.')}</p>`
       + fld('tel', L('전화번호', 'Phone'), draft.phone, 'type="tel" inputmode="tel" maxlength="20" autocomplete="tel" style="font-size:22px;height:60px"') + act_(btn(L('다음', 'Next'), 'find') + `<button class="lk" data-a="restore">${L('전화번호가 바뀌었어요', 'My number changed')}</button>`);
   },
@@ -321,6 +326,7 @@ const DO = {
   retry() { neterr = false; draw(); poll(); },
   lang() { lang = lang === 'en' ? 'ko' : 'en'; store.set('lang', lang); draw(); if (me) { mkDraft(); api('save', { name: me.name, phone: me.phone, email: me.email, car: me.car, kind: me.kind, color: me.color, plate: me.plate, lang }).catch(() => { }); } },
   me() { intent = 'edit'; mkDraft(); go(me ? 'info' : 'phone'); },
+  outMine() { intent = 'out'; mkDraft(); go('phone'); },
   startIn() { intent = 'checkin'; mkDraft(); locate().catch(() => { }); go(me ? 'info' : 'phone'); },
   // 차례가 된 분: 한 번만 눌러 바로 체크인
   turnIn(b) { if (!me) return DO.startIn(); const ap = askPush(); act(b, async () => { const p = await locate(); here = p; take(await api('checkin', p)); ap.then(resub); draw(); scrollTo(0, 0); toast(L('체크인했습니다. 이제 플러그를 꽂아 주세요.', 'Checked in. You can plug in now.')); }); },
@@ -352,10 +358,11 @@ const DO = {
   find(b) {
     act(b, async () => {
       read(); if (draft.phone.replace(/\D/g, '').length < 10) bad('tel', 'PHONE');
-      const p = await locate(); here = p;
+      const out = intent === 'out', p = out ? { out: 1 } : await locate(); if (!out) here = p;
       const dg = draft.phone.replace(/\D/g, '').replace(/^1(?=\d{10}$)/, ''), num = draft.phone = dg.length === 10 ? `(${dg.slice(0, 3)}) ${dg.slice(3, 6)}-${dg.slice(6)}` : draft.phone, j = await api('find', Object.assign({ phone: num }, p));
       if (!j.found) { go('car', true); return toast(L('처음 오셨네요. 차를 한 번만 등록해 주세요.', 'Welcome! Please register your car once.')); }
       auth = { id: j.me.id, key: j.key }; me = j.me; store.set('auth', auth); store.set('me', me);
+      if (out) { take(await api('state')); go('home', true); return setTimeout(() => DO.checkout(), 0); }
       mkDraft(); go('info', true); toast(L(me.name + ' 님, 반갑습니다. 등록된 차를 불러왔습니다.', 'Welcome back, ' + me.name + '. We found your car.'));
     });
   },

@@ -280,11 +280,12 @@ function mask_(e) { return e.replace(/^(.)[^@]*/, '$1***'); }
 // 체크인하기 → 전화번호: 등록한 분이면 이름과 차를 불러옴. 충전기 근처에서만
 function find_(q) {
   var d = str_(q.phone, 24).replace(/\D/g, ''); if (d.length < 10) fail_('PHONE'); d = d.slice(-10);
-  near_(q, cfg_());
+  if (!q.out) near_(q, cfg_());   // 체크아웃하려는 분은 거리와 상관없음
   var c = CacheService.getScriptCache(), k = 'fd' + d, n = Number(c.get(k) || 0), a = Number(c.get('fdall') || 0);
   if (n >= 6 || a >= 60) fail_('WAIT');
   c.put(k, String(n + 1), 600); c.put('fdall', String(a + 1), 600);
   var hit = users_().filter(function (u) { return u.phone.replace(/\D/g, '').slice(-10) === d; })[0];
+  if (q.out) { var st = getSt_(); if (!hit || !st.cur || st.cur.uid !== hit.id) fail_('NOTMINE'); }   // 지금 충전 중인 분의 번호일 때만 열림
   if (hit) { var key = addKey_(hit, true); return { ok: true, found: 1, me: mine_(hit), key: key }; }
   return { ok: true, found: 0 };
 }
