@@ -9,7 +9,7 @@
 <style>
 /* 조별 점수판 — Yodeck TV 화면용 (16:9 기준, 화면 크기에 맞춰 늘어남)
    수련회 책자 디자인: 검정 · 흰색 · 노랑, 넓은 자간의 영문 대문자 라벨, 굵은 흰 줄
-   순위대로 한 줄씩: 순위 · 조 · 막대 · 점수. 점수가 바뀌면 그 줄이 잠깐 노랗게 빛남 */
+   점수 순서대로 한 줄씩: 조 · 막대 · 점수 (1등은 노란색). 점수가 바뀌면 그 줄이 잠깐 노랗게 빛남 */
 :root{
   --u:min(1vw,1.778vh);
   --k:#000; --w:#fff; --y:#F0DF43; --g:#8E8E8E; --dim:#2A2A2A;
@@ -31,7 +31,7 @@ html,body{height:100%;background:var(--k);color:var(--w);overflow:hidden;cursor:
 .hd .upd{font-weight:600;font-size:calc(var(--u)*1.35);color:var(--g);text-align:right}
 .hd .upd b{color:var(--w);font-weight:700}
 .rows{justify-content:center;flex:1;min-height:0;display:flex;flex-direction:column;padding:calc(var(--u)*.6) 0}
-.row{position:relative;flex:1 1 0;min-height:0;max-height:calc(var(--u)*11);display:grid;grid-template-rows:minmax(0,1fr);grid-template-columns:auto calc(var(--u)*40) 1fr calc(var(--u)*12);align-items:center;gap:calc(var(--u)*2);
+.row{position:relative;flex:1 1 0;min-height:0;max-height:calc(var(--u)*11);display:grid;grid-template-rows:minmax(0,1fr);grid-template-columns:calc(var(--u)*46) 1fr calc(var(--u)*12);align-items:center;gap:calc(var(--u)*2);
   padding:calc(var(--u)*.8) 0;border-bottom:1px solid #262626;transition:background-color 1.2s ease}
 .row:last-child{border-bottom:0}
 .row.flash{background-color:rgba(240,223,67,.16);transition:none}
@@ -93,7 +93,6 @@ html,body{height:100%;background:var(--k);color:var(--w);overflow:hidden;cursor:
       const o = info[String(r.g)], w = Math.round(r.p / max * 100);
       const note = o ? `${o.ms.size} mission${o.ms.size === 1 ? '' : 's'}` : '';
       return `<div class="row${best > 0 && r.p === best ? ' first' : ''}" data-g="${esc(r.g)}">
-        <div class="rk">${rank}</div>
         <div class="gp${r.gn ? '' : ' solo'}"><b>Group ${esc(r.g)}</b>${r.gn ? `<span>${esc(r.gn)}</span>` : ''}</div>
         <div class="tr"><i data-w="${w}"></i><em class="${w < 38 ? 'out' : ''}" style="${w < 38 ? `left:calc(${w}% + var(--u)*1.2)` : ''}">${esc(note)}</em></div>
         <div class="pt">${r.p}<small>pts</small></div>
