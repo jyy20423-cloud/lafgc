@@ -965,3 +965,18 @@ html,body{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%;text-size-adjus
 .fl2{display:flex;flex-direction:column;gap:6px;font-size:13.5px;font-weight:700;color:var(--ink2);margin-bottom:12px}
 .fl2 input,.fl2 textarea{font:inherit;font-weight:500;font-size:16px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
 .fl2 textarea{resize:vertical;line-height:1.5}
+/* 추가 점수 (사진 없이) */
+.bns-go{width:100%;margin:14px 0 4px;justify-content:center}
+.bns-g{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.bns-g button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);text-align:left;font:inherit;word-break:keep-all}
+.bns-g button b{font-size:15px}.bns-g button span{font-size:12px;color:var(--ink2);min-height:1em}.bns-g button em{font-style:normal;font-size:13px;font-weight:700;color:var(--ink2)}
+.bns-g button.on{border-color:var(--brand);background:var(--brandSoft);color:var(--brandSoftInk)}
+.bns-p{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.bns-p button{min-width:44px;height:42px;padding:0 10px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-weight:700;font-size:15px}
+.bns-p button.on{border-color:var(--brand);background:var(--brandSoft);color:var(--brandSoftInk)}
+.bns-p [data-sg]{font-size:20px}.bns-p [data-sg].neg{color:var(--danger);border-color:var(--danger)}
+.bns-p .inp{width:80px;flex:1;min-width:70px;height:42px;margin:0}
+.bns-i{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
+.bns-i>b{min-width:46px;font-size:17px;text-align:right;color:var(--ink)}.bns-i>b.neg{color:var(--danger)}
+.bns-i>div{flex:1;display:flex;flex-direction:column;min-width:0;word-break:keep-all}.bns-i small{color:var(--ink2);font-size:12px}
+.bns-i>button{width:32px;height:32px;border:0;background:none;color:var(--ink2);border-radius:8px}.bns-i>button svg{width:16px;height:16px}

@@ -3,7 +3,7 @@
 (() => {
 'use strict';
 
-const VERSION = '2026.12.28a';
+const VERSION = '2026.12.28b';
 const FB = 'https://www.gstatic.com/firebasejs/10.14.1/';
 const LS = { auth: 'os.auth', lang: 'os.lang', read: 'os.read', cache: 'os.cache', ptok: 'os.ptok' };
 const WD = { ko: ['주일', '월', '화', '수', '목', '금', '토'], en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] };
@@ -1644,6 +1644,7 @@ function boardHtml() {
       <div class="bi"><b>${esc(gLabel(r.g))}${r.g.n ? ` · ${esc(r.g.n)}` : ''}</b><span>${r.g.t ? esc(r.g.t) + ' · ' : ''}${L(`미션 ${r.d}/${ms.length} · 사진 ${r.n}장`, `${r.d}/${ms.length} missions · ${r.n} photos`)}</span>
         <i class="gbar"><i style="width:${Math.round(r.p / max * 100)}%"></i></i></div>
       <span class="tp">${r.p}<small>${L('점', 'pts')}</small></span></button>`; }).join('')}</div>
+    <button class="btn pri bns-go" data-bonus>${ic('plus')} ${L('추가 점수 주기 (사진 없이)', 'Give bonus points (no photo)')}</button>
     <h3 class="sec-h">${L('미션별 점수', 'Points by mission')}</h3>
     <div class="card bt-wrap"><table class="bt"><thead><tr><th>${L('미션', 'Mission')}</th>${gs.map(g => `<th>${esc(gLabel(g))}</th>`).join('')}</tr></thead><tbody>
       ${ms.map(m => `<tr><td><b>${esc(m.id)}</b> ${esc(trPlain(m.ko))}</td>${gs.map(g => { const p = gScore(g.no, m.id), n = gPhotos(g.no, m.id).length; return `<td class="${p != null ? 'got' : n ? 'ph' : ''}">${p != null ? p : n ? ic('camera') : '·'}</td>`; }).join('')}</tr>`).join('')}
@@ -1655,6 +1656,7 @@ function boardHtml() {
 }
 function slideUrl(score) { const k = S.meta.me.sk; return new URL('slides.html?k=' + encodeURIComponent(k) + (score ? '&score=1' : ''), location.href).href; }
 function wireBoard(v) {
+  const bb = $('[data-bonus]', v); if (bb) bb.onclick = () => S.scoreCode ? openBonus() : askScoreCode(openBonus);
   $$('[data-go]', v).forEach(b => b.onclick = () => { S.gsel = b.dataset.go; store.set('os.gsel', S.gsel); vGroups(); });
   $$('[data-sl]', v).forEach(b => b.onclick = async () => {
     const t = b.dataset.sl;
@@ -1717,7 +1719,7 @@ async function uploadMission(g, m, files) {
   if (S.tab === 'groups') vGroups();
   toast(L(`사진 ${files.length}장을 올렸어요`, `Uploaded ${files.length} photo(s)`));
 }
-function askScoreCode() {
+function askScoreCode(then) {
   const pn = openSheet({
     title: L('점수 주기', 'Give points'),
     body: `<p style="margin:0 0 10px;color:var(--ink2);font-size:14px;line-height:1.6;word-break:keep-all">${L('점수 입력 코드를 넣으면 미션마다 점수를 줄 수 있어요. 앱을 닫으면 다시 잠겨요.', 'Enter the scoring code to give points. It locks again when you close the app.')}</p>
@@ -1729,10 +1731,55 @@ function askScoreCode() {
   const go = async () => {
     const code = inp.value.trim(); if (!code) return;
     ok.disabled = true; ok.innerHTML = '<span class="spin"></span>';
-    try { await api('score_check', { code }); S.scoreCode = code; closeSheet(); vGroups(); toast(L('점수를 줄 수 있어요', 'Scoring unlocked')); }
+    try { await api('score_check', { code }); S.scoreCode = code; closeSheet(); vGroups(); if (then) setTimeout(then, 360); else toast(L('점수를 줄 수 있어요', 'Scoring unlocked')); }
     catch (e) { toast(e.message, true); ok.disabled = false; ok.textContent = L('확인', 'OK'); inp.select(); }
   };
   ok.onclick = go; inp.onkeydown = e => { if (e.key === 'Enter') go(); };
+}
+// 사진 없이 추가 점수 주기 (bonus.html 과 같은 「추가점수」 시트)
+function openBonus() {
+  const gs = (S.grp && S.grp.groups) || [];
+  let g = '', sign = 1, pts = 0;
+  const pn = openSheet({
+    title: L('추가 점수 주기', 'Give bonus points'),
+    body: `<label class="lbl">${L('조', 'Group')}</label><div class="bns-g">${gs.map(x => `<button data-bg="${esc(x.no)}"><b>${esc(gLabel(x))}</b><span>${esc(x.n || '')}</span><em>${gTotal(x.no)}${L('점', ' pts')}</em></button>`).join('')}</div>
+      <label class="lbl">${L('점수', 'Points')}</label><div class="bns-p"><button data-sg>+</button>${[5, 10, 20, 30, 50].map(n => `<button data-bp="${n}">${n}</button>`).join('')}<input class="inp" id="bnP" type="number" inputmode="numeric" placeholder="${L('직접', 'Other')}"></div>
+      <label class="lbl">${L('내용 (선택)', 'Reason (optional)')}</label><input class="inp" id="bnR" maxlength="80" placeholder="${L('예: 레크리에이션 1등', 'e.g. Rec game 1st place')}">
+      <h3 class="sec-h" style="margin-top:18px">${L('최근 추가 점수', 'Recent bonus points')}</h3><div class="bns-l"></div>`,
+    foot: `<button class="btn pri" data-ok disabled>${L('조와 점수를 고르세요', 'Pick a group and points')}</button>`
+  });
+  const ok = $('[data-ok]', pn), cp = $('#bnP', pn), sg = $('[data-sg]', pn);
+  const upd = () => {
+    $$('[data-bg]', pn).forEach(b => b.classList.toggle('on', b.dataset.bg === g));
+    $$('[data-bp]', pn).forEach(b => b.classList.toggle('on', +b.dataset.bp === pts && !cp.value));
+    sg.textContent = sign > 0 ? '+' : '−'; sg.classList.toggle('neg', sign < 0);
+    const p = sign * pts, gg = grpOf(g);
+    ok.disabled = !g || !pts;
+    ok.textContent = ok.disabled ? L('조와 점수를 고르세요', 'Pick a group and points') : L(`${gLabel(gg)}에 ${p > 0 ? '+' : ''}${p}점 주기`, `Give ${p > 0 ? '+' : ''}${p} to ${gLabel(gg)}`);
+  };
+  const list = () => {
+    const bs = ((S.grp && S.grp.bonus) || []).slice().sort((a, b) => (b.t || 0) - (a.t || 0)).slice(0, 30);
+    $('.bns-l', pn).innerHTML = bs.length ? bs.map(x => { const gg = grpOf(x.g); return `<div class="bns-i"><b class="${x.p < 0 ? 'neg' : ''}">${x.p > 0 ? '+' : ''}${x.p}</b><div><span>${esc(gg ? gLabel(gg) : x.g + '조')}${x.r ? ' · ' + esc(x.r) : ''}</span><small>${esc(x.u || '')}${x.t ? ' · ' + esc(fmtWhen(x.t)) : ''}</small></div><button data-bd="${esc(x.i)}" aria-label="${L('지우기', 'Delete')}">${ic('x')}</button></div>`; }).join('') : `<p class="hint">${L('아직 없어요', 'None yet')}</p>`;
+    $$('[data-bd]', pn).forEach(b => b.onclick = async () => {
+      if (!(await ask(L('이 추가 점수를 지울까요?', 'Delete these points?'), '', L('지우기', 'Delete'), true))) return;
+      try { S.grp = (await api('bonus_del', { code: S.scoreCode, i: b.dataset.bd })).grp; saveCache(); list(); refreshGroupTotals(); toast(L('지웠어요', 'Deleted')); } catch (e) { toast(e.message, true); }
+    });
+  };
+  const refreshGroupTotals = () => { $$('[data-bg] em', pn).forEach(e => { e.textContent = gTotal(e.parentNode.dataset.bg) + L('점', ' pts'); }); if (S.tab === 'groups') vGroups(); };
+  $$('[data-bg]', pn).forEach(b => b.onclick = () => { g = b.dataset.bg; upd(); });
+  $$('[data-bp]', pn).forEach(b => b.onclick = () => { pts = +b.dataset.bp; cp.value = ''; upd(); });
+  cp.oninput = () => { const n = Math.abs(parseInt(cp.value, 10) || 0); pts = Math.min(n, 1000); upd(); };
+  sg.onclick = () => { sign = -sign; upd(); };
+  ok.onclick = async () => {
+    const p = sign * pts; if (!g || !p) return;
+    ok.disabled = true; ok.innerHTML = '<span class="spin"></span>';
+    try {
+      S.grp = (await api('bonus_add', { code: S.scoreCode, g, p, r: $('#bnR', pn).value.trim() })).grp; saveCache();
+      toast(L(`${gLabel(grpOf(g))}에 ${p > 0 ? '+' : ''}${p}점`, `${p > 0 ? '+' : ''}${p} to ${gLabel(grpOf(g))}`));
+      pts = 0; sign = 1; cp.value = ''; $('#bnR', pn).value = ''; list(); refreshGroupTotals(); upd();
+    } catch (e) { if (e.code === 'code') S.scoreCode = ''; toast(e.message, true); upd(); }
+  };
+  list(); upd();
 }
 function openGroupEdit(g) {
   const pn = openSheet({
