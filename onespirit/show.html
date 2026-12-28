@@ -128,10 +128,21 @@ body.sb .sbar{display:flex}
 .sbar .gc.flash .pt{animation:pop 1.2s ease}
 @keyframes pop{0%{transform:scale(1)}30%{transform:scale(1.25)}100%{transform:scale(1)}}
 @media (max-aspect-ratio:1/1){.sbar .lb{display:none}.sbar .gc{flex-direction:column;justify-content:center;align-items:flex-start;gap:calc(var(--u)*.8);padding:0 calc(var(--u)*1.4)}.sbar .gc .nm{flex:none;width:100%}.sbar .gc .pt{font-size:calc(var(--u)*3.2)}:root{--sbh:calc(var(--u)*15)}}
+
+/* 컴퓨터 소리 받는 중 표시 (sound.html) */
+.lvp{display:none;align-items:center;gap:calc(var(--u)*.6);justify-content:flex-end;margin-top:calc(var(--u)*.7);font-size:calc(var(--u)*.95);color:var(--y)}
+.lvp i{width:calc(var(--u)*.8);height:calc(var(--u)*.8);border-radius:50%;background:#FF5A5A;animation:lvb 1.4s infinite}
+@keyframes lvb{50%{opacity:.25}}
+body.lv .lvp{display:flex}
+.lvtap{position:fixed;z-index:20;right:calc(var(--u)*3.2);top:calc(var(--u)*15.5);display:none;cursor:pointer}
+.lvtap div{background:var(--y);color:var(--k);font-weight:900;font-size:calc(var(--u)*1.4);padding:calc(var(--u)*.7) calc(var(--u)*1.3)}
+body.lvblk .lvtap{display:flex}
 </style>
 </head>
 <body>
-<div class="top"><img src="img/logo.png" alt="ONE SPIRIT 2027"><div class="meta"><div class="cap-t">2026 Joint Youth Retreat</div><div class="clock" id="clock"></div></div></div>
+<div class="top"><img src="img/logo.png" alt="ONE SPIRIT 2027"><div class="meta"><div class="cap-t">2026 Joint Youth Retreat</div><div class="clock" id="clock"></div><div class="lvp cap-t"><i></i>Live Audio</div></div></div>
+<audio id="lva" autoplay playsinline></audio>
+<div class="lvtap" id="lvtap"><div>🔊 Click to turn on sound</div></div>
 <div class="stage" id="stage"></div>
 <div class="prog" id="prog"></div>
 <div class="sbar" id="sbar"><div class="gs" id="sgs"></div></div>
@@ -320,6 +331,37 @@ body.sb .sbar{display:flex}
   }
   function note(t, d) { stage.innerHTML = `<div class="slide on"><div class="brandv"><img src="img/logo-tag.png" alt=""><h2>${esc(t)}</h2><p>${esc(d)}</p></div></div>`; }
 
+  /* 컴퓨터 소리 받기 (sound.html 이 보내는 중일 때만): 연결 정보는 서버로, 소리는 컴퓨터 → 화면으로 바로 */
+  const lva = document.getElementById('lva'), lv = { pc: null, sid: '', busy: false, t0: 0 };
+  const post = async (a, b) => { const r = await fetch(window.OS_API, { method: 'POST', body: JSON.stringify(Object.assign({ a, k: KEY }, b || {})), redirect: 'follow', cache: 'no-store' }); return r.json(); };
+  const lvOff = () => { if (lv.pc) lv.pc.close(); lv.pc = null; lv.sid = ''; lva.srcObject = null; document.body.classList.remove('lv', 'lvblk'); };
+  const lvPlay = () => { lva.play().then(() => document.body.classList.remove('lvblk')).catch(() => document.body.classList.add('lvblk')); };
+  document.addEventListener('click', () => { if (document.body.classList.contains('lvblk')) lvPlay(); });
+  async function liveTick() {
+    if (lv.busy) return;
+    try {
+      const j = await post('live_join');
+      if (!j.ok || !j.on) { if (lv.pc) lvOff(); return; }
+      const cs = lv.pc ? lv.pc.connectionState : '';
+      if (lv.pc && lv.sid === j.sid && (cs === 'connected' || (cs !== 'failed' && cs !== 'closed' && Date.now() - lv.t0 < 25000))) return;
+      lv.busy = true; lvOff();
+      const vid = 'v' + Math.random().toString(36).slice(2, 12);
+      await post('live_join', { vid });
+      let offer = '';
+      for (let i = 0; i < 16 && !offer; i++) { await new Promise(r => setTimeout(r, 1500)); const g = await post('live_get', { vid }); if (!g.on) break; offer = g.offer || ''; }
+      if (!offer) return;
+      const pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
+      lv.pc = pc; lv.sid = j.sid; lv.t0 = Date.now();
+      pc.ontrack = e => { lva.srcObject = e.streams[0] || new MediaStream([e.track]); lvPlay(); };
+      pc.onconnectionstatechange = () => { document.body.classList.toggle('lv', pc.connectionState === 'connected'); if (pc.connectionState === 'failed') setTimeout(liveTick, 1000); };
+      await pc.setRemoteDescription({ type: 'offer', sdp: offer.replace(/\s*$/, '\r\n') });
+      const a = await pc.createAnswer();
+      await pc.setLocalDescription({ type: 'answer', sdp: a.sdp.replace(/a=fmtp:(\d+) ([^\r\n]*useinbandfec=1[^\r\n]*)/g, (m, pt, p) => `a=fmtp:${pt} ${p.replace(/;?stereo=\d/g, '')};stereo=1`) });
+      await new Promise(res => { if (pc.iceGatheringState === 'complete') return res(); const t = setTimeout(res, 2500); pc.addEventListener('icegatheringstatechange', () => { if (pc.iceGatheringState === 'complete') { clearTimeout(t); res(); } }); });
+      await post('live_ans', { vid, sdp: pc.localDescription.sdp });
+    } catch (e) { console.warn("live", e); } finally { lv.busy = false; }
+  }
+
   // 시계
   const clock = document.getElementById('clock');
   const tick = () => { const d = new Date(), h = d.getHours(); clock.innerHTML = `<small>${h < 12 ? 'AM' : 'PM'}</small>${(h % 12) || 12}:${String(d.getMinutes()).padStart(2, '0')}`; };
@@ -329,6 +371,7 @@ body.sb .sbar{display:flex}
   if (!KEY) { note('주소에 키가 없어요', '주소 끝에 ?k=… 가 붙은 사진 쇼 주소를 써 주세요.'); return; }
   load();
   setInterval(load, 20000);
+  if (P.get('audio') !== '0' && window.RTCPeerConnection) { liveTick(); setInterval(liveTick, 8000); }
   setTimeout(() => location.reload(), 6 * 3600e3);  // 6시간마다 새로 고침 (메모리 정리)
 })();
 </script>

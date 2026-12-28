@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#000000">
+<title>ONE SPIRIT 2027 · 소리 보내기</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+/* 소리 보내기 — 이 컴퓨터에서 나는 소리를 사진 쇼(show.html)를 띄운 화면으로만 보냄 (WebRTC)
+   컴퓨터 전체 소리: 크롬의 「화면 공유」에서 「시스템 오디오 공유」를 켬. 또는 입력 장치(오디오 인터페이스 · BlackHole 등)를 고름 */
+:root{--k:#000;--w:#fff;--y:#F0DF43;--g:#8E8E8E;--c:#141414;--line:#2A2A2A;--red:#FF6B6B;--ok:#5BE08A;
+  --f:"Pretendard Variable",Pretendard,-apple-system,"Apple SD Gothic Neo",sans-serif}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:var(--k);color:var(--w);font-family:var(--f);word-break:keep-all;-webkit-font-smoothing:antialiased}
+body{min-height:100vh;padding:28px 24px 60px;max-width:640px;margin:0 auto}
+button,input,select{font:inherit;color:inherit}
+.cap-t{font-weight:700;letter-spacing:.2em;text-transform:uppercase;font-size:11px;color:var(--g)}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header img{height:46px;width:auto}
+h1{font-weight:900;font-size:32px;letter-spacing:-.03em;margin-top:20px;padding-bottom:12px;border-bottom:4px solid var(--w)}
+h1 small{display:block;font-size:15px;font-weight:600;color:var(--g);letter-spacing:0;margin-top:8px;line-height:1.5}
+section{margin-top:24px}
+.lbl{font-size:15px;font-weight:800;margin-bottom:10px}
+.src{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.sb{background:var(--c);border:2px solid var(--line);padding:14px;text-align:left;cursor:pointer}
+.sb b{display:block;font-size:17px;font-weight:900}
+.sb span{display:block;font-size:13px;font-weight:600;color:var(--g);margin-top:4px;line-height:1.4}
+.sb.on{background:var(--y);border-color:var(--y);color:var(--k)}.sb.on span{color:var(--k)}
+select,input.f{width:100%;height:50px;background:var(--c);border:2px solid var(--line);padding:0 12px;font-size:16px;font-weight:600;outline:none;border-radius:0;margin-top:8px}
+input.f:focus,select:focus{border-color:var(--y)}
+.go{width:100%;height:64px;margin-top:24px;background:var(--y);color:var(--k);border:0;font-size:20px;font-weight:900;cursor:pointer}
+.go.stop{background:var(--red);color:var(--k)}
+.go:disabled{background:#3A3A3A;color:#777;cursor:default}
+.live{margin-top:24px;background:var(--c);border:2px solid var(--line);padding:18px}
+.live .st{display:flex;align-items:center;gap:10px;font-size:18px;font-weight:900}
+.live .dot{width:12px;height:12px;border-radius:50%;background:#555}
+.live.on .dot{background:var(--red);box-shadow:0 0 0 0 rgba(255,107,107,.6);animation:pulse 1.6s infinite}
+@keyframes pulse{70%{box-shadow:0 0 0 12px rgba(255,107,107,0)}100%{box-shadow:0 0 0 0 rgba(255,107,107,0)}}
+.live p{font-size:14px;color:var(--g);margin-top:8px;line-height:1.5}
+.live p b{color:var(--w)}
+.meter{height:14px;background:#222;margin-top:14px;overflow:hidden}
+.meter i{display:block;height:100%;width:0;background:var(--ok);transition:width .08s linear}
+.tips{margin-top:26px;border-top:1px solid var(--line);padding-top:16px}
+.tips li{font-size:14px;color:var(--g);line-height:1.6;margin:0 0 8px 18px}
+.tips li b{color:var(--w)}
+.code{background:var(--c);border:2px solid var(--line);padding:18px;margin-top:24px}
+.code p{font-size:14px;color:var(--g);margin:6px 0 12px;line-height:1.5}
+.code .row{display:flex;gap:8px}
+.code .row input{margin-top:0}
+.code button{flex:none;height:50px;padding:0 20px;background:var(--w);color:var(--k);border:0;font-weight:900;font-size:16px;cursor:pointer}
+.toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%) translateY(20px);background:var(--w);color:var(--k);font-weight:800;font-size:15px;padding:12px 18px;opacity:0;transition:.25s;pointer-events:none;max-width:90vw;text-align:center}
+.toast.on{opacity:1;transform:translateX(-50%)}
+.toast.err{background:var(--red)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header><img src="img/logo.png" alt="ONE SPIRIT 2027"><div class="cap-t">Live Audio</div></header>
+<h1>소리 보내기<small>이 컴퓨터에서 나는 소리를 <b>사진 쇼 화면을 띄운 TV</b>에만 보내요. 보내는 동안 이 창을 닫지 마세요.</small></h1>
+
+<div class="code" id="codeBox">
+  <div class="lbl">점수 입력 코드</div>
+  <p>스텝 앱에서 점수 줄 때 쓰는 코드와 같아요.</p>
+  <div class="row"><input class="f" id="code" type="password" inputmode="numeric" autocomplete="off" placeholder="코드"><button id="codeOk">확인</button></div>
+</div>
+
+<div id="main" hidden>
+  <section>
+    <div class="lbl">어떤 소리를 보낼까요?</div>
+    <div class="src">
+      <button class="sb on" data-src="sys"><b>컴퓨터 소리 전체</b><span>크롬 화면 공유 창에서 「전체 화면」 + 「시스템 오디오 공유」를 켜요</span></button>
+      <button class="sb" data-src="dev"><b>입력 장치</b><span>믹서 · 오디오 인터페이스 · BlackHole 같은 장치</span></button>
+    </div>
+    <select id="dev" hidden></select>
+  </section>
+  <button class="go" id="go">소리 보내기 시작</button>
+  <div class="live" id="live">
+    <div class="st"><span class="dot"></span><span id="stT">보내고 있지 않아요</span></div>
+    <p id="stP">시작하면 사진 쇼 화면이 몇 초 안에 연결돼요.</p>
+    <div class="meter"><i id="lvl"></i></div>
+  </div>
+  <ul class="tips">
+    <li>Mac에서 <b>컴퓨터 소리 전체</b>가 안 잡히면: 시스템 설정 → 개인정보 보호 및 보안 → <b>화면 및 시스템 오디오 녹음</b>에서 Chrome을 켜 주세요. 그래도 안 되면 BlackHole 같은 가상 오디오 장치를 깔고 <b>입력 장치</b>로 고르세요.</li>
+    <li>TV 쪽은 1초쯤 늦게 들려요. TV 스피커 소리가 켜져 있어야 해요.</li>
+    <li>이 창은 다른 창 뒤에 있어도 되지만, 닫거나 컴퓨터가 잠자기에 들어가면 소리가 끊겨요.</li>
+  </ul>
+</div>
+<div class="toast" id="toast"></div>
+
+<script src="config.js?v=1"></script>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const KEY = new URLSearchParams(location.search).get('k') || '';
+  const ICE = [{ urls: 'stun:stun.l.google.com:19302' }];
+  let code = sessionStorage.getItem('os.lcode') || '', src = 'sys', stream = null, st = '', sid = '', timer = 0, ctx = null;
+  const peers = new Map();  // vid → RTCPeerConnection
+
+  const toast = (t, err) => { const e = $('toast'); e.textContent = t; e.className = 'toast on' + (err ? ' err' : ''); clearTimeout(e._t); e._t = setTimeout(() => e.className = 'toast', 3200); };
+  async function api(a, body) {
+    const r = await fetch(window.OS_API, { method: 'POST', body: JSON.stringify(Object.assign({ a, k: KEY }, body || {})), redirect: 'follow', cache: 'no-store' });
+    const j = await r.json();
+    if (!j.ok) { const e = new Error(j.err || '오류가 났어요.'); e.code = j.code; throw e; }
+    return j;
+  }
+
+  // 코드 확인 (live_start 를 바로 하지 않고 점수 코드 확인만)
+  async function unlock(c) {
+    try { await api('bonus_check', { code: c }); code = c; sessionStorage.setItem('os.lcode', c); $('codeBox').hidden = true; $('main').hidden = false; }
+    catch (e) { sessionStorage.removeItem('os.lcode'); toast(e.message, true); }
+  }
+  $('codeOk').onclick = () => { const c = $('code').value.trim(); if (c) unlock(c); };
+  $('code').onkeydown = e => { if (e.key === 'Enter') $('codeOk').click(); };
+  if (!KEY) { $('codeBox').innerHTML = '<div class="lbl">주소에 키가 없어요</div><p>스프레드시트 「주소」 시트의 소리 보내기 주소를 써 주세요.</p>'; }
+  else if (code) unlock(code);
+
+  // 소리 고르기
+  document.querySelectorAll('[data-src]').forEach(b => b.onclick = async () => {
+    if (stream) return toast('먼저 멈춘 뒤 바꿔 주세요.');
+    src = b.dataset.src;
+    document.querySelectorAll('[data-src]').forEach(x => x.classList.toggle('on', x === b));
+    $('dev').hidden = src !== 'dev';
+    if (src === 'dev') await listDevs();
+  });
+  async function listDevs() {
+    try {
+      let ds = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput');
+      if (!ds.some(d => d.label)) { const s = await navigator.mediaDevices.getUserMedia({ audio: true }); s.getTracks().forEach(t => t.stop()); ds = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput'); }
+      const keep = localStorage.getItem('os.ldev') || '';
+      $('dev').innerHTML = ds.map(d => `<option value="${d.deviceId}" ${d.deviceId === keep ? 'selected' : ''}>${(d.label || '입력 장치').replace(/</g, '&lt;')}</option>`).join('');
+    } catch (e) { toast('입력 장치를 쓸 수 있게 허용해 주세요.', true); }
+  }
+  $('dev').onchange = () => localStorage.setItem('os.ldev', $('dev').value);
+
+  const RAW = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
+  async function capture() {
+    if (src === 'dev') {
+      return navigator.mediaDevices.getUserMedia({ audio: Object.assign({ deviceId: $('dev').value ? { exact: $('dev').value } : undefined, channelCount: 2 }, RAW) });
+    }
+    const s = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: Object.assign({ suppressLocalAudioPlayback: false }, RAW), systemAudio: 'include', selfBrowserSurface: 'exclude', surfaceSwitching: 'exclude', monitorTypeSurfaces: 'include' });
+    s.getVideoTracks().forEach(t => t.stop());  // 화면은 안 보냄, 소리만
+    if (!s.getAudioTracks().length) { throw new Error('소리가 같이 공유되지 않았어요. 공유 창에서 「시스템 오디오 공유」(또는 「탭 오디오 공유」)를 켜고 다시 해 주세요.'); }
+    return new MediaStream(s.getAudioTracks());
+  }
+
+  // 음질: Opus 스테레오 · 128kbps
+  const hiq = sdp => sdp.replace(/a=fmtp:(\d+) ([^\r\n]*useinbandfec=1[^\r\n]*)/g, (m, pt, p) => `a=fmtp:${pt} ${p.replace(/;?stereo=\d|;?sprop-stereo=\d|;?maxaveragebitrate=\d+/g, '')};stereo=1;sprop-stereo=1;maxaveragebitrate=128000`);
+  const iceDone = pc => new Promise(res => { if (pc.iceGatheringState === 'complete') return res(); const t = setTimeout(res, 2500); pc.addEventListener('icegatheringstatechange', () => { if (pc.iceGatheringState === 'complete') { clearTimeout(t); res(); } }); });
+
+  async function offerTo(vid) {
+    const pc = new RTCPeerConnection({ iceServers: ICE });
+    peers.set(vid, pc);
+    stream.getTracks().forEach(t => pc.addTrack(t, stream));
+    pc.onconnectionstatechange = () => { if (['failed', 'closed'].includes(pc.connectionState)) { pc.close(); } show(); };
+    const o = await pc.createOffer();
+    await pc.setLocalDescription({ type: 'offer', sdp: hiq(o.sdp) });
+    await iceDone(pc);
+    await api('live_offer', { st, vid, sdp: pc.localDescription.sdp });
+  }
+  async function poll() {
+    try {
+      const j = await api('live_poll', { st });
+      for (const v of j.joins) if (!peers.has(v)) offerTo(v).catch(() => {});
+      for (const [v, sdp] of Object.entries(j.ans || {})) {
+        const pc = peers.get(v);
+        if (pc && pc.signalingState === 'have-local-offer') pc.setRemoteDescription({ type: 'answer', sdp: sdp.replace(/\s*$/, '\r\n') }).catch(() => {});
+      }
+    } catch (e) {
+      if (e.code === 'off') { toast('연결이 끊겨서 다시 시작했어요.'); try { const r = await api('live_start', { code }); st = r.st; sid = r.sid; peers.forEach(p => p.close()); peers.clear(); } catch (_) {} }
+    }
+    show();
+  }
+  function show() {
+    const n = [...peers.values()].filter(p => p.connectionState === 'connected').length;
+    $('live').classList.toggle('on', !!stream);
+    $('stT').textContent = stream ? (n ? `${n}개 화면으로 보내는 중` : '보내는 중 · 화면 연결 기다리는 중') : '보내고 있지 않아요';
+    $('stP').innerHTML = stream ? (n ? '사진 쇼를 띄운 TV에서 이 컴퓨터 소리가 나와요.' : '사진 쇼 화면이 열려 있으면 <b>10초 안에</b> 연결돼요.') : '시작하면 사진 쇼 화면이 몇 초 안에 연결돼요.';
+  }
+  function meter(s) {
+    try {
+      ctx = new AudioContext(); const an = ctx.createAnalyser(); an.fftSize = 512; ctx.createMediaStreamSource(s).connect(an);
+      const d = new Uint8Array(an.fftSize);
+      const f = () => { if (!stream) { $('lvl').style.width = '0'; return; } an.getByteTimeDomainData(d); let m = 0; for (const x of d) m = Math.max(m, Math.abs(x - 128)); $('lvl').style.width = Math.min(100, m / 128 * 140) + '%'; requestAnimationFrame(f); };
+      f();
+    } catch (e) {}
+  }
+
+  async function start() {
+    $('go').disabled = true;
+    try {
+      stream = await capture();
+      const r = await api('live_start', { code }); st = r.st; sid = r.sid;
+      stream.getAudioTracks()[0].onended = () => stop(true);
+      meter(stream);
+      timer = setInterval(poll, 2000); poll();
+      $('go').textContent = '소리 보내기 멈추기'; $('go').classList.add('stop');
+    } catch (e) {
+      if (stream) stream.getTracks().forEach(t => t.stop()); stream = null;
+      if (e.name !== 'NotAllowedError') toast(e.message || '소리를 가져오지 못했어요.', true);
+      if (e.code === 'code') { sessionStorage.removeItem('os.lcode'); location.reload(); }
+    }
+    $('go').disabled = false; show();
+  }
+  async function stop(ended) {
+    clearInterval(timer);
+    peers.forEach(p => p.close()); peers.clear();
+    if (stream) stream.getTracks().forEach(t => t.stop()); stream = null;
+    if (ctx) { ctx.close().catch(() => {}); ctx = null; }
+    if (st) api('live_stop', { st }).catch(() => {}); st = '';
+    $('go').textContent = '소리 보내기 시작'; $('go').classList.remove('stop'); show();
+    if (ended) toast('공유가 끝나서 소리 보내기를 멈췄어요.');
+  }
+  $('go').onclick = () => stream ? stop() : start();
+  addEventListener('pagehide', () => { if (st) navigator.sendBeacon && navigator.sendBeacon(window.OS_API, JSON.stringify({ a: 'live_stop', k: KEY, st })); });
+})();
+</script>
+</body>
+</html>
