@@ -3,7 +3,7 @@
 (() => {
 'use strict';
 
-const VERSION = '2026.12.28d';
+const VERSION = '2026.12.28e';
 const FB = 'https://www.gstatic.com/firebasejs/10.14.1/';
 const LS = { auth: 'os.auth', lang: 'os.lang', read: 'os.read', cache: 'os.cache', ptok: 'os.ptok' };
 const WD = { ko: ['주일', '월', '화', '수', '목', '금', '토'], en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] };
@@ -1609,6 +1609,7 @@ const SECS = { '수련회 기간 내내': 'Throughout the retreat', '유니버�
 let gUp = {};   // 올리는 중인 미션: { '1|3': '1/3' }
 function grpOf(no) { return ((S.grp && S.grp.groups) || []).find(g => g.no === String(no)); }
 function gPhotos(g, m) { return ((S.grp && S.grp.photos) || []).filter(p => p.g === String(g) && (m == null || p.m === String(m))).sort((a, b) => b.t - a.t); }
+function gAuto(g, m) { const x = ((S.grp && S.grp.scores) || []).find(s => s.g === String(g) && s.m === String(m)); return !!(x && x.a); }
 function gScore(g, m) { const x = ((S.grp && S.grp.scores) || []).find(s => s.g === String(g) && s.m === String(m)); return x ? x.p : null; }
 function gTotal(g) { return ((S.grp && S.grp.scores) || []).filter(s => s.g === String(g)).reduce((a, s) => a + s.p, 0) + gBonus(g); }
 // 사진 없이 준 추가 점수 (bonus.html)
@@ -1678,7 +1679,7 @@ function groupHtml(g) {
     </div>
     <div class="gsum card"><div><span>${L('점수', 'Score')}</span><b>${gTotal(g.no)}<small>${L('점', 'pts')}</small></b></div><div><span>${L('미션', 'Missions')}</span><b>${gDone(g.no)}<small>/ ${ms.length}</small></b></div><div><span>${L('사진', 'Photos')}</span><b>${gPhotos(g.no).length}<small>${L('장', '')}</small></b></div>
       <button class="btn ${code ? 'pri' : 'sec'} sm" data-score>${ic(code ? 'check' : 'lock')} ${code ? L('점수 주는 중', 'Scoring on') : L('점수 주기', 'Give points')}</button></div>
-    <p class="hint mrule">${ic('camera')} ${L('조별로 사진을 찍어 미션을 완성하세요. 조원 모두가 사진에 나와야 점수를 받습니다.', 'Complete the missions as a group. Everyone must be in the photo to earn points.')}</p>
+    <p class="hint mrule">${ic('camera')} ${L('조별로 사진을 찍어 미션을 완성하세요. 조원 모두가 사진에 나와야 점수를 받습니다.', 'Complete the missions as a group. Everyone must be in the photo to earn points.')}${code ? `<br><b>${L('사진을 올리면 책자 점수가 자동으로 들어가요. 규칙에 안 맞으면 점수를 0으로 고쳐 저장하세요.', 'Uploading a photo adds the booklet points automatically. If it doesn’t qualify, change it to 0 and save.')}</b>` : ''}</p>
     ${secs.map(sec => `<h3 class="sec-h">${esc(sec)}${SECS[sec] ? `<small>${SECS[sec]}</small>` : ''}</h3>
       <div class="mis">${ms.filter(m => m.sec === sec).map(m => { const ph = gPhotos(g.no, m.id), sc = gScore(g.no, m.id), up = gUp[g.no + '|' + m.id];
         return `<div class="card mi${ph.length ? ' has' : ''}" data-m="${esc(m.id)}">
@@ -1686,7 +1687,7 @@ function groupHtml(g) {
         <div class="ths">${ph.map(p => `<div class="th">${imgTag(p.ph, 'gth', 360)}${canDel(p) ? `<button class="tx" data-pdel="${esc(p.i)}" aria-label="${L('사진 지우기', 'Delete photo')}">${ic('x')}</button>` : ''}</div>`).join('')}
           <button class="th up" data-up ${up ? 'disabled' : ''}>${up ? `<span class="spin"></span><small>${esc(up)}</small>` : `${ic('camera')}<small>${L('사진 올리기', 'Add photo')}</small>`}</button></div>
         ${code ? `<div class="sc"><span>${L('점수', 'Points')}</span><input class="inp" type="number" inputmode="numeric" data-sv value="${sc != null ? sc : ''}" placeholder="${m.pt && !m.note && ph.length ? m.pt : ''}"><button class="btn pri sm" data-ss>${L('저장', 'Save')}</button></div>`
-          : sc != null ? `<div class="got">${ic('check')} ${sc}${L('점', ' pts')}</div>` : ''}
+          : sc != null ? `<div class="got">${ic('check')} ${sc}${L('점', ' pts')}${gAuto(g.no, m.id) ? `<small>${L('자동', 'Auto')}</small>` : ''}</div>` : ''}
       </div>`; }).join('')}</div>`).join('')}
     <input type="file" accept="image/*" multiple hidden id="gF">`;
 }
