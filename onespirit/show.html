@@ -113,28 +113,28 @@ body.sb .sbar{display:flex}
 .sbar .lb .cap-t{font-size:calc(var(--u)*1.05);color:var(--g)}
 .sbar .lb b{font-weight:900;font-size:calc(var(--u)*2.2);letter-spacing:-.02em;margin-top:calc(var(--u)*.3)}
 .sbar .gs{flex:1;display:flex;min-width:0}
-.sbar .gc{position:relative;flex:1;min-width:0;display:flex;align-items:center;gap:calc(var(--u)*1.4);padding:0 calc(var(--u)*2.2);border-left:1px solid rgba(255,255,255,.16);transition:background .6s,color .6s}
-.sbar .gc .no{flex:none;font-weight:900;font-size:calc(var(--u)*3.4);letter-spacing:-.04em;line-height:1;font-variant-numeric:tabular-nums}
-.sbar .gc .no small{font-weight:800;font-size:calc(var(--u)*1.4);margin-left:calc(var(--u)*.2)}
-.sbar .gc .nm{flex:1;min-width:0;font-weight:700;font-size:calc(var(--u)*1.55);line-height:1.2;color:var(--soft);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.sbar .gc .nm .cap-t{display:block;font-size:calc(var(--u)*.95);color:var(--y);margin-bottom:calc(var(--u)*.25)}
-.sbar .gc .pt{flex:none;font-weight:900;font-size:calc(var(--u)*3.6);letter-spacing:-.04em;line-height:1;font-variant-numeric:tabular-nums}
-.sbar .gc .pt small{font-weight:700;font-size:calc(var(--u)*1.3);margin-left:calc(var(--u)*.25);color:var(--g)}
+.sbar .gc{position:relative;flex:1;min-width:0;display:flex;align-items:center;gap:calc(var(--u)*1.2);padding:0 calc(var(--u)*1.8) 0 calc(var(--u)*2.4);border-left:1px solid rgba(255,255,255,.16);transition:background .6s,color .6s}
+.sbar .gc .nm{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center}
+.sbar .gc .nm .cap-t{font-size:calc(var(--u)*.95);color:var(--y);white-space:nowrap}
+.sbar .gc:first-child{border-left:0}
+.sbar .gc .nm b{font-weight:800;font-size:var(--nf,calc(var(--u)*1.7));line-height:1.12;letter-spacing:-.01em;margin-top:calc(var(--u)*.35);overflow-wrap:normal}
+.sbar .gc .pt{flex:none;font-weight:900;font-size:calc(var(--u)*3.3);letter-spacing:-.04em;line-height:1;font-variant-numeric:tabular-nums}
+.sbar .gc .pt small{font-weight:700;font-size:calc(var(--u)*1.2);margin-left:calc(var(--u)*.3);color:var(--g);letter-spacing:0}
 .sbar .gc.top1{background:var(--y);color:var(--k)}
-.sbar .gc.top1 .nm{color:rgba(0,0,0,.72)}.sbar .gc.top1 .nm .cap-t{color:var(--k)}.sbar .gc.top1 .pt small{color:rgba(0,0,0,.6)}
+.sbar .gc.top1 .nm .cap-t{color:var(--k)}.sbar .gc.top1 .pt small{color:rgba(0,0,0,.6)}
 .sbar .gc .up{position:absolute;right:calc(var(--u)*2.2);top:calc(var(--u)*-3.6);background:var(--y);color:var(--k);font-weight:900;font-size:calc(var(--u)*2);padding:calc(var(--u)*.4) calc(var(--u)*1);opacity:0;transform:translateY(calc(var(--u)*1));transition:opacity .5s,transform .5s}
 .sbar .gc.top1 .up{background:var(--w)}
 .sbar .gc .up.on{opacity:1;transform:none}
 .sbar .gc.flash .pt{animation:pop 1.2s ease}
 @keyframes pop{0%{transform:scale(1)}30%{transform:scale(1.25)}100%{transform:scale(1)}}
-@media (max-aspect-ratio:1/1){.sbar .lb{display:none}.sbar .gc{flex-direction:column;justify-content:center;align-items:flex-start;gap:calc(var(--u)*.6);padding:0 calc(var(--u)*1.6)}.sbar .gc .nm{display:none}:root{--sbh:calc(var(--u)*11)}}
+@media (max-aspect-ratio:1/1){.sbar .lb{display:none}.sbar .gc{flex-direction:column;justify-content:center;align-items:flex-start;gap:calc(var(--u)*.8);padding:0 calc(var(--u)*1.4)}.sbar .gc .nm{flex:none;width:100%}.sbar .gc .pt{font-size:calc(var(--u)*3.2)}:root{--sbh:calc(var(--u)*15)}}
 </style>
 </head>
 <body>
 <div class="top"><img src="img/logo.png" alt="ONE SPIRIT 2027"><div class="meta"><div class="cap-t">2026 Joint Youth Retreat</div><div class="clock" id="clock"></div></div></div>
 <div class="stage" id="stage"></div>
 <div class="prog" id="prog"></div>
-<div class="sbar" id="sbar"><div class="lb"><div class="cap-t">Scoreboard</div><b>조별 점수</b></div><div class="gs" id="sgs"></div></div>
+<div class="sbar" id="sbar"><div class="gs" id="sgs"></div></div>
 <script src="config.js?v=1"></script>
 <script>
 (() => {
@@ -283,13 +283,13 @@ body.sb .sbar{display:flex}
     document.body.classList.add('sb');
     const best = Math.max(...rows.map(r => r.p));
     if (sgs.children.length !== rows.length || rows.some((r, i) => sgs.children[i].dataset.g !== String(r.g))) {
-      sgs.innerHTML = rows.map(r => `<div class="gc" data-g="${esc(r.g)}"><div class="no">${esc(num(r.g))}<small>조</small></div><div class="nm"></div><div class="pt"></div><div class="up"></div></div>`).join('');
+      sgs.innerHTML = rows.map(r => `<div class="gc" data-g="${esc(r.g)}"><div class="nm"></div><div class="pt"></div><div class="up"></div></div>`).join('');
     }
     rows.forEach((r, i) => {
       const c = sgs.children[i], top = best > 0 && r.p === best;
       c.classList.toggle('top1', top);
-      c.querySelector('.nm').innerHTML = `${top ? '<span class="cap-t">1st</span>' : ''}${esc(r.gn || '')}`;
-      c.querySelector('.pt').innerHTML = `${r.p}<small>점</small>`;
+      c.querySelector('.nm').innerHTML = `<span class="cap-t">Group ${esc(num(r.g))}${top ? ' · 1st' : ''}</span><b>${esc(r.gn || 'Group ' + num(r.g))}</b>`;
+      c.querySelector('.pt').innerHTML = `${r.p}<small>pts</small>`;
       const prev = last[r.g];
       if (prev != null && r.p !== prev) {
         const d = r.p - prev, up = c.querySelector('.up');
@@ -299,7 +299,19 @@ body.sb .sbar{display:flex}
       }
       last[r.g] = r.p;
     });
+    fitNames();
   }
+  /* 이름이 길면 글씨를 줄여서 두 줄 안에 다 보이게 */
+  function fitNames() {
+    sgs.querySelectorAll('.gc .nm b').forEach(b => {
+      b.style.removeProperty('--nf'); b.parentNode.style.removeProperty('--nf');
+      const u = Math.min(innerWidth / 100, innerHeight * 1.778 / 100);
+      let f = u * 1.7; const lh = 1.12, maxH = () => f * lh * 2 + 1;
+      b.style.fontSize = f + 'px';
+      while ((b.scrollHeight > maxH() || b.scrollWidth > b.clientWidth + 1) && f > u * .8) { f -= u * .05; b.style.fontSize = f + 'px'; }
+    });
+  }
+  addEventListener('resize', () => { if (board.length) fitNames(); });
   function brandHtml() {
     return `<div class="brandv"><img src="img/logo-tag.png" alt="ONE SPIRIT 2027"><h2>몸이 하나요 성령도 한 분이시니</h2><p>There is one body and one Spirit · Ephesians 4:4</p><div class="cap-t">Dec 27–29, 2026 · LA Full Gospel Church</div></div>`;
   }
