@@ -3,7 +3,7 @@
 (() => {
 'use strict';
 
-const VERSION = '2026.12.28c';
+const VERSION = '2026.12.28d';
 const FB = 'https://www.gstatic.com/firebasejs/10.14.1/';
 const LS = { auth: 'os.auth', lang: 'os.lang', read: 'os.read', cache: 'os.cache', ptok: 'os.ptok' };
 const WD = { ko: ['주일', '월', '화', '수', '목', '금', '토'], en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] };
@@ -1678,6 +1678,7 @@ function groupHtml(g) {
     </div>
     <div class="gsum card"><div><span>${L('점수', 'Score')}</span><b>${gTotal(g.no)}<small>${L('점', 'pts')}</small></b></div><div><span>${L('미션', 'Missions')}</span><b>${gDone(g.no)}<small>/ ${ms.length}</small></b></div><div><span>${L('사진', 'Photos')}</span><b>${gPhotos(g.no).length}<small>${L('장', '')}</small></b></div>
       <button class="btn ${code ? 'pri' : 'sec'} sm" data-score>${ic(code ? 'check' : 'lock')} ${code ? L('점수 주는 중', 'Scoring on') : L('점수 주기', 'Give points')}</button></div>
+    <p class="hint mrule">${ic('camera')} ${L('조별로 사진을 찍어 미션을 완성하세요. 조원 모두가 사진에 나와야 점수를 받습니다.', 'Complete the missions as a group. Everyone must be in the photo to earn points.')}</p>
     ${secs.map(sec => `<h3 class="sec-h">${esc(sec)}${SECS[sec] ? `<small>${SECS[sec]}</small>` : ''}</h3>
       <div class="mis">${ms.filter(m => m.sec === sec).map(m => { const ph = gPhotos(g.no, m.id), sc = gScore(g.no, m.id), up = gUp[g.no + '|' + m.id];
         return `<div class="card mi${ph.length ? ' has' : ''}" data-m="${esc(m.id)}">
