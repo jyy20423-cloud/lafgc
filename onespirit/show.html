@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>ONE SPIRIT 2027 · 사진 쇼</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+/* 사진 쇼 — Yodeck TV 화면용 (16:9 기준, 화면 크기에 맞춰 늘어남)
+   미션 사진: 사진 아래쪽에 조 색깔 「티켓」 + 미션 이름 · 점수
+   행사 사진: 사진을 크게, 아래 왼쪽에 날짜 · 올린 사람만 작게
+   세로 사진 두 장은 나란히, 몇 장마다 한 번씩 콜라주 */
+:root{
+  --u:min(1vw,1.778vh);
+  --ink:#12122B; --paper:#F6F3FF; --spirit:#6C5CFF; --soft:rgba(246,243,255,.74);
+  --ko:"Pretendard Variable",Pretendard,-apple-system,"Apple SD Gothic Neo",sans-serif;
+  --en:"Bricolage Grotesque","Pretendard Variable",Pretendard,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--ink);color:var(--paper);overflow:hidden;cursor:none;font-family:var(--ko);word-break:keep-all;-webkit-font-smoothing:antialiased}
+.stage{position:fixed;inset:0}
+.slide{position:absolute;inset:0;opacity:0;transition:opacity 1.4s ease}
+.slide.on{opacity:1}
+.bg{position:absolute;inset:-8%;background-size:cover;background-position:center;filter:blur(calc(var(--u)*5)) brightness(.42) saturate(1.25)}
+.ph{position:absolute;inset:0;background-size:cover;background-position:center;transform:scale(1.0);transition:transform 12s cubic-bezier(.2,.6,.3,1)}
+.ph.fit{background-size:contain;background-repeat:no-repeat}
+.slide.on .ph.kb{transform:scale(1.06)}
+.slide.on .ph.kb.r{transform:scale(1.06) translateX(-1.2%)}
+.shade{position:absolute;left:0;right:0;bottom:0;height:46%;background:linear-gradient(to top,rgba(18,18,43,.92) 0%,rgba(18,18,43,.62) 42%,rgba(18,18,43,0) 100%)}
+.shade.lite{height:28%;background:linear-gradient(to top,rgba(18,18,43,.7),rgba(18,18,43,0))}
+
+/* 상단: 행사 이름 · 시계 */
+.top{position:fixed;z-index:5;top:calc(var(--u)*2.6);left:calc(var(--u)*3.2);right:calc(var(--u)*3.2);display:flex;align-items:center;justify-content:space-between;
+  text-shadow:0 1px 12px rgba(0,0,0,.55);pointer-events:none}
+.wm{font-family:var(--en);font-weight:800;font-size:calc(var(--u)*1.7);letter-spacing:-.01em;display:flex;align-items:baseline;gap:calc(var(--u)*.8)}
+.wm small{font-family:var(--ko);font-weight:600;font-size:calc(var(--u)*1.15);opacity:.72}
+.clock{font-family:var(--en);font-weight:700;font-size:calc(var(--u)*1.9);font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.clock small{font-family:var(--ko);font-weight:600;font-size:calc(var(--u)*1.2);margin-right:calc(var(--u)*.5);opacity:.8}
+
+/* 미션 사진 아래 캡션 — 티켓 */
+.cap{position:absolute;left:calc(var(--u)*3.2);right:calc(var(--u)*3.2);bottom:calc(var(--u)*3.4);display:flex;align-items:flex-end;gap:calc(var(--u)*2.6)}
+.ticket{position:relative;flex:none;display:flex;align-items:stretch;color:var(--ink);transform:rotate(-2.2deg);transform-origin:left bottom;
+  filter:drop-shadow(0 calc(var(--u)*.8) calc(var(--u)*2) rgba(0,0,0,.45))}
+.ticket .num{background:var(--g);padding:calc(var(--u)*1.2) calc(var(--u)*2.2) calc(var(--u)*1.1);border-radius:calc(var(--u)*1.4) 0 0 calc(var(--u)*1.4);
+  display:flex;flex-direction:column;justify-content:center;align-items:center;min-width:calc(var(--u)*12)}
+.ticket .num b{font-family:var(--en);font-weight:800;font-size:calc(var(--u)*8.4);line-height:.86;letter-spacing:-.04em}
+.ticket .num span{font-weight:800;font-size:calc(var(--u)*1.7);margin-top:calc(var(--u)*.4)}
+.ticket .stub{position:relative;background:var(--paper);padding:calc(var(--u)*1.3) calc(var(--u)*2.2) calc(var(--u)*1.2) calc(var(--u)*2.4);
+  border-radius:0 calc(var(--u)*1.4) calc(var(--u)*1.4) 0;display:flex;flex-direction:column;justify-content:center;max-width:calc(var(--u)*26)}
+.ticket .stub::before{content:"";position:absolute;left:calc(var(--u)*-.35);top:calc(var(--u)*1);bottom:calc(var(--u)*1);width:calc(var(--u)*.7);
+  background:radial-gradient(circle,var(--g) 0 calc(var(--u)*.3),transparent calc(var(--u)*.32)) 0 0/calc(var(--u)*.7) calc(var(--u)*1.4) repeat-y}
+.ticket .stub i{font-style:normal;font-weight:700;font-size:calc(var(--u)*1.2);opacity:.6}
+.ticket .stub strong{font-weight:800;font-size:calc(var(--u)*2.4);line-height:1.15;letter-spacing:-.02em;margin-top:calc(var(--u)*.3);
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.mt{flex:1;min-width:0;padding-bottom:calc(var(--u)*.6)}
+.mt .no{font-family:var(--en);font-weight:700;font-size:calc(var(--u)*1.6);color:var(--g);margin-bottom:calc(var(--u)*.6)}
+.mt h1{font-weight:800;font-size:calc(var(--u)*4);line-height:1.18;letter-spacing:-.025em;text-wrap:balance}
+.mt p{font-family:var(--en);font-weight:500;font-size:calc(var(--u)*1.9);line-height:1.3;color:var(--soft);margin-top:calc(var(--u)*.8)}
+.pts{flex:none;width:calc(var(--u)*11);height:calc(var(--u)*11);border-radius:50%;border:calc(var(--u)*.35) solid var(--g);display:flex;flex-direction:column;align-items:center;justify-content:center;
+  transform:rotate(8deg);margin-bottom:calc(var(--u)*.4)}
+.pts b{font-family:var(--en);font-weight:800;font-size:calc(var(--u)*3.8);line-height:1;color:var(--g);letter-spacing:-.03em}
+.pts span{font-weight:700;font-size:calc(var(--u)*1.2);margin-top:calc(var(--u)*.3);opacity:.85}
+.fresh{position:absolute;top:calc(var(--u)*7.4);right:calc(var(--u)*3.2);background:var(--g,var(--spirit));color:var(--ink);font-weight:800;font-size:calc(var(--u)*1.4);
+  padding:calc(var(--u)*.55) calc(var(--u)*1.3);border-radius:99px}
+
+/* 행사 사진 캡션 */
+.cred{position:absolute;left:calc(var(--u)*3.2);bottom:calc(var(--u)*3);display:flex;align-items:baseline;gap:calc(var(--u)*1.4);text-shadow:0 1px 10px rgba(0,0,0,.6)}
+.cred b{font-family:var(--en);font-weight:800;font-size:calc(var(--u)*2.6);letter-spacing:-.02em}
+.cred span{font-weight:600;font-size:calc(var(--u)*1.5);color:var(--soft)}
+
+/* 세로 사진 두 장 */
+.duo{position:absolute;inset:calc(var(--u)*8) calc(var(--u)*6) calc(var(--u)*8.5);display:flex;gap:calc(var(--u)*2.4);justify-content:center}
+.duo div{flex:1;max-width:calc(var(--u)*40);border-radius:calc(var(--u)*1.2);background-size:cover;background-position:center;box-shadow:0 calc(var(--u)*1.6) calc(var(--u)*4) rgba(0,0,0,.5)}
+.duo div:first-child{transform:rotate(-1.4deg)}
+.duo div:last-child{transform:rotate(1.2deg) translateY(calc(var(--u)*1.2))}
+
+/* 콜라주 */
+.col{position:absolute;inset:0;background:var(--ink)}
+.col .grid{position:absolute;inset:calc(var(--u)*8) calc(var(--u)*3.2) calc(var(--u)*3.2) calc(var(--u)*34);display:grid;grid-template-columns:1.25fr 1fr 1fr;grid-template-rows:1fr 1fr;gap:calc(var(--u)*1.2)}
+.col .grid div{background-size:cover;background-position:center;border-radius:calc(var(--u)*.9);opacity:0;transform:translateY(calc(var(--u)*1.2));transition:opacity .8s ease,transform .8s ease}
+.col .grid div:first-child{grid-row:span 2}
+.slide.on .col .grid div{opacity:1;transform:none}
+.col .grid div:nth-child(2){transition-delay:.25s}.col .grid div:nth-child(3){transition-delay:.5s}.col .grid div:nth-child(4){transition-delay:.75s}.col .grid div:nth-child(5){transition-delay:1s}
+.col .hd{position:absolute;left:calc(var(--u)*3.2);top:calc(var(--u)*8);width:calc(var(--u)*28);bottom:calc(var(--u)*3.2);display:flex;flex-direction:column;justify-content:flex-end}
+.col .hd b{font-family:var(--en);font-weight:800;font-size:calc(var(--u)*7.2);line-height:.92;letter-spacing:-.045em;color:var(--spirit)}
+.col .hd h2{font-weight:800;font-size:calc(var(--u)*3.4);line-height:1.2;letter-spacing:-.02em;margin-top:calc(var(--u)*1.6)}
+.col .hd p{font-weight:600;font-size:calc(var(--u)*1.6);color:var(--soft);margin-top:calc(var(--u)*1)}
+
+/* 점수판 */
+.board{position:absolute;inset:0;background:var(--ink);padding:calc(var(--u)*9) calc(var(--u)*6) calc(var(--u)*5);display:flex;flex-direction:column}
+.board h2{font-weight:800;font-size:calc(var(--u)*4.6);letter-spacing:-.025em}
+.board .sub{font-weight:600;font-size:calc(var(--u)*1.6);color:var(--soft);margin:calc(var(--u)*.6) 0 calc(var(--u)*3)}
+.bars{flex:1;display:flex;align-items:flex-end;gap:calc(var(--u)*3)}
+.bar{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%}
+.bar .sc{font-family:var(--en);font-weight:800;font-size:calc(var(--u)*4.4);letter-spacing:-.03em;color:var(--g);margin-bottom:calc(var(--u)*1)}
+.bar .col2{width:100%;border-radius:calc(var(--u)*1.2) calc(var(--u)*1.2) 0 0;background:var(--g);height:0;transition:height 1.8s cubic-bezier(.2,.8,.2,1)}
+.bar .nm{width:100%;text-align:center;padding-top:calc(var(--u)*1.2);border-top:calc(var(--u)*.25) solid rgba(246,243,255,.25)}
+.bar .nm b{font-family:var(--en);font-weight:800;font-size:calc(var(--u)*3)}
+.bar .nm span{display:block;font-weight:600;font-size:calc(var(--u)*1.4);color:var(--soft);margin-top:calc(var(--u)*.3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar .rk{font-weight:800;font-size:calc(var(--u)*1.4);color:var(--ink);background:var(--g);border-radius:99px;padding:calc(var(--u)*.3) calc(var(--u)*1.1);margin-bottom:calc(var(--u)*.8)}
+
+/* 아직 사진 없음 · 오류 */
+.idle{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;padding:0 calc(var(--u)*9);background:var(--ink)}
+.idle b{font-family:var(--en);font-weight:800;font-size:calc(var(--u)*10);line-height:.9;letter-spacing:-.05em;color:var(--spirit)}
+.idle h2{font-weight:800;font-size:calc(var(--u)*3.6);margin-top:calc(var(--u)*3);letter-spacing:-.02em}
+.idle p{font-weight:600;font-size:calc(var(--u)*1.8);color:var(--soft);margin-top:calc(var(--u)*1)}
+.prog{position:fixed;left:0;bottom:0;height:calc(var(--u)*.35);background:var(--g,var(--spirit));width:0;z-index:6;opacity:.9}
+.prog.run{transition:width linear}
+@media (prefers-reduced-motion:reduce){.ph,.slide.on .ph.kb{transition:none;transform:none}}
+</style>
+</head>
+<body>
+<div class="top"><div class="wm">ONE SPIRIT 2027<small>청소년 연합수련회</small></div><div class="clock" id="clock"></div></div>
+<div class="stage" id="stage"></div>
+<div class="prog" id="prog"></div>
+<script src="config.js?v=1"></script>
+<script>
+(() => {
+  /* 주소 옵션: k=키(필수) · sec=한 장 시간(기본 7초) · only=mission|photos · score=1(점수판 넣기) · every=점수판 간격(기본 12장) */
+  const P = new URLSearchParams(location.search);
+  const KEY = P.get('k') || '', SEC = Math.max(4, Number(P.get('sec')) || 7), ONLY = P.get('only') || '', SCORE = P.get('score') === '1', EVERY = Math.max(6, Number(P.get('every')) || 12);
+  const GC = ['#FF5A4E', '#FFB627', '#18B39A', '#3F7BFF', '#B35CFF', '#FF4F9A', '#7BD34B', '#FF8A3D'];
+  const gcol = g => GC[(Math.max(1, parseInt(g, 10) || 1) - 1) % GC.length];
+  const stage = document.getElementById('stage'), prog = document.getElementById('prog');
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const url = (id, w) => `https://lh3.googleusercontent.com/d/${encodeURIComponent(id)}=w${w || 1920}`;
+  const alt = (id, w) => `https://drive.google.com/thumbnail?id=${encodeURIComponent(id)}&sz=w${w || 1920}`;
+  const W = Math.min(2560, Math.round(Math.max(screen.width, innerWidth) * (devicePixelRatio || 1)));
+
+  let mis = [], alb = [], board = [], seen = null, fresh = [], mi = 0, ai = 0, n = 0, timer = 0, started = false;
+  const DAY0 = Date.UTC(2026, 11, 27);  // 12/27 = 1일째
+
+  /* 사진 미리 불러오기: 크기(가로 · 세로)도 알아냄 */
+  const imgs = new Map();
+  function img(id) {
+    if (imgs.has(id)) return imgs.get(id);
+    const p = new Promise(res => {
+      const im = new Image(); let tried = 0, done = false;
+      const fin = ok => { if (done) return; done = true; res(ok ? { src: im.src, w: im.naturalWidth, h: im.naturalHeight } : null); };
+      im.referrerPolicy = 'no-referrer';
+      im.onload = () => fin(true);
+      im.onerror = () => { if (!tried++) im.src = alt(id, W); else fin(false); };
+      im.src = url(id, W);
+      setTimeout(() => fin(im.complete && im.naturalWidth > 0), 15000);
+    });
+    imgs.set(id, p);
+    if (imgs.size > 60) imgs.delete(imgs.keys().next().value);
+    return p;
+  }
+
+  async function load() {
+    try {
+      const r = await fetch(window.OS_API, { method: 'POST', body: JSON.stringify({ a: 'show', k: KEY }), redirect: 'follow', cache: 'no-store' });
+      const j = await r.json();
+      if (!j.ok) { if (j.code === 'key') note('주소의 키가 맞지 않아요', '스텝 앱 스프레드시트의 「주소」 시트에서 사진 쇼 주소를 다시 복사해 주세요.'); return; }
+      const m2 = ONLY === 'photos' ? [] : (j.mission || []).map(x => Object.assign({ kind: 'm', id: x.ph }, x));
+      const a2 = ONLY === 'mission' ? [] : (j.album || []).map(x => ({ kind: 'a', id: x.ph, ph: x.ph, t: x.t, u: x.u }));
+      board = j.board || [];
+      // 새로 올라온 사진은 다음 차례에 바로
+      if (seen) m2.concat(a2).forEach(x => { if (!seen.has(x.id)) fresh.push(x); });
+      seen = new Set(m2.concat(a2).map(x => x.id));
+      fresh = fresh.filter(x => seen.has(x.id));
+      mis = m2; alb = a2;
+      if (!started) { started = true; next(); }
+    } catch (e) { if (!started) setTimeout(load, 5000); }
+  }
+
+  /* 순서: 행사 사진 2장 · 미션 사진 1장씩 섞어서, 몇 장마다 콜라주 · 점수판 */
+  function plan() {
+    n++;
+    if (fresh.length) return { t: 'one', x: fresh.shift(), isNew: true };
+    if (SCORE && board.length && n % EVERY === 0) return { t: 'board' };
+    if (alb.length >= 5 && n % 9 === 0) return { t: 'col' };
+    const useM = mis.length && (!alb.length || n % 3 === 0);
+    if (useM) return { t: 'one', x: mis[mi++ % mis.length] };
+    if (alb.length) return { t: 'one', x: alb[ai++ % alb.length] };
+    return { t: 'idle' };
+  }
+
+  async function next() {
+    clearTimeout(timer);
+    const s = plan();
+    try {
+      if (s.t === 'idle') return show(idleHtml(), 20);
+      if (s.t === 'board') return show(boardHtml(), Math.max(12, SEC + 4), '', el => el.querySelectorAll('.col2').forEach(c => c.style.height = c.dataset.h));
+      if (s.t === 'col') {
+        const pick = alb.slice(0, 18).sort(() => Math.random() - .5).slice(0, 5);
+        const got = (await Promise.all(pick.map(x => img(x.id)))).filter(Boolean);
+        if (got.length < 3) return next();
+        return show(colHtml(got), SEC + 3);
+      }
+      const x = s.x, im = await img(x.id);
+      if (!im) return next();
+      prefetch();
+      const port = im.h > im.w * 1.05;
+      if (x.kind === 'a' && port && !s.isNew) {
+        // 다음 행사 사진도 세로면 두 장 나란히
+        const y = alb[ai % alb.length], im2 = y && y.id !== x.id ? await img(y.id) : null;
+        if (im2 && im2.h > im2.w * 1.05) { ai++; return show(duoHtml(im, im2, x, y), SEC + 1); }
+      }
+      show(x.kind === 'm' ? misHtml(x, im, port, s.isNew) : albHtml(x, im, port), SEC, x.kind === 'm' ? gcol(x.g) : '');
+    } catch (e) { timer = setTimeout(next, 1000); }
+  }
+  function prefetch() { [mis[mi % (mis.length || 1)], alb[ai % (alb.length || 1)], alb[(ai + 1) % (alb.length || 1)]].forEach(x => x && img(x.id)); }
+
+  function show(html, secs, color, after) {
+    const el = document.createElement('div');
+    el.className = 'slide'; el.innerHTML = html;
+    stage.appendChild(el);
+    requestAnimationFrame(() => requestAnimationFrame(() => { el.classList.add('on'); if (after) after(el); }));
+    const old = Array.from(stage.children).filter(c => c !== el);
+    setTimeout(() => old.forEach(o => o.remove()), 1600);
+    document.documentElement.style.setProperty('--g', color || '#6C5CFF');
+    prog.classList.remove('run'); prog.style.transitionDuration = '0s'; prog.style.width = '0';
+    requestAnimationFrame(() => requestAnimationFrame(() => { prog.classList.add('run'); prog.style.transitionDuration = secs + 's'; prog.style.width = '100%'; }));
+    timer = setTimeout(next, secs * 1000);
+  }
+
+  const photo = (im, port) => `${port ? `<div class="bg" style="background-image:url('${im.src}')"></div>` : ''}<div class="ph kb${Math.random() < .5 ? ' r' : ''}${port ? ' fit' : ''}" style="background-image:url('${im.src}')"></div>`;
+  function misHtml(x, im, port, isNew) {
+    const g = gcol(x.g);
+    return `<div style="--g:${g};position:absolute;inset:0">${photo(im, port)}<div class="shade"></div>
+      ${isNew ? '<div class="fresh">방금 올라온 사진</div>' : ''}
+      <div class="cap">
+        <div class="ticket"><div class="num"><b>${esc(x.g)}</b><span>조</span></div>${x.gn ? `<div class="stub"><i>우리 조</i><strong>${esc(x.gn)}</strong></div>` : ''}</div>
+        <div class="mt"><div class="no">Mission ${esc(x.m)}</div><h1>${esc(x.ko)}</h1>${x.en && x.en !== x.ko ? `<p>${esc(x.en)}</p>` : ''}</div>
+        ${x.pt ? `<div class="pts"><b>${esc(String(x.pt).replace(/[^\d.+]/g, '') || x.pt)}</b><span>점</span></div>` : ''}
+      </div></div>`;
+  }
+  function dayOf(t) {
+    if (!t) return null;
+    const d = new Date(t), k = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()), n = Math.round((k - DAY0) / 864e5) + 1;
+    const wd = '일월화수목금토'[d.getDay()];
+    return { big: n >= 1 && n <= 3 ? `Day ${n}` : `${d.getMonth() + 1}.${d.getDate()}`, small: `${d.getMonth() + 1}월 ${d.getDate()}일 ${wd}요일` };
+  }
+  function albHtml(x, im, port) {
+    const d = dayOf(x.t);
+    return `${photo(im, port)}<div class="shade lite"></div>
+      ${d ? `<div class="cred"><b>${d.big}</b><span>${esc(d.small)}${x.u ? ` · ${esc(x.u)} 님이 올린 사진` : ''}</span></div>` : ''}`;
+  }
+  function duoHtml(a, b, x) {
+    const d = dayOf(x.t);
+    return `<div class="bg" style="background-image:url('${a.src}')"></div>
+      <div class="duo"><div style="background-image:url('${a.src}')"></div><div style="background-image:url('${b.src}')"></div></div>
+      ${d ? `<div class="cred"><b>${d.big}</b><span>${esc(d.small)}</span></div>` : ''}`;
+  }
+  function colHtml(list) {
+    const d = dayOf(Date.now());
+    return `<div class="col"><div class="hd"><b>One<br>Spirit</b><h2>함께 만든 장면들</h2><p>${d ? esc(d.small) : ''} · 사진 ${alb.length}장</p></div>
+      <div class="grid">${list.map(im => `<div style="background-image:url('${im.src}')"></div>`).join('')}</div></div>`;
+  }
+  function boardHtml() {
+    const rows = board.slice().sort((a, b) => (parseInt(a.g, 10) || 0) - (parseInt(b.g, 10) || 0)), max = Math.max(1, ...rows.map(r => r.p));
+    const order = rows.slice().sort((a, b) => b.p - a.p); let rk = {}, last = null, r0 = 0;
+    order.forEach((r, i) => { if (r.p !== last) { r0 = i + 1; last = r.p; } rk[r.g] = r0; });
+    return `<div class="board"><h2>조별 점수</h2><div class="sub">사진 미션으로 모은 점수예요</div>
+      <div class="bars">${rows.map(r => `<div class="bar" style="--g:${gcol(r.g)}">${rk[r.g] === 1 && r.p ? '<span class="rk">1위</span>' : ''}<div class="sc">${r.p}</div>
+        <div class="col2" data-h="${Math.max(3, Math.round(r.p / max * 62))}%"></div><div class="nm"><b>${esc(r.g)}조</b>${r.gn ? `<span>${esc(r.gn)}</span>` : ''}</div></div>`).join('')}</div></div>`;
+  }
+  function idleHtml() {
+    return `<div class="idle"><b>One<br>Spirit</b><h2>사진을 기다리고 있어요</h2><p>스텝 앱의 「사진」 탭이나 조별 미션에 사진을 올리면 여기에 바로 나와요.</p></div>`;
+  }
+  function note(t, d) { stage.innerHTML = `<div class="slide on"><div class="idle"><h2>${esc(t)}</h2><p>${esc(d)}</p></div></div>`; }
+
+  // 시계
+  const clock = document.getElementById('clock');
+  const tick = () => { const d = new Date(), h = d.getHours(); clock.innerHTML = `<small>${h < 12 ? '오전' : '오후'}</small>${(h % 12) || 12}:${String(d.getMinutes()).padStart(2, '0')}`; };
+  tick(); setInterval(tick, 10000);
+
+  if (!window.OS_API) { note('서버 주소가 없어요', 'config.js 파일을 확인해 주세요.'); return; }
+  if (!KEY) { note('주소에 키가 없어요', '주소 끝에 ?k=… 가 붙은 사진 쇼 주소를 써 주세요.'); return; }
+  load();
+  setInterval(load, 30000);
+  setTimeout(() => location.reload(), 6 * 3600e3);  // 6시간마다 새로 고침 (메모리 정리)
+})();
+</script>
+</body>
+</html>
