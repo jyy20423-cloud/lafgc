@@ -3,7 +3,7 @@
 (() => {
 'use strict';
 
-const VERSION = '2026.12.27b';
+const VERSION = '2026.12.28a';
 const FB = 'https://www.gstatic.com/firebasejs/10.14.1/';
 const LS = { auth: 'os.auth', lang: 'os.lang', read: 'os.read', cache: 'os.cache', ptok: 'os.ptok' };
 const WD = { ko: ['주일', '월', '화', '수', '목', '금', '토'], en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] };
@@ -1609,7 +1609,9 @@ let gUp = {};   // 올리는 중인 미션: { '1|3': '1/3' }
 function grpOf(no) { return ((S.grp && S.grp.groups) || []).find(g => g.no === String(no)); }
 function gPhotos(g, m) { return ((S.grp && S.grp.photos) || []).filter(p => p.g === String(g) && (m == null || p.m === String(m))).sort((a, b) => b.t - a.t); }
 function gScore(g, m) { const x = ((S.grp && S.grp.scores) || []).find(s => s.g === String(g) && s.m === String(m)); return x ? x.p : null; }
-function gTotal(g) { return ((S.grp && S.grp.scores) || []).filter(s => s.g === String(g)).reduce((a, s) => a + s.p, 0); }
+function gTotal(g) { return ((S.grp && S.grp.scores) || []).filter(s => s.g === String(g)).reduce((a, s) => a + s.p, 0) + gBonus(g); }
+// 사진 없이 준 추가 점수 (bonus.html)
+function gBonus(g) { return ((S.grp && S.grp.bonus) || []).filter(s => s.g === String(g)).reduce((a, s) => a + s.p, 0); }
 function gDone(g) { const ms = (S.grp && S.grp.missions) || []; return ms.filter(m => gPhotos(g, m.id).length).length; }
 function gLabel(g) { return `${g.no}${L('조', '')}`; }
 function ptText(m) { if (!m.pt) return L('점수 미정', 'TBD'); return m.note ? L(`${m.pt}점씩`, `${m.pt} pts each`) : L(`${m.pt}점`, `${m.pt} pts`); }
@@ -1645,6 +1647,7 @@ function boardHtml() {
     <h3 class="sec-h">${L('미션별 점수', 'Points by mission')}</h3>
     <div class="card bt-wrap"><table class="bt"><thead><tr><th>${L('미션', 'Mission')}</th>${gs.map(g => `<th>${esc(gLabel(g))}</th>`).join('')}</tr></thead><tbody>
       ${ms.map(m => `<tr><td><b>${esc(m.id)}</b> ${esc(trPlain(m.ko))}</td>${gs.map(g => { const p = gScore(g.no, m.id), n = gPhotos(g.no, m.id).length; return `<td class="${p != null ? 'got' : n ? 'ph' : ''}">${p != null ? p : n ? ic('camera') : '·'}</td>`; }).join('')}</tr>`).join('')}
+      ${((S.grp && S.grp.bonus) || []).length ? `<tr><td><b>+</b> ${L('추가 점수 (사진 없이)', 'Bonus (no photo)')}</td>${gs.map(g => { const p = gBonus(g.no); return `<td class="${p ? 'got' : ''}">${p || '·'}</td>`; }).join('')}</tr>` : ''}
       <tr class="sum"><td>${L('합계', 'Total')}</td>${gs.map(g => `<td>${gTotal(g.no)}</td>`).join('')}</tr></tbody></table></div>
     <p class="hint">${ic('camera')} ${L('사진은 올렸지만 아직 점수를 안 준 미션', 'Photo uploaded, not scored yet')}</p>
     ${sk ? `<div class="card sl-card"><b>${L('사진 슬라이드 (Yodeck)', 'Photo slides (Yodeck)')}</b><p>${L('올라온 미션 사진이 조 이름 · 미션과 함께 자동으로 넘어가요. Yodeck에 「웹 페이지」로 이 주소를 넣으세요.', 'Mission photos play automatically. Add this address to Yodeck as a web page.')}</p>

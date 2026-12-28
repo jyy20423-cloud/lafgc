@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#000000">
+<title>ONE SPIRIT 2027 · 추가 점수</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+/* 추가 점수 — 사진 없이 조에 점수 주기 (레크리에이션 · 게임 등). 폰에서 쓰는 화면
+   「점수 입력 코드」는 스텝 앱과 같음. 여기서 준 점수는 미션 점수와 더해져 점수판에 나옴 */
+:root{--k:#000;--w:#fff;--y:#F0DF43;--g:#8E8E8E;--c:#141414;--c2:#1E1E1E;--line:#2A2A2A;--red:#FF6B6B;
+  --f:"Pretendard Variable",Pretendard,-apple-system,"Apple SD Gothic Neo",sans-serif}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{background:var(--k);color:var(--w);font-family:var(--f);word-break:keep-all;-webkit-font-smoothing:antialiased}
+body{min-height:100vh;padding:calc(env(safe-area-inset-top) + 18px) 18px calc(env(safe-area-inset-bottom) + 40px);max-width:560px;margin:0 auto}
+button,input{font:inherit;color:inherit}
+.cap-t{font-weight:700;letter-spacing:.2em;text-transform:uppercase;font-size:11px;color:var(--g)}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header img{height:44px;width:auto}
+h1{font-weight:900;font-size:30px;letter-spacing:-.03em;margin-top:18px;padding-bottom:12px;border-bottom:4px solid var(--w)}
+h1 small{display:block;font-size:14px;font-weight:600;color:var(--g);letter-spacing:0;margin-top:6px}
+section{margin-top:22px}
+.lbl{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px}
+.lbl b{font-size:15px;font-weight:800}
+.grps{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.gb{background:var(--c);border:2px solid var(--line);padding:12px 12px 11px;text-align:left;min-height:76px;display:flex;flex-direction:column;justify-content:space-between}
+.gb b{font-size:20px;font-weight:900;letter-spacing:-.02em}
+.gb span{font-size:13px;font-weight:600;color:var(--g);margin-top:2px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.gb em{font-style:normal;font-size:13px;font-weight:800;color:var(--w);margin-top:6px}
+.gb.on{background:var(--y);border-color:var(--y);color:var(--k)}
+.gb.on span,.gb.on em{color:var(--k)}
+.pts{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.pb{background:var(--c);border:2px solid var(--line);height:52px;font-size:19px;font-weight:900}
+.pb.on{background:var(--y);border-color:var(--y);color:var(--k)}
+.row{display:flex;gap:8px;margin-top:8px}
+.sign{flex:none;width:52px;height:52px;background:var(--c);border:2px solid var(--line);font-size:22px;font-weight:900}
+.sign.neg{color:var(--red);border-color:var(--red)}
+input.f{width:100%;height:52px;background:var(--c);border:2px solid var(--line);padding:0 14px;font-size:17px;font-weight:600;outline:none;border-radius:0;-webkit-appearance:none}
+input.f:focus{border-color:var(--y)}
+input.f::placeholder{color:#5E5E5E}
+.go{width:100%;height:60px;margin-top:22px;background:var(--y);color:var(--k);border:0;font-size:19px;font-weight:900;letter-spacing:-.01em}
+.go:disabled{background:#3A3A3A;color:#777}
+.go:active:not(:disabled){transform:translateY(1px)}
+.sum{margin-top:10px;font-size:14px;font-weight:600;color:var(--g);min-height:20px;text-align:center}
+.sum b{color:var(--w)}
+.list{border-top:1px solid var(--line)}
+.it{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.it .p{flex:none;width:62px;font-size:21px;font-weight:900;letter-spacing:-.02em;color:var(--y)}
+.it .p.neg{color:var(--red)}
+.it .tx{flex:1;min-width:0}
+.it .tx b{display:block;font-size:15px;font-weight:800}
+.it .tx span{display:block;font-size:13px;color:var(--g);margin-top:2px}
+.it button{flex:none;width:40px;height:40px;background:none;border:1px solid var(--line);color:var(--g);font-size:18px}
+.empty{padding:18px 0;color:#5E5E5E;font-size:14px;font-weight:600}
+.code{background:var(--c);border:2px solid var(--line);padding:16px;margin-top:22px}
+.code p{font-size:14px;color:var(--g);margin:6px 0 12px;line-height:1.5}
+.code .row{margin-top:0}
+.code button{flex:none;height:52px;padding:0 18px;background:var(--w);color:var(--k);border:0;font-weight:900;font-size:16px}
+.toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 24px);transform:translateX(-50%) translateY(20px);opacity:0;background:var(--w);color:var(--k);font-weight:800;font-size:15px;padding:12px 18px;transition:.25s;pointer-events:none;max-width:90vw;text-align:center}
+.toast.on{opacity:1;transform:translateX(-50%)}
+.toast.err{background:var(--red);color:var(--w)}
+.hide{display:none!important}
+.lo{font-size:13px;color:var(--g);text-decoration:underline;background:none;border:0}
+</style>
+</head>
+<body>
+<header><img src="img/logo.png" alt="ONE SPIRIT 2027"><div class="cap-t">Bonus Points</div></header>
+<h1>추가 점수<small>사진 없이 조에 점수를 줘요 · 점수판 합계에 더해져요</small></h1>
+
+<div class="code hide" id="codeBox">
+  <b>점수 입력 코드</b>
+  <p>스텝 앱에서 미션 점수를 줄 때 쓰는 코드와 같아요.</p>
+  <div class="row"><input class="f" id="code" type="password" inputmode="numeric" autocomplete="off" placeholder="코드"><button id="codeOk">확인</button></div>
+</div>
+
+<div id="main" class="hide">
+  <section>
+    <div class="lbl"><b>1. 조 고르기</b><span class="cap-t">Group</span></div>
+    <div class="grps" id="grps"></div>
+  </section>
+  <section>
+    <div class="lbl"><b>2. 점수</b><span class="cap-t">Points</span></div>
+    <div class="pts" id="quick"></div>
+    <div class="row"><button class="sign" id="sign" aria-label="더하기 · 빼기 바꾸기">+</button><input class="f" id="pt" type="number" inputmode="numeric" placeholder="직접 넣기 (예: 15)"></div>
+  </section>
+  <section>
+    <div class="lbl"><b>3. 내용</b><span class="cap-t">Optional</span></div>
+    <input class="f" id="why" maxlength="80" placeholder="예: 레크리에이션 1등, 찬양 퀴즈">
+    <div class="row"><input class="f" id="who" maxlength="30" placeholder="주는 사람 이름 (한 번만 넣으면 기억해요)"></div>
+  </section>
+  <button class="go" id="go" disabled>점수 주기</button>
+  <div class="sum" id="sum"></div>
+
+  <section>
+    <div class="lbl"><b>최근에 준 추가 점수</b><button class="lo" id="logout">코드 다시 넣기</button></div>
+    <div class="list" id="list"></div>
+  </section>
+</div>
+<div class="toast" id="toast"></div>
+
+<script src="config.js?v=1"></script>
+<script>
+(() => {
+  const P = new URLSearchParams(location.search), KEY = P.get('k') || '';
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const QUICK = [5, 10, 20, 30, 50];
+  const ss = { get: k => { try { return sessionStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { v == null ? sessionStorage.removeItem(k) : sessionStorage.setItem(k, v); } catch (e) {} } };
+  const ls = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} } };
+  let code = ss.get('os.bcode') || '', groups = [], sel = '', neg = false, busy = false;
+
+  let tt = 0;
+  function toast(t, err) { const el = $('toast'); el.textContent = t; el.className = 'toast on' + (err ? ' err' : ''); clearTimeout(tt); tt = setTimeout(() => el.className = 'toast', 2600); }
+
+  async function api(body) {
+    const r = await fetch(window.OS_API, { method: 'POST', body: JSON.stringify(Object.assign({ k: KEY }, body)), redirect: 'follow', cache: 'no-store' });
+    const j = await r.json();
+    if (!j.ok) { const e = new Error(j.err || '잠시 뒤에 다시 해 주세요.'); e.code = j.code; throw e; }
+    return j;
+  }
+
+  function pts() { const v = Math.abs(Number($('pt').value) || 0); return v ? (neg ? -v : v) : 0; }
+  function refresh() {
+    const p = pts(), g = groups.find(x => x.g === sel);
+    $('go').disabled = !g || !p || busy;
+    $('go').textContent = g && p ? `${g.g}조에 ${p > 0 ? '+' : ''}${p}점 주기` : '점수 주기';
+    $('sum').innerHTML = g ? `${esc(g.g)}조 지금 <b>${g.p}점</b>${p ? ` → <b>${g.p + p}점</b>` : ''}` : '';
+    $('quick').querySelectorAll('.pb').forEach(b => b.classList.toggle('on', Number(b.dataset.p) === Math.abs(p)));
+  }
+  function drawGroups() {
+    $('grps').innerHTML = groups.map(g => `<button class="gb${g.g === sel ? ' on' : ''}" data-g="${esc(g.g)}"><div><b>${esc(g.g)}조</b>${g.gn ? `<span>${esc(g.gn)}</span>` : ''}</div><em>${g.p}점</em></button>`).join('') || '<div class="empty">스프레드시트 「조」 시트에 조를 먼저 넣어 주세요.</div>';
+    $('grps').querySelectorAll('.gb').forEach(b => b.onclick = () => { sel = b.dataset.g; drawGroups(); refresh(); });
+  }
+  function drawList(list) {
+    const gn = {}; groups.forEach(g => gn[g.g] = g.gn);
+    $('list').innerHTML = list.length ? list.map(x => {
+      const d = new Date(x.t), tm = x.t ? `${d.getMonth() + 1}/${d.getDate()} ${d.getHours() % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}${d.getHours() < 12 ? 'am' : 'pm'}` : '';
+      return `<div class="it"><div class="p${x.p < 0 ? ' neg' : ''}">${x.p > 0 ? '+' : ''}${x.p}</div><div class="tx"><b>${esc(x.g)}조${gn[x.g] ? ` · ${esc(gn[x.g])}` : ''}</b><span>${[x.r, x.u, tm].filter(Boolean).map(esc).join(' · ')}</span></div><button data-i="${esc(x.i)}" aria-label="지우기">✕</button></div>`;
+    }).join('') : '<div class="empty">아직 준 추가 점수가 없어요.</div>';
+    $('list').querySelectorAll('[data-i]').forEach(b => b.onclick = async () => {
+      const it = b.closest('.it'); if (!confirm(`${it.querySelector('b').textContent} ${it.querySelector('.p').textContent}점을 지울까요?`)) return;
+      try { apply(await api({ a: 'bonus_del', code, i: b.dataset.i })); toast('지웠어요'); } catch (e) { fail(e); }
+    });
+  }
+  function apply(j) { groups = j.groups || []; drawGroups(); drawList(j.bonus || []); refresh(); }
+  function fail(e) {
+    if (e.code === 'code') { code = ''; ss.set('os.bcode', null); show(false); }
+    toast(e.message, true);
+  }
+  function show(ok) { $('codeBox').classList.toggle('hide', ok); $('main').classList.toggle('hide', !ok); if (!ok) setTimeout(() => $('code').focus(), 50); }
+
+  async function load() { try { apply(await api({ a: 'bonus_list' })); } catch (e) { if (e.code === 'key') { document.body.innerHTML = '<h1>주소가 올바르지 않아요<small>스프레드시트 「주소」 시트의 추가 점수 주소를 써 주세요.</small></h1>'; } } }
+
+  // 코드 확인
+  $('codeOk').onclick = async () => {
+    const c = $('code').value.trim(); if (!c) return;
+    $('codeOk').disabled = true;
+    try { await api({ a: 'bonus_check', code: c }); code = c; ss.set('os.bcode', c); $('code').value = ''; show(true); load(); }
+    catch (e) { toast(e.message, true); }
+    $('codeOk').disabled = false;
+  };
+  $('code').onkeydown = e => { if (e.key === 'Enter') $('codeOk').click(); };
+  $('logout').onclick = () => { code = ''; ss.set('os.bcode', null); show(false); };
+
+  // 점수 고르기
+  $('quick').innerHTML = QUICK.map(p => `<button class="pb" data-p="${p}">${p}</button>`).join('');
+  $('quick').querySelectorAll('.pb').forEach(b => b.onclick = () => { $('pt').value = b.dataset.p; refresh(); });
+  $('pt').oninput = () => { if (Number($('pt').value) < 0) { neg = true; $('pt').value = Math.abs(Number($('pt').value)); syncSign(); } refresh(); };
+  const syncSign = () => { $('sign').textContent = neg ? '−' : '+'; $('sign').classList.toggle('neg', neg); };
+  $('sign').onclick = () => { neg = !neg; syncSign(); refresh(); };
+  $('who').value = ls.get('os.bwho') || '';
+  $('who').onchange = () => ls.set('os.bwho', $('who').value.trim());
+
+  $('go').onclick = async () => {
+    const p = pts(), g = sel; if (!g || !p || busy) return;
+    busy = true; refresh(); $('go').textContent = '주는 중…';
+    try {
+      apply(await api({ a: 'bonus_add', code, g, p, r: $('why').value.trim(), who: $('who').value.trim() }));
+      toast(`${g}조 ${p > 0 ? '+' : ''}${p}점 줬어요`);
+      $('pt').value = ''; $('why').value = ''; neg = false; syncSign();
+    } catch (e) { fail(e); }
+    busy = false; refresh();
+  };
+
+  if (!window.OS_API || !KEY) { document.body.innerHTML = '<h1>주소가 올바르지 않아요<small>스프레드시트 「주소」 시트의 추가 점수 주소를 써 주세요.</small></h1>'; return; }
+  show(!!code); load();
+  setInterval(() => { if (!document.hidden && code) load(); }, 20000);
+})();
+</script>
+</body>
+</html>
