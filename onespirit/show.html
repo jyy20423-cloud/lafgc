@@ -102,18 +102,45 @@ body.nb .top{opacity:0}
 .prog{position:fixed;left:0;bottom:0;height:calc(var(--u)*.35);background:var(--y);width:0;z-index:6}
 .prog.run{transition:width linear}
 @media (prefers-reduced-motion:reduce){.ph,.slide.on .ph.kb{transition:none;transform:none}}
+
+/* 아래 조별 점수 띠 (항상 보임 · 주소에 bar=0 이면 숨김) */
+:root{--sbh:calc(var(--u)*8.4)}
+body.sb .stage{bottom:var(--sbh)}
+body.sb .prog{bottom:var(--sbh)}
+.sbar{position:fixed;left:0;right:0;bottom:0;height:var(--sbh);z-index:6;display:none;background:var(--k);border-top:calc(var(--u)*.45) solid var(--w)}
+body.sb .sbar{display:flex}
+.sbar .lb{flex:none;display:flex;flex-direction:column;justify-content:center;padding:0 calc(var(--u)*2.4) 0 calc(var(--u)*3.2)}
+.sbar .lb .cap-t{font-size:calc(var(--u)*1.05);color:var(--g)}
+.sbar .lb b{font-weight:900;font-size:calc(var(--u)*2.2);letter-spacing:-.02em;margin-top:calc(var(--u)*.3)}
+.sbar .gs{flex:1;display:flex;min-width:0}
+.sbar .gc{position:relative;flex:1;min-width:0;display:flex;align-items:center;gap:calc(var(--u)*1.4);padding:0 calc(var(--u)*2.2);border-left:1px solid rgba(255,255,255,.16);transition:background .6s,color .6s}
+.sbar .gc .no{flex:none;font-weight:900;font-size:calc(var(--u)*3.4);letter-spacing:-.04em;line-height:1;font-variant-numeric:tabular-nums}
+.sbar .gc .no small{font-weight:800;font-size:calc(var(--u)*1.4);margin-left:calc(var(--u)*.2)}
+.sbar .gc .nm{flex:1;min-width:0;font-weight:700;font-size:calc(var(--u)*1.55);line-height:1.2;color:var(--soft);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sbar .gc .nm .cap-t{display:block;font-size:calc(var(--u)*.95);color:var(--y);margin-bottom:calc(var(--u)*.25)}
+.sbar .gc .pt{flex:none;font-weight:900;font-size:calc(var(--u)*3.6);letter-spacing:-.04em;line-height:1;font-variant-numeric:tabular-nums}
+.sbar .gc .pt small{font-weight:700;font-size:calc(var(--u)*1.3);margin-left:calc(var(--u)*.25);color:var(--g)}
+.sbar .gc.top1{background:var(--y);color:var(--k)}
+.sbar .gc.top1 .nm{color:rgba(0,0,0,.72)}.sbar .gc.top1 .nm .cap-t{color:var(--k)}.sbar .gc.top1 .pt small{color:rgba(0,0,0,.6)}
+.sbar .gc .up{position:absolute;right:calc(var(--u)*2.2);top:calc(var(--u)*-3.6);background:var(--y);color:var(--k);font-weight:900;font-size:calc(var(--u)*2);padding:calc(var(--u)*.4) calc(var(--u)*1);opacity:0;transform:translateY(calc(var(--u)*1));transition:opacity .5s,transform .5s}
+.sbar .gc.top1 .up{background:var(--w)}
+.sbar .gc .up.on{opacity:1;transform:none}
+.sbar .gc.flash .pt{animation:pop 1.2s ease}
+@keyframes pop{0%{transform:scale(1)}30%{transform:scale(1.25)}100%{transform:scale(1)}}
+@media (max-aspect-ratio:1/1){.sbar .lb{display:none}.sbar .gc{flex-direction:column;justify-content:center;align-items:flex-start;gap:calc(var(--u)*.6);padding:0 calc(var(--u)*1.6)}.sbar .gc .nm{display:none}:root{--sbh:calc(var(--u)*11)}}
 </style>
 </head>
 <body>
 <div class="top"><img src="img/logo.png" alt="ONE SPIRIT 2027"><div class="meta"><div class="cap-t">2026 Joint Youth Retreat</div><div class="clock" id="clock"></div></div></div>
 <div class="stage" id="stage"></div>
 <div class="prog" id="prog"></div>
+<div class="sbar" id="sbar"><div class="lb"><div class="cap-t">Scoreboard</div><b>조별 점수</b></div><div class="gs" id="sgs"></div></div>
 <script src="config.js?v=1"></script>
 <script>
 (() => {
-  /* 주소 옵션: k=키(필수) · sec=한 장 시간(기본 7초) · only=mission|photos · score=1(점수판 넣기) · every=점수판 간격(기본 12장) */
+  /* 주소 옵션: k=키(필수) · sec=한 장 시간(기본 7초) · only=mission|photos · score=1(점수판 넣기) · every=점수판 간격(기본 12장) · bar=0(아래 점수 띠 숨기기) */
   const P = new URLSearchParams(location.search);
-  const KEY = P.get('k') || '', SEC = Math.max(4, Number(P.get('sec')) || 7), ONLY = P.get('only') || '', SCORE = P.get('score') === '1', EVERY = Math.max(6, Number(P.get('every')) || 12);
+  const KEY = P.get('k') || '', SEC = Math.max(4, Number(P.get('sec')) || 7), ONLY = P.get('only') || '', SCORE = P.get('score') === '1', EVERY = Math.max(6, Number(P.get('every')) || 12), BAR = P.get('bar') !== '0';
   const stage = document.getElementById('stage'), prog = document.getElementById('prog');
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const url = (id, w) => `https://lh3.googleusercontent.com/d/${encodeURIComponent(id)}=w${w || 1920}`;
@@ -149,6 +176,7 @@ body.nb .top{opacity:0}
       const m2 = ONLY === 'photos' ? [] : (j.mission || []).map(x => Object.assign({ kind: 'm', id: x.ph }, x));
       const a2 = ONLY === 'mission' ? [] : (j.album || []).map(x => ({ kind: 'a', id: x.ph, ph: x.ph, t: x.t, u: x.u }));
       board = j.board || [];
+      if (BAR) renderBar();
       // 새로 올라온 사진은 다음 차례에 바로
       if (seen) m2.concat(a2).forEach(x => { if (!seen.has(x.id)) fresh.push(x); });
       seen = new Set(m2.concat(a2).map(x => x.id));
@@ -247,6 +275,31 @@ body.nb .top{opacity:0}
       <div class="bars">${rows.map(r => { const top = best > 0 && r.p === best; return `<div class="bar${top ? ' top1' : ''}">${top ? '<span class="rk cap-t">1st</span>' : ''}<div class="sc">${r.p}<small>점</small></div>
         <div class="cl" data-h="${Math.max(3, Math.round(r.p / max * 60))}%"></div><div class="nm"><b>${esc(r.g)}조</b>${r.gn ? `<span>${esc(r.gn)}</span>` : ''}</div></div>`; }).join('')}</div></div>`;
   }
+  /* 아래 점수 띠: 조 순서대로, 1등은 노랑, 점수가 오르면 +N 표시 */
+  const sgs = document.getElementById('sgs'), last = {};
+  function renderBar() {
+    const rows = board.slice().sort((a, b) => (parseInt(a.g, 10) || 0) - (parseInt(b.g, 10) || 0));
+    if (!rows.length) { document.body.classList.remove('sb'); return; }
+    document.body.classList.add('sb');
+    const best = Math.max(...rows.map(r => r.p));
+    if (sgs.children.length !== rows.length || rows.some((r, i) => sgs.children[i].dataset.g !== String(r.g))) {
+      sgs.innerHTML = rows.map(r => `<div class="gc" data-g="${esc(r.g)}"><div class="no">${esc(num(r.g))}<small>조</small></div><div class="nm"></div><div class="pt"></div><div class="up"></div></div>`).join('');
+    }
+    rows.forEach((r, i) => {
+      const c = sgs.children[i], top = best > 0 && r.p === best;
+      c.classList.toggle('top1', top);
+      c.querySelector('.nm').innerHTML = `${top ? '<span class="cap-t">1st</span>' : ''}${esc(r.gn || '')}`;
+      c.querySelector('.pt').innerHTML = `${r.p}<small>점</small>`;
+      const prev = last[r.g];
+      if (prev != null && r.p !== prev) {
+        const d = r.p - prev, up = c.querySelector('.up');
+        up.textContent = (d > 0 ? '+' : '') + d; up.classList.add('on');
+        c.classList.remove('flash'); void c.offsetWidth; c.classList.add('flash');
+        clearTimeout(c._t); c._t = setTimeout(() => { up.classList.remove('on'); c.classList.remove('flash'); }, 8000);
+      }
+      last[r.g] = r.p;
+    });
+  }
   function brandHtml() {
     return `<div class="brandv"><img src="img/logo-tag.png" alt="ONE SPIRIT 2027"><h2>몸이 하나요 성령도 한 분이시니</h2><p>There is one body and one Spirit · Ephesians 4:4</p><div class="cap-t">Dec 27–29, 2026 · LA Full Gospel Church</div></div>`;
   }
@@ -263,7 +316,7 @@ body.nb .top{opacity:0}
   if (!window.OS_API) { note('서버 주소가 없어요', 'config.js 파일을 확인해 주세요.'); return; }
   if (!KEY) { note('주소에 키가 없어요', '주소 끝에 ?k=… 가 붙은 사진 쇼 주소를 써 주세요.'); return; }
   load();
-  setInterval(load, 30000);
+  setInterval(load, 20000);
   setTimeout(() => location.reload(), 6 * 3600e3);  // 6시간마다 새로 고침 (메모리 정리)
 })();
 </script>
