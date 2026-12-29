@@ -109,7 +109,7 @@ body.nb .top{opacity:0}
 .prog.run{transition:width linear}
 @media (prefers-reduced-motion:reduce){.ph,.slide.on .ph.kb{transition:none;transform:none}}
 
-/* 아래 조별 점수 띠 (항상 보임 · 주소에 bar=0 이면 숨김) */
+/* 아래 조별 점수 띠 (기본은 안 보임 · 주소에 bar=1 이면 보임 — 점수는 score.html 에서 따로) */
 :root{--sbh:calc(var(--u)*8.4)}
 body.sb .stage{bottom:var(--sbh)}
 body.sb .prog{bottom:var(--sbh)}
@@ -155,9 +155,9 @@ body.lvblk .lvtap{display:flex}
 <script src="config.js?v=1"></script>
 <script>
 (() => {
-  /* 주소 옵션: k=키(필수) · sec=한 장 시간(기본 7초) · only=mission|photos · score=1(점수판 넣기) · every=점수판 간격(기본 12장) · bar=0(아래 점수 띠 숨기기) */
+  /* 주소 옵션: k=키(필수) · sec=한 장 시간(기본 7초) · only=mission|photos · score=1(점수판 넣기) · every=점수판 간격(기본 12장) · bar=1(아래 점수 띠 보이기) */
   const P = new URLSearchParams(location.search);
-  const KEY = P.get('k') || '', SEC = Math.max(4, Number(P.get('sec')) || 7), ONLY = P.get('only') || '', SCORE = P.get('score') === '1', EVERY = Math.max(6, Number(P.get('every')) || 12), BAR = P.get('bar') !== '0';
+  const KEY = P.get('k') || '', SEC = Math.max(4, Number(P.get('sec')) || 7), ONLY = P.get('only') || '', SCORE = P.get('score') === '1', EVERY = Math.max(6, Number(P.get('every')) || 12), BAR = P.get('bar') === '1';
   const stage = document.getElementById('stage'), prog = document.getElementById('prog');
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const url = (id, w) => `https://lh3.googleusercontent.com/d/${encodeURIComponent(id)}=w${w || 1920}`;
