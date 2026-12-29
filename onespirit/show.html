@@ -187,7 +187,7 @@ body.lvblk .lvtap{display:flex}
 
   async function load() {
     try {
-      const r = await fetch(window.OS_API, { method: 'POST', body: JSON.stringify({ a: 'show', k: KEY }), redirect: 'follow', cache: 'no-store' });
+      const r = await fetch(window.OS_API, { method: 'POST', body: JSON.stringify({ a: 'show', k: KEY, sb: (BAR || SCORE) ? 1 : 0 }), redirect: 'follow', cache: 'no-store' });
       const j = await r.json();
       if (!j.ok) { if (j.code === 'key') note('주소의 키가 맞지 않아요', '스텝 앱 스프레드시트의 「주소」 시트에서 사진 쇼 주소를 다시 복사해 주세요.'); return; }
       const m2 = ONLY === 'photos' ? [] : (j.mission || []).map(x => Object.assign({ kind: 'm', id: x.ph }, x));

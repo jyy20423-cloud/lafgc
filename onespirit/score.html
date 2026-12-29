@@ -115,7 +115,7 @@ html,body{height:100%;background:var(--k);color:var(--w);overflow:hidden;cursor:
 
   async function load() {
     try {
-      const r = await fetch(window.OS_API, { method: 'POST', body: JSON.stringify({ a: 'show', k: KEY }), redirect: 'follow', cache: 'no-store' });
+      const r = await fetch(window.OS_API, { method: 'POST', body: JSON.stringify({ a: 'show', k: KEY, sb: 1 }), redirect: 'follow', cache: 'no-store' });
       const j = await r.json();
       if (!j.ok) { if (j.code === 'key') note('This link’s key doesn’t match', 'Copy the scoreboard link again from the 「주소」 sheet.'); return; }
       const sig = JSON.stringify([j.board, (j.mission || []).length]);
