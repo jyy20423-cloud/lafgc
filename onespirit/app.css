@@ -983,3 +983,11 @@ html,body{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%;text-size-adjus
 .li[data-lnk] .chev .i{transform:none}
 .hint.mrule{margin:14px 2px 0;line-height:1.5;word-break:keep-all}
 .got small{margin-left:6px;font-size:11px;font-weight:700;padding:1px 6px;border-radius:6px;background:var(--okSoft);color:var(--ok)}
+/* 영상 미션 */
+.th.vd .vth{position:relative;display:block;width:100%;height:100%;padding:0;border:0;background:#111;border-radius:inherit;overflow:hidden;color:#fff}
+.th.vd .vth img{width:100%;height:100%;object-fit:cover;opacity:.75}
+.th.vd .pl{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+.th.vd .pl svg{width:34px;height:34px;filter:drop-shadow(0 1px 4px rgba(0,0,0,.5))}
+.th.vd small{position:absolute;left:6px;right:6px;bottom:5px;font-size:10px;font-weight:700;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 3px rgba(0,0,0,.7)}
+.vcount{margin-top:8px;font-size:13px;font-weight:700;color:var(--ink2)}
+#viewer .vplay{width:min(96vw,1100px);height:min(80vh,620px);border:0;background:#000}

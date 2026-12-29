@@ -3,7 +3,7 @@
 (() => {
 'use strict';
 
-const VERSION = '2026.12.28g';
+const VERSION = '2026.12.29a';
 const FB = 'https://www.gstatic.com/firebasejs/10.14.1/';
 const LS = { auth: 'os.auth', lang: 'os.lang', read: 'os.read', cache: 'os.cache', ptok: 'os.ptok' };
 const WD = { ko: ['주일', '월', '화', '수', '목', '금', '토'], en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] };
@@ -28,6 +28,8 @@ const IC = {
   users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.3-6 6.5-6s5.9 2.4 6.5 6"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.3c2 .8 3.2 2.9 3.5 5.7"/>',
   more: '<circle cx="5.5" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="18.5" cy="12" r="1.3" fill="currentColor"/>',
   back: '<path d="m15 5-7 7 7 7"/>',
+  video: '<rect x="3" y="6" width="13" height="12" rx="3"/><path d="m16 10.5 5-3v9l-5-3"/>',
+  playc: '<path d="M8 5.5v13l11-6.5z" fill="currentColor"/>',
   send: '<path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"/>',
   img: '<rect x="3" y="4" width="18" height="16" rx="3.5"/><circle cx="9" cy="10" r="1.8"/><path d="m21 16-5-5-9 9"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
@@ -1616,7 +1618,13 @@ function gTotal(g) { return ((S.grp && S.grp.scores) || []).filter(s => s.g === 
 function gBonus(g) { return ((S.grp && S.grp.bonus) || []).filter(s => s.g === String(g)).reduce((a, s) => a + s.p, 0); }
 function gDone(g) { const ms = (S.grp && S.grp.missions) || []; return ms.filter(m => gPhotos(g, m.id).length).length; }
 function gLabel(g) { return `${g.no}${L('조', '')}`; }
-function ptText(m) { if (!m.pt) return L('점수 미정', 'TBD'); return m.note ? L(`${m.pt}점씩`, `${m.pt} pts each`) : L(`${m.pt}점`, `${m.pt} pts`); }
+function ptText(m) {
+  if (!m.pt) return L('점수 미정', 'TBD');
+  if (m.kind === 'v') return m.max ? L(`영상 하나 ${m.pt}점 · 최대 ${m.max}점`, `${m.pt} each · max ${m.max}`) : L(`영상 하나 ${m.pt}점`, `${m.pt} pts each`);
+  return m.note ? L(`${m.pt}점씩`, `${m.pt} pts each`) : L(`${m.pt}점`, `${m.pt} pts`);
+}
+// 자동으로 들어갈 점수 (사진 미션: 책자 점수 · 영상 미션: 영상 수 × 점수, 최대 점수까지)
+function autoPt(m, n) { const pt = Number(String(m.pt).replace(/[^\d.-]/g, '')) || 0; if (!pt || !n) return ''; if (m.kind === 'v') return m.max ? Math.min(n * pt, m.max) : n * pt; return m.note ? '' : pt; }
 function vGroups() {
   header(L('조', 'Groups'));
   const v = $('#view');
@@ -1684,23 +1692,28 @@ function groupHtml(g) {
       <div class="mis">${ms.filter(m => m.sec === sec).map(m => { const ph = gPhotos(g.no, m.id), sc = gScore(g.no, m.id), up = gUp[g.no + '|' + m.id];
         return `<div class="card mi${ph.length ? ' has' : ''}" data-m="${esc(m.id)}">
         <div class="mh"><span class="no">${esc(m.id)}</span><div class="mt"><b>${esc(trPlain(m.ko))}</b>${m.en ? `<small>${esc(m.en)}</small>` : ''}${m.note ? `<em>${esc(m.note)}</em>` : ''}</div><span class="pt">${esc(ptText(m))}</span></div>
-        <div class="ths">${ph.map(p => `<div class="th">${imgTag(p.ph, 'gth', 360)}${canDel(p) ? `<button class="tx" data-pdel="${esc(p.i)}" aria-label="${L('사진 지우기', 'Delete photo')}">${ic('x')}</button>` : ''}</div>`).join('')}
-          <button class="th up" data-up ${up ? 'disabled' : ''}>${up ? `<span class="spin"></span><small>${esc(up)}</small>` : `${ic('camera')}<small>${L('사진 올리기', 'Add photo')}</small>`}</button></div>
-        ${code ? `<div class="sc"><span>${L('점수', 'Points')}</span><input class="inp" type="number" inputmode="numeric" data-sv value="${sc != null ? sc : ''}" placeholder="${m.pt && !m.note && ph.length ? m.pt : ''}"><button class="btn pri sm" data-ss>${L('저장', 'Save')}</button></div>`
+        <div class="ths">${ph.map(p => `<div class="th${m.kind === 'v' ? ' vd' : ''}">${m.kind === 'v' ? `<button class="vth" data-vid="${esc(p.ph)}" aria-label="${L('영상 보기', 'Play video')}"><img class="vimg" src="${imgUrl(p.ph, 360)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="if(!this.dataset.t){this.dataset.t=1;this.src='https://drive.google.com/thumbnail?id=${encodeURIComponent(p.ph)}&sz=w360'}else this.remove()"><span class="pl">${ic('playc')}</span><small>${esc(p.u || '')}</small></button>` : imgTag(p.ph, 'gth', 360)}${canDel(p) ? `<button class="tx" data-pdel="${esc(p.i)}" data-kind="${m.kind || ''}" aria-label="${L('지우기', 'Delete')}">${ic('x')}</button>` : ''}</div>`).join('')}
+          <button class="th up" data-up ${up ? 'disabled' : ''}>${up ? `<span class="spin"></span><small>${esc(up)}</small>` : m.kind === 'v' ? `${ic('video')}<small>${L('영상 올리기', 'Add video')}</small>` : `${ic('camera')}<small>${L('사진 올리기', 'Add photo')}</small>`}</button></div>
+        ${m.kind === 'v' ? `<div class="vcount">${L(`영상 ${ph.length}개`, `${ph.length} video(s)`)}${ph.length ? ` · ${autoPt(m, ph.length)}${L('점', ' pts')}` : ''}${m.max && autoPt(m, ph.length) >= m.max ? ` · ${L('최대 점수', 'Max reached')}` : ''}</div>` : ''}
+        ${code ? `<div class="sc"><span>${L('점수', 'Points')}</span><input class="inp" type="number" inputmode="numeric" data-sv value="${sc != null ? sc : ''}" placeholder="${autoPt(m, ph.length)}"><button class="btn pri sm" data-ss>${L('저장', 'Save')}</button></div>`
           : sc != null ? `<div class="got">${ic('check')} ${sc}${L('점', ' pts')}${gAuto(g.no, m.id) ? `<small>${L('자동', 'Auto')}</small>` : ''}</div>` : ''}
       </div>`; }).join('')}</div>`).join('')}
-    <input type="file" accept="image/*" multiple hidden id="gF">`;
+    <input type="file" accept="image/*" multiple hidden id="gF"><input type="file" accept="video/*" multiple hidden id="gV">`;
 }
 function wireGroup(v, g) {
   const ed = $('[data-ged]', v); if (ed) ed.onclick = () => openGroupEdit(g);
   $('[data-score]', v).onclick = () => { if (S.scoreCode) { S.scoreCode = ''; vGroups(); } else askScoreCode(); };
-  const f = $('#gF', v); let cur = null;
-  $$('[data-up]', v).forEach(b => b.onclick = () => { cur = b.closest('[data-m]').dataset.m; f.value = ''; f.click(); });
+  const f = $('#gF', v), fv = $('#gV', v); let cur = null;
+  const isV = id => ((S.grp.missions || []).find(x => x.id === id) || {}).kind === 'v';
+  $$('[data-up]', v).forEach(b => b.onclick = () => { cur = b.closest('[data-m]').dataset.m; const el = isV(cur) ? fv : f; el.value = ''; el.click(); });
   f.onchange = () => { const files = Array.from(f.files || []); if (files.length && cur) uploadMission(g.no, cur, files); };
+  fv.onchange = () => { const files = Array.from(fv.files || []); if (files.length && cur) uploadVideos(g.no, cur, files); };
   $$('.gth', v).forEach(im => im.onclick = () => viewer(im.dataset.img));
+  $$('[data-vid]', v).forEach(b => b.onclick = () => playVideo(b.dataset.vid));
   $$('[data-pdel]', v).forEach(b => b.onclick = async e => {
     e.stopPropagation();
-    if (!(await ask(L('이 사진을 지울까요?', 'Delete this photo?'), L('슬라이드에서도 빠져요.', 'It will also leave the slideshow.'), L('지우기', 'Delete'), true))) return;
+    const vk = b.dataset.kind === 'v';
+    if (!(await ask(vk ? L('이 영상을 지울까요?', 'Delete this video?') : L('이 사진을 지울까요?', 'Delete this photo?'), vk ? L('점수에서도 빠져요.', 'Its points are removed too.') : L('슬라이드에서도 빠져요.', 'It will also leave the slideshow.'), L('지우기', 'Delete'), true))) return;
     try { S.grp = (await api('gph_del', { id: b.dataset.pdel })).grp; saveCache(); vGroups(); toast(L('지웠어요', 'Deleted')); } catch (err) { toast(err.message, true); }
   });
   $$('[data-ss]', v).forEach(b => b.onclick = async () => {
@@ -1721,6 +1734,42 @@ async function uploadMission(g, m, files) {
   delete gUp[key];
   if (S.tab === 'groups') vGroups();
   toast(L(`사진 ${files.length}장을 올렸어요`, `Uploaded ${files.length} photo(s)`));
+}
+/* 영상 미션: 앱에서 구글 드라이브로 바로 이어 올리기 (큰 영상도 8MB씩 나눠서) */
+const VCHUNK = 8 * 1024 * 1024;
+async function uploadVideos(g, m, files) {
+  const key = g + '|' + m; let ok = 0;
+  toast(L('영상을 올리는 동안 앱을 닫지 마세요', 'Keep the app open while uploading'));
+  for (let i = 0; i < files.length; i++) {
+    const file = files[i], tag = files.length > 1 ? `${i + 1}/${files.length} · ` : '';
+    const show = pc => { gUp[key] = tag + pc + '%'; if (S.tab === 'groups') { const b = $(`[data-m="${m}"] [data-up] small`); if (b) b.textContent = gUp[key]; else vGroups(); } };
+    try {
+      show(0);
+      const st = await api('vid_start', { g, m, size: file.size, mime: file.type || 'video/mp4', fname: file.name, origin: location.origin }, { timeout: 60000 });
+      let at = 0, done = null, tries = 0;
+      while (!done) {
+        const end = Math.min(at + VCHUNK, file.size);
+        let r;
+        try { r = await fetch(st.url, { method: 'PUT', headers: { 'Content-Range': `bytes ${at}-${end - 1}/${file.size}` }, body: file.slice(at, end) }); }
+        catch (e) { if (++tries > 4) throw e; await new Promise(z => setTimeout(z, 1500 * tries)); continue; }
+        if (r.status === 308) { const rg = r.headers.get('Range'); at = rg ? Number(rg.split('-')[1]) + 1 : end; tries = 0; show(Math.floor(at / file.size * 100)); continue; }
+        if (r.ok) { done = await r.json(); break; }
+        if (r.status >= 500 && ++tries <= 4) { await new Promise(z => setTimeout(z, 1500 * tries)); continue; }
+        throw new Error(L('영상을 올리지 못했어요', 'Upload failed') + ` (${r.status})`);
+      }
+      show(100);
+      S.grp = (await api('vid_done', { g, m, id: done.id }, { timeout: 60000 })).grp; saveCache(); ok++;
+    } catch (err) { toast((err && err.message) || L('영상을 올리지 못했어요', 'Upload failed'), true); }
+  }
+  delete gUp[key];
+  if (S.tab === 'groups') vGroups();
+  if (ok) toast(L(`영상 ${ok}개를 올렸어요`, `Uploaded ${ok} video(s)`));
+}
+function playVideo(id) {
+  const v = $('#viewer');
+  v.innerHTML = `<a href="https://drive.google.com/file/d/${encodeURIComponent(id)}/view" target="_blank" rel="noopener">${L('드라이브에서 열기', 'Open in Drive')}</a><button aria-label="${L('닫기', 'Close')}">${ic('x')}</button><iframe class="vplay" src="https://drive.google.com/file/d/${encodeURIComponent(id)}/preview" allow="autoplay; fullscreen" allowfullscreen></iframe>`;
+  v.hidden = false;
+  v.onclick = e => { if (e.target.tagName !== 'A' && e.target.tagName !== 'IFRAME') { v.hidden = true; v.innerHTML = ''; } };
 }
 function askScoreCode(then) {
   const pn = openSheet({
