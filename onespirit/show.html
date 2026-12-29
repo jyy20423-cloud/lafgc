@@ -264,7 +264,7 @@ body.lvblk .lvtap{display:flex}
       <div class="mbox">
         <div class="gn"><b>${esc(x.g)}</b><span>조</span></div>
         <div class="tx"><div class="cap-t">${isNew ? '<span class="nw">New</span>' : ''}Mission ${esc(String(x.m).padStart(2, '0'))}${x.gn ? `<em>${esc(x.gn)}</em>` : ''}</div><h1>${esc(x.ko)}</h1>${x.en && x.en !== x.ko ? `<p>${esc(x.en)}</p>` : ''}</div>
-        ${pt ? `<div class="pt"><b>+${esc(pt)}</b><div class="cap-t">Points</div></div>` : ''}
+        ${pt && (BAR || SCORE) ? `<div class="pt"><b>+${esc(pt)}</b><div class="cap-t">Points</div></div>` : ''}
       </div>`;
   }
   function dayOf(t) {
