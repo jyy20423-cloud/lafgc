@@ -3,7 +3,7 @@
 (() => {
 'use strict';
 
-const VERSION = '2026.12.28e';
+const VERSION = '2026.12.28f';
 const FB = 'https://www.gstatic.com/firebasejs/10.14.1/';
 const LS = { auth: 'os.auth', lang: 'os.lang', read: 'os.read', cache: 'os.cache', ptok: 'os.ptok' };
 const WD = { ko: ['주일', '월', '화', '수', '목', '금', '토'], en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] };
@@ -714,7 +714,7 @@ const TABS = [
   ['notes', 'note', () => L('회의록', 'Minutes')],
   ['book', 'book', () => L('안내책자', 'Guide')],
   ['staff', 'users', () => L('스텝', 'Staff'), 'm'],
-  ['bonus', 'trophy', () => L('점수 주기 (사진 없이)', 'Give points (no photo)'), 'm', 'link'],
+  ['bonus', 'trophy', () => L('점수 주기 · 고치기', 'Give / fix points'), 'm', 'link'],
   ['more', 'more', () => L('더보기', 'More')]
 ];
 function showShell() {
@@ -3031,7 +3031,7 @@ function moreMenu() {
   const ppl = ((S.meta && S.meta.staff) || []).length;
   const sub = {
     fast: f ? (mine ? L(`내 금식 ${mine}번 · ${filled}/${total}칸 찼어요`, `You: ${mine} · ${filled}/${total} filled`) : L(`${filled}/${total}칸 찼어요 · 신청해 주세요`, `${filled}/${total} filled`)) : L('오전 · 오후로 나눠 신청', 'Sign up by half-day'),
-    bonus: L('추가 점수 페이지 열기 · 점수 입력 코드 필요', 'Opens the bonus page · needs the scoring code'),
+    bonus: L('사진 없이 점수 주기 · 잘못 들어간 점수 고치기 · 점수 입력 코드 필요', 'Bonus points · fix wrong scores · needs the scoring code'),
     staff: ppl ? L(`${ppl}명 · 연락처 · 역할`, `${ppl} people · contacts · roles`) : L('연락처 · 역할', 'Contacts · roles')
   };
   return TABS.filter(x => x[3] && (x[4] !== 'link' || bonusUrl())).map(([k, i, t, , lk]) => `<button class="li" ${lk ? `data-lnk="${k}"` : `data-go="${k}"`}>${ic(i)}<div class="tx">${t()}<small>${sub[k] || ''}</small></div><span class="chev">${ic(lk ? 'ext' : 'back')}</span></button>`).join('');

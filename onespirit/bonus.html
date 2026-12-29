@@ -62,12 +62,32 @@ input.f::placeholder{color:#5E5E5E}
 .toast.on{opacity:1;transform:translateX(-50%)}
 .toast.err{background:var(--red);color:var(--w)}
 .hide{display:none!important}
+/* 점수 고치기 */
+.fhint{font-size:13px;color:var(--g);line-height:1.5;margin:-2px 0 12px}
+.ftabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.ftabs button{background:var(--c);border:2px solid var(--line);height:44px;font-size:15px;font-weight:900}
+.ftabs button.on{background:var(--y);border-color:var(--y);color:var(--k)}
+.fh{font-size:13px;font-weight:800;color:var(--g);margin:18px 0 6px;letter-spacing:.02em}
+.fr{display:flex;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}
+.fr .no{flex:none;width:26px;font-size:13px;font-weight:900;color:var(--y)}
+.fr .tx{flex:1;min-width:0}
+.fr .tx b{display:block;font-size:14px;font-weight:700;line-height:1.35}
+.fr .tx span{display:block;font-size:12px;color:var(--g);margin-top:2px}
+.fr .tx span i{font-style:normal;color:var(--y)}
+.fr input{flex:none;width:68px;height:42px;background:var(--c);border:2px solid var(--line);text-align:center;font-size:17px;font-weight:800;outline:none;border-radius:0;-webkit-appearance:none}
+.fr input.rs{width:auto;flex:1;min-width:0;text-align:left;padding:0 10px;font-size:14px;font-weight:600}
+.fr input:focus{border-color:var(--y)}
+.fr .sv{flex:none;height:42px;padding:0 12px;background:var(--w);color:var(--k);border:0;font-size:14px;font-weight:900}
+.fr .sv:disabled{background:#333;color:#777}
+.fr .x{flex:none;width:42px;height:42px;background:none;border:1px solid var(--line);color:var(--g);font-size:16px}
+.fr.bn{flex-wrap:wrap}
+.fr.bn .meta{flex-basis:100%;font-size:12px;color:var(--g)}
 .lo{font-size:13px;color:var(--g);text-decoration:underline;background:none;border:0}
 </style>
 </head>
 <body>
 <header><img src="img/logo.png" alt="ONE SPIRIT 2027"><div class="cap-t">Bonus Points</div></header>
-<h1>추가 점수<small>사진 없이 조에 점수를 줘요 · 점수판 합계에 더해져요</small></h1>
+<h1>추가 점수<small>사진 없이 조에 점수를 줘요 · 점수판 합계에 더해져요 · 아래에서 잘못 들어간 점수를 고칠 수 있어요</small></h1>
 
 <div class="code hide" id="codeBox">
   <b>점수 입력 코드</b>
@@ -96,6 +116,13 @@ input.f::placeholder{color:#5E5E5E}
   <section>
     <div class="lbl"><b>최근에 준 추가 점수</b><button class="lo" id="logout">코드 다시 넣기</button></div>
     <div class="list" id="list"></div>
+  </section>
+
+  <section>
+    <div class="lbl"><b>점수 고치기</b><span class="cap-t">Fix points</span></div>
+    <p class="fhint">잘못 들어간 점수를 조별로 고쳐요. 미션 점수 칸을 <b>비우고 저장</b>하면 다시 자동 점수(사진을 올리면 책자 점수)로 돌아가고, <b>0</b>으로 저장하면 그 미션 점수를 빼요.</p>
+    <div class="ftabs" id="ftabs"></div>
+    <div id="fix"></div>
   </section>
 </div>
 <div class="toast" id="toast"></div>
@@ -144,7 +171,52 @@ input.f::placeholder{color:#5E5E5E}
       try { apply(await api({ a: 'bonus_del', code, i: b.dataset.i })); toast('지웠어요'); } catch (e) { fail(e); }
     });
   }
-  function apply(j) { groups = j.groups || []; drawGroups(); drawList(j.bonus || []); refresh(); }
+  function apply(j) { groups = j.groups || []; last = j; drawGroups(); drawList((j.bonus || []).slice(0, 60)); refresh(); if (!fixBusy()) drawFix(); }
+
+  /* 점수 고치기: 조 고르기 → 미션 점수 · 추가 점수를 바로 고침 */
+  let last = {}, fx = '';
+  const fixBusy = () => { const a = document.activeElement; return !!(a && $('fix').contains(a) && a.tagName === 'INPUT') || !!$('fix').querySelector('.dirty'); };
+  function drawFix() {
+    if (!groups.length) { $('ftabs').innerHTML = ''; $('fix').innerHTML = ''; return; }
+    if (!groups.some(g => g.g === fx)) fx = groups[0].g;
+    $('ftabs').innerHTML = groups.map(g => `<button class="${g.g === fx ? 'on' : ''}" data-fx="${esc(g.g)}">${esc(g.g)}조</button>`).join('');
+    $('ftabs').querySelectorAll('[data-fx]').forEach(b => b.onclick = () => { fx = b.dataset.fx; drawFix(); });
+    const sc = {}; (last.scores || []).filter(x => x.g === fx).forEach(x => sc[x.m] = x);
+    const g = groups.find(x => x.g === fx);
+    const ms = (last.missions || []).map(m => {
+      const x = sc[m.id], how = !x ? '<span>점수 없음</span>' : x.a ? `<span><i>자동</i> · 사진 올려서 책자 점수</span>` : `<span><i>직접 넣은 점수</i>${m.pt ? ` · 책자 ${esc(m.pt)}점` : ''}</span>`;
+      return `<div class="fr" data-m="${esc(m.id)}"><div class="no">${esc(String(m.id).padStart(2, '0'))}</div><div class="tx"><b>${esc(m.ko)}</b>${how}</div><input type="number" inputmode="numeric" value="${x ? x.p : ''}" placeholder="—" aria-label="점수"><button class="sv" disabled>저장</button></div>`;
+    }).join('');
+    const bs = (last.bonus || []).filter(x => x.g === fx).map(x => `<div class="fr bn" data-i="${esc(x.i)}"><input type="number" inputmode="numeric" value="${x.p}" aria-label="점수"><input class="rs" value="${esc(x.r || '')}" maxlength="80" placeholder="내용" aria-label="내용"><button class="sv" disabled>저장</button><button class="x" aria-label="지우기">✕</button><div class="meta">${[x.u, x.t ? new Date(x.t).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : ''].filter(Boolean).map(esc).join(' · ')}</div></div>`).join('');
+    $('fix').innerHTML = `<div class="fh">${esc(fx)}조${g && g.gn ? ` · ${esc(g.gn)}` : ''} — 지금 ${g ? g.p : 0}점 (미션 ${g ? g.mp : 0} + 추가 ${g ? g.p - g.mp : 0})</div>
+      <div class="fh">사진 미션 점수</div>${ms || '<div class="empty">미션이 없어요.</div>'}
+      <div class="fh">추가 점수</div>${bs || '<div class="empty">이 조에 준 추가 점수가 없어요.</div>'}`;
+    $('fix').querySelectorAll('.fr').forEach(r => {
+      const sv = r.querySelector('.sv');
+      r.querySelectorAll('input').forEach(i => i.oninput = () => { r.classList.add('dirty'); sv.disabled = false; });
+      r.querySelectorAll('input').forEach(i => i.onkeydown = e => { if (e.key === 'Enter' && !sv.disabled) sv.click(); });
+      sv.onclick = async () => {
+        sv.disabled = true; sv.textContent = '…';
+        try {
+          if (r.dataset.m) {
+            const v = r.querySelector('input').value.trim();
+            r.classList.remove('dirty'); apply(await api({ a: 'mscore_set', code, g: fx, m: r.dataset.m, p: v, who: $('who').value.trim() }));
+            toast(v === '' ? `${fx}조 미션 ${r.dataset.m}: 자동 점수로 돌렸어요` : `${fx}조 미션 ${r.dataset.m}: ${v}점으로 고쳤어요`);
+          } else {
+            const [pi, ri] = r.querySelectorAll('input'), p = Number(pi.value);
+            if (!p) { toast('0점으로 만들려면 ✕(지우기)를 누르세요.', true); sv.disabled = false; sv.textContent = '저장'; return; }
+            r.classList.remove('dirty'); apply(await api({ a: 'bonus_edit', code, i: r.dataset.i, p, r: ri.value.trim() }));
+            toast(`${fx}조 추가 점수를 ${p > 0 ? '+' : ''}${p}점으로 고쳤어요`);
+          }
+        } catch (e) { r.classList.add('dirty'); sv.disabled = false; sv.textContent = '저장'; fail(e); }
+      };
+      const x = r.querySelector('.x');
+      if (x) x.onclick = async () => {
+        if (!confirm(`${fx}조 추가 점수 ${r.querySelector('input').value}점을 지울까요?`)) return;
+        try { r.classList.remove('dirty'); apply(await api({ a: 'bonus_del', code, i: r.dataset.i })); toast('지웠어요'); } catch (e) { fail(e); }
+      };
+    });
+  }
   function fail(e) {
     if (e.code === 'code') { code = ''; ss.set('os.bcode', null); show(false); }
     toast(e.message, true);
