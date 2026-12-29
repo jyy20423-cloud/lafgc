@@ -3,7 +3,7 @@
 (() => {
 'use strict';
 
-const VERSION = '2026.12.28f';
+const VERSION = '2026.12.28g';
 const FB = 'https://www.gstatic.com/firebasejs/10.14.1/';
 const LS = { auth: 'os.auth', lang: 'os.lang', read: 'os.read', cache: 'os.cache', ptok: 'os.ptok' };
 const WD = { ko: ['주일', '월', '화', '수', '목', '금', '토'], en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] };
@@ -3039,7 +3039,7 @@ function moreMenu() {
 // 추가 점수 페이지 주소 (bonus.html · 스프레드시트 「주소」 시트에 있는 것과 같음)
 function bonusUrl() {
   const k = S.meta && S.meta.me && (S.meta.me.bk || S.meta.me.sk);
-  return k ? new URL('bonus.html?k=' + encodeURIComponent(k), location.href).href : '';
+  return k ? new URL('bonus.html?k=' + encodeURIComponent(k) + '&v=' + Date.now().toString(36), location.href).href : '';  // v= 로 늘 새 페이지
 }
 function vMore() {
   header(L('더보기', 'More'));
