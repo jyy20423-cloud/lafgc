@@ -41,11 +41,16 @@ html,body{height:100%;background:var(--k);color:var(--w);overflow:hidden;cursor:
 .clock small{font-weight:700;font-size:calc(var(--u)*1.3);margin-right:calc(var(--u)*.5);color:var(--y)}
 
 /* 미션 사진 — 책자의 검정 상자 */
-.mbox{position:absolute;left:calc(var(--u)*2.4);bottom:calc(var(--u)*2.4);max-width:min(60%,calc(var(--u)*86));display:flex;align-items:stretch;background:rgba(0,0,0,.82);border-top:calc(var(--u)*.3) solid var(--w)}
+:root{--mbh:calc(var(--u)*8.4)}
+.mframe{position:absolute;left:0;right:0;top:0;bottom:var(--mbh);overflow:hidden;background:var(--k)}
+.mframe .ph,.slide.on .mframe .ph.kb,.slide.on .mframe .ph.kb.r{transform:none;transition:none}
+.mframe .topshade{display:none}
+.mbox .nw{background:var(--y);color:var(--k);padding:calc(var(--u)*.15) calc(var(--u)*.6);margin-right:calc(var(--u)*.9)}
+.mbox{position:absolute;left:0;right:0;bottom:0;height:var(--mbh);display:flex;align-items:stretch;background:var(--k);border-top:calc(var(--u)*.3) solid var(--w)}
 .mbox .gn{flex:none;background:var(--y);color:var(--k);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:calc(var(--u)*.8) calc(var(--u)*1.4);min-width:calc(var(--u)*7)}
 .mbox .gn b{font-weight:900;font-size:calc(var(--u)*3.8);line-height:.9;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
 .mbox .gn span{font-weight:800;font-size:calc(var(--u)*1);margin-top:calc(var(--u)*.3)}
-.mbox .tx{flex:1;min-width:0;padding:calc(var(--u)*1) calc(var(--u)*1.8) calc(var(--u)*1.1)}
+.mbox .tx{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;padding:0 calc(var(--u)*1.8)}
 .mbox .tx .cap-t{font-size:calc(var(--u)*.85);color:var(--y)}
 .mbox .tx .cap-t em{font-style:normal;color:var(--g);margin-left:calc(var(--u)*.9)}
 .mbox h1{font-weight:800;font-size:calc(var(--u)*1.9);line-height:1.22;letter-spacing:-.02em;margin-top:calc(var(--u)*.45);text-wrap:balance}
@@ -53,7 +58,7 @@ html,body{height:100%;background:var(--k);color:var(--w);overflow:hidden;cursor:
 .mbox .pt{flex:none;display:flex;flex-direction:column;align-items:flex-end;justify-content:center;padding:0 calc(var(--u)*1.6) 0 calc(var(--u)*.6);border-left:1px solid rgba(255,255,255,.16)}
 .mbox .pt b{font-weight:900;font-size:calc(var(--u)*2.8);line-height:1;color:var(--y);letter-spacing:-.04em;font-variant-numeric:tabular-nums}
 .mbox .pt .cap-t{font-size:calc(var(--u)*.8);color:var(--g);margin-top:calc(var(--u)*.4)}
-@media (max-aspect-ratio:1/1){.mbox{max-width:none;right:calc(var(--u)*2.4)}.mbox h1{font-size:calc(var(--u)*2.4)}}
+@media (max-aspect-ratio:1/1){:root{--mbh:calc(var(--u)*11)}.mbox h1{font-size:calc(var(--u)*2.4)}}
 .fresh{position:absolute;top:calc(var(--u)*11.5);right:calc(var(--u)*3.2);background:var(--y);color:var(--k);font-size:calc(var(--u)*1.2);padding:calc(var(--u)*.7) calc(var(--u)*1.4)}
 
 /* 행사 사진 캡션 */
@@ -239,7 +244,7 @@ body.lvblk .lvtap{display:flex}
   function prefetch() { [mis[mi % (mis.length || 1)], alb[ai % (alb.length || 1)], alb[(ai + 1) % (alb.length || 1)]].forEach(x => x && img(x.id)); }
 
   function show(html, secs, after) {
-    document.body.classList.toggle('nb', /class="brandv"/.test(html));
+    document.body.classList.toggle('nb', /class="brandv"|class="mframe"/.test(html));  // 미션 사진은 로고 · 시계도 사진을 가리지 않게
     const el = document.createElement('div');
     el.className = 'slide'; el.innerHTML = html;
     stage.appendChild(el);
@@ -255,11 +260,10 @@ body.lvblk .lvtap{display:flex}
   const num = v => { const t = String(v == null ? '' : v).replace(/[^\d]/g, ''); return t || String(v); };
   function misHtml(x, im, port, isNew) {
     const pt = num(x.pt);
-    return `${photo(im, port)}<div class="shade"></div>
-      ${isNew ? '<div class="fresh cap-t">New</div>' : ''}
+    return `<div class="mframe">${photo(im, true)}</div>
       <div class="mbox">
         <div class="gn"><b>${esc(x.g)}</b><span>조</span></div>
-        <div class="tx"><div class="cap-t">Mission ${esc(String(x.m).padStart(2, '0'))}${x.gn ? `<em>${esc(x.gn)}</em>` : ''}</div><h1>${esc(x.ko)}</h1>${x.en && x.en !== x.ko ? `<p>${esc(x.en)}</p>` : ''}</div>
+        <div class="tx"><div class="cap-t">${isNew ? '<span class="nw">New</span>' : ''}Mission ${esc(String(x.m).padStart(2, '0'))}${x.gn ? `<em>${esc(x.gn)}</em>` : ''}</div><h1>${esc(x.ko)}</h1>${x.en && x.en !== x.ko ? `<p>${esc(x.en)}</p>` : ''}</div>
         ${pt ? `<div class="pt"><b>+${esc(pt)}</b><div class="cap-t">Points</div></div>` : ''}
       </div>`;
   }
