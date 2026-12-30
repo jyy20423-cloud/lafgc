@@ -80,7 +80,7 @@ function warm() { const l = DEMO ? null : store.get('last'); if (l && l.S && l.S
 
 let polling = false;
 async function poll() {
-  if (polling || busy || document.hidden) return;
+  if (polling || busy || (S && document.hidden)) return;   // 처음 한 번은 화면이 가려져 있어도 불러옴
   polling = true;
   try { const j = await api('state'); if (!busy) { take(j); refresh(); } }
   catch (e) { if (stale) { stale = false; S = null; document.body.classList.remove('stale'); neterr = false; } if (!neterr) { neterr = true; if (!S) draw(); } }
@@ -399,7 +399,7 @@ if ('serviceWorker' in navigator && !DEMO) { navigator.serviceWorker.register('s
 hopGet(); warm();
 if (!hash()) { history.replaceState({ s: 'home' }, ''); draw(); }
 setInterval(second, 1000);
-let beat = 0; setInterval(() => { beat++; const hot = S && ((S.cur && S.cur.mine) || S.q.some(x => x.mine)); if (beat % (hot || DEMO ? 3 : 6) === 0) poll(); if (S) refresh(); }, 5000);
+let beat = 0; setInterval(() => { beat++; const hot = S && ((S.cur && S.cur.mine) || S.q.some(x => x.mine)); if (!S || beat % (hot || DEMO ? 3 : 6) === 0) poll(); if (S) refresh(); }, 5000);
 poll().then(() => { resub(); preload(); });
 store.set('photo', null);
 // 다음에 볼 그림을 한가할 때 미리 받아 둠
